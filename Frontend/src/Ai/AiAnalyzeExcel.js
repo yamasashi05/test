@@ -47,6 +47,7 @@ const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
 
 //   return SHEET_KIND.OTHER;
 // };
+
 const detectSheetKind = (sheetName = "") => {
   const name = String(sheetName || "")
     .trim()
@@ -67,8 +68,6 @@ const sheetSummaryText = (sheet) => {
   const name = sheet.sheet_name || "";
   return `"${name}" (sheetId: ${sheet.id}, index: ${sheet.sheet_index ?? "-"})`;
 };
-
-
 
 // ===== LAST SENT STORAGE (per excel file) =====
 const getLastSentKey = (excelFileId) => `last_sent_sheet::file_${excelFileId}`;
@@ -143,6 +142,9 @@ const LeadGroupReviewPage = () => {
 
   const minimizedDuringWorkRef = useRef(false);
 
+  // ===== QUEUE COLLAPSE =====
+  const [queueCollapsed, setQueueCollapsed] = useState(false);
+
   // ===== EDIT STATE (QUEUE) =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -175,8 +177,12 @@ const LeadGroupReviewPage = () => {
 
   const [creatingSheet, setCreatingSheet] = useState(false);
   const [deletingSheet, setDeletingSheet] = useState(false);
+  const [deletingAllSheets, setDeletingAllSheets] = useState(false);
 
   const [queueEnabled, setQueueEnabled] = useState(false);
+
+  // ===== SHEET GRID COLLAPSE =====
+  const [sheetCollapsed, setSheetCollapsed] = useState(false);
 
   // const showSuccess = (text, ms = 1200) => {
   //   setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
@@ -254,6 +260,46 @@ const LeadGroupReviewPage = () => {
       setDeletingSheet(false);
     }
   };
+  const deleteAllSheets = async () => {
+    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+    if (!sheets || sheets.length === 0) return alert("ไม่มีชีทให้ลบ");
+
+    const ok = window.confirm(
+      `ยืนยันลบชีททั้งหมด ${sheets.length} ชีท?\n` +
+        `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`
+    );
+    if (!ok) return;
+
+    try {
+      setDeletingAllSheets(true);
+      setError("");
+
+      // ลบทีละชีท (ปลอดภัยสุด)
+      for (const sh of sheets) {
+        await api.delete(`/sheets/${sh.id}`, {
+          headers: getAuthHeader(),
+        });
+      }
+
+      // เคลียร์ UI + รีโหลดรายการชีท
+      setActiveSheetId(null);
+      setColumns([]);
+      setSheetRows([]);
+      setEditingCell(null);
+      setDirtyCells({});
+      setPage(1);
+      setRowsHasMore(false);
+
+      await fetchSheets(selectedFileId);
+
+      showSuccess("ลบชีททั้งหมดแล้ว 🗑️");
+    } catch (e) {
+      console.error(e);
+      setError("ลบชีททั้งหมดไม่สำเร็จ");
+    } finally {
+      setDeletingAllSheets(false);
+    }
+  };
 
   // sync draft when active sheet changes
   useEffect(() => {
@@ -316,7 +362,7 @@ const LeadGroupReviewPage = () => {
       await fetchSheets(selectedFileId);
 
       // alert("เพิ่มคอลัมน์แล้ว");
-      showSuccess("เพิ่มคอลัมน์แล้ว ➕");
+      // showSuccess("เพิ่มคอลัมน์แล้ว ➕");
     } catch (e) {
       console.error(e);
       setError("เพิ่มคอลัมน์ไม่สำเร็จ");
@@ -389,7 +435,7 @@ const LeadGroupReviewPage = () => {
       await fetchSheets(selectedFileId);
 
       // alert("ลบคอลัมน์แล้ว");
-      showSuccess("ลบคอลัมน์แล้ว 🗑️");
+      // showSuccess("ลบคอลัมน์แล้ว 🗑️");
     } catch (e) {
       console.error(e);
       setError("ลบคอลัมน์ไม่สำเร็จ");
@@ -510,17 +556,15 @@ const LeadGroupReviewPage = () => {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
 
-      
-
       // ✅ (optional) กันส่งซ้ำ: ถ้าชีทเดิม -> confirm
       const last = getLastSent(excelFileId);
       if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
         const ok = window.confirm(
           `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
-          `ล่าสุดส่ง: "${last.sheet_name}" (${String(
-            last.kind || ""
-          ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
-          `ยืนยันส่งซ้ำหรือไม่?`
+            `ล่าสุดส่ง: "${last.sheet_name}" (${String(
+              last.kind || ""
+            ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
+            `ยืนยันส่งซ้ำหรือไม่?`
         );
         if (!ok) return;
       }
@@ -568,15 +612,18 @@ const LeadGroupReviewPage = () => {
         n8nUrl,
       });
 
-      const resp = await fetch('http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1', {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tokenNow}`,
-          "x-auth-token": tokenNow,
-          "x-user-id": String(userId),
-        },
-        body: n8nForm,
-      });
+      const resp = await fetch(
+        "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenNow}`,
+            "x-auth-token": tokenNow,
+            "x-user-id": String(userId),
+          },
+          body: n8nForm,
+        }
+      );
 
       if (!resp.ok) {
         let msg = "";
@@ -658,7 +705,7 @@ const LeadGroupReviewPage = () => {
     };
   };
 
-   const { id: userId, username } = getUserInfo();
+  const { id: userId, username } = getUserInfo();
 
   // ---- auth header helper (อ่าน token ล่าสุดทุกครั้ง) ----
   const getAuthHeader = () => {
@@ -710,8 +757,8 @@ const LeadGroupReviewPage = () => {
         Number.isFinite(data?.total_pages) && data.total_pages > 0
           ? data.total_pages
           : Number.isFinite(data?.total)
-            ? Math.max(1, Math.ceil(data.total / limitNo))
-            : null;
+          ? Math.max(1, Math.ceil(data.total / limitNo))
+          : null;
       if (totalPages != null) setQueueTotalPages(totalPages);
 
       const pageNow = data?.page ?? pageNo;
@@ -719,8 +766,8 @@ const LeadGroupReviewPage = () => {
         totalPages != null
           ? pageNow < totalPages
           : typeof data?.has_more === "boolean"
-            ? data.has_more
-            : list.length === limitNo;
+          ? data.has_more
+          : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -896,8 +943,8 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(data?.rows)
         ? data.rows
         : Array.isArray(data)
-          ? data
-          : [];
+        ? data
+        : [];
 
       console.log("[fetchSheetRows] parsed", {
         page: data?.page,
@@ -1250,8 +1297,6 @@ const LeadGroupReviewPage = () => {
       setUploading(true);
       setError("");
 
-      
-
       const dbForm = new FormData();
       dbForm.append("userId", userId);
       dbForm.append("file", file);
@@ -1348,31 +1393,29 @@ const LeadGroupReviewPage = () => {
     }
   };
 
- 
-
   // ===== UPDATE STATUS =====
   const updateStatus = async (queueId, status, userId) => {
-  if (!userId) {
-    setError("กรุณาเข้าสู่ระบบก่อนทำรายการ");
-    return;
-  }
-
-  try {
-    await api.put(
-      `/lead-group-review-queue/${queueId}/status`,
-      { status, username },
-      { headers: getAuthHeader() }
-    );
-
-    fetchQueue(queuePage, queueLimit);
-    if (status === "approved" && activeSheetId) {
-      fetchSheetRows(activeSheetId, page, rowsLimit);
+    if (!userId) {
+      setError("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+      return;
     }
-  } catch (err) {
-    console.error(err);
-    setError("เปลี่ยนสถานะไม่สำเร็จ");
-  }
-};
+
+    try {
+      await api.put(
+        `/lead-group-review-queue/${queueId}/status`,
+        { status, username },
+        { headers: getAuthHeader() }
+      );
+
+      fetchQueue(queuePage, queueLimit);
+      if (status === "approved" && activeSheetId) {
+        fetchSheetRows(activeSheetId, page, rowsLimit);
+      }
+    } catch (err) {
+      console.error(err);
+      setError("เปลี่ยนสถานะไม่สำเร็จ");
+    }
+  };
 
   // ===== table headers from columns =====
   const tableHeaders = useMemo(() => {
@@ -1539,12 +1582,33 @@ const LeadGroupReviewPage = () => {
           ) : (
             <>
               <div style={panelHeaderStyle}>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 16 }}>
-                    Lead Group Review Queue
-                  </div>
-                  <div style={{ color: "#666", fontSize: 12 }}>
-                    แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <button
+                    type="button"
+                    style={triBtn}
+                    onClick={() => setQueueCollapsed((v) => !v)}
+                    title={queueCollapsed ? "แสดงคิว" : "ซ่อนคิว"}
+                  >
+                    <span
+                      style={{
+                        ...triIcon,
+                        transform: queueCollapsed
+                          ? "rotate(-90deg)"
+                          : "rotate(0deg)",
+                      }}
+                    >
+                      ▾
+                    </span>
+                    {queueCollapsed ? "แสดงคิว" : "ซ่อนคิว"}
+                  </button>
+
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 16 }}>
+                      Lead Group Review Queue
+                    </div>
+                    <div style={{ color: "#666", fontSize: 12 }}>
+                      แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
+                    </div>
                   </div>
                 </div>
 
@@ -1555,6 +1619,7 @@ const LeadGroupReviewPage = () => {
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
                       style={selectSmall}
+                      disabled={queueCollapsed}
                     >
                       <option value="">ทั้งหมด</option>
                       {STATUS_ORDER.map((s) => (
@@ -1575,6 +1640,7 @@ const LeadGroupReviewPage = () => {
                         setQueueLimit(v);
                       }}
                       style={selectSmall}
+                      disabled={queueCollapsed}
                     >
                       {[10, 20, 50, 100].map((n) => (
                         <option key={n} value={n}>
@@ -1587,7 +1653,7 @@ const LeadGroupReviewPage = () => {
                   <button
                     style={btn}
                     type="button"
-                    disabled={loading}
+                    disabled={loading || queueCollapsed}
                     onClick={() => fetchQueue(queuePage, queueLimit)}
                   >
                     รีเฟรช
@@ -1602,7 +1668,7 @@ const LeadGroupReviewPage = () => {
                 <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
               )}
 
-              {rows.length > 0 && (
+              {!queueCollapsed && rows.length > 0 && (
                 <>
                   <div
                     style={{
@@ -1721,7 +1787,11 @@ const LeadGroupReviewPage = () => {
                                   <button
                                     style={btnPrimary}
                                     onClick={() =>
-                                      updateStatus(row.queue_id, "approved", userId)
+                                      updateStatus(
+                                        row.queue_id,
+                                        "approved",
+                                        userId
+                                      )
                                     }
                                   >
                                     Approve
@@ -1729,7 +1799,11 @@ const LeadGroupReviewPage = () => {
                                   <button
                                     style={btnDanger}
                                     onClick={() =>
-                                      updateStatus(row.queue_id, "rejected", userId)
+                                      updateStatus(
+                                        row.queue_id,
+                                        "rejected",
+                                        userId
+                                      )
                                     }
                                   >
                                     Reject
@@ -1867,8 +1941,9 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
-                        }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${
+                        sh.col_count ?? "-"
+                      }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
@@ -1885,15 +1960,40 @@ const LeadGroupReviewPage = () => {
                     gap: 12,
                   }}
                 >
-                  <button
-                    type="button"
-                    style={btn}
-                    onClick={() => setShowSheetEditor((v) => !v)}
+                  <div
+                    style={{ display: "flex", gap: 8, alignItems: "center" }}
                   >
-                    {showSheetEditor
-                      ? "ซ่อนแก้ชีท/คอลัมน์ ▲"
-                      : "แก้ชีท/คอลัมน์ ▼"}
-                  </button>
+                    <button
+                      type="button"
+                      style={btn}
+                      onClick={() => setShowSheetEditor((v) => !v)}
+                    >
+                      {showSheetEditor
+                        ? "ซ่อนแก้ชีท/คอลัมน์ ▲"
+                        : "แก้ชีท/คอลัมน์ ▼"}
+                    </button>
+
+                    {/* ✅ ปุ่มซ่อน/แสดงตาราง (เหมือน Queue) */}
+                    <button
+                      type="button"
+                      style={triBtn}
+                      onClick={() => setSheetCollapsed((v) => !v)}
+                      title={sheetCollapsed ? "แสดงตาราง" : "ซ่อนตาราง"}
+                    >
+                      <span
+                        style={{
+                          ...triIcon,
+                          transform: sheetCollapsed
+                            ? "rotate(-90deg)"
+                            : "rotate(0deg)",
+                        }}
+                      >
+                        ▾
+                      </span>
+                      {sheetCollapsed ? "แสดงตาราง" : "ซ่อนตาราง"}
+                    </button>
+                  </div>
+
                   <div>
                     <div style={cardTitle}>
                       {activeSheet?.sheet_name || "เลือกชีท"}
@@ -1983,43 +2083,71 @@ const LeadGroupReviewPage = () => {
                       <div
                         style={{
                           display: "flex",
-                          gap: 8,
+                          gap: 10,
                           alignItems: "center",
+                          flexWrap: "wrap",
                         }}
                       >
                         <input
                           value={sheetNameDraft}
                           onChange={(e) => setSheetNameDraft(e.target.value)}
                           placeholder="ชื่อชีทใหม่"
-                          style={{ ...cellInputStyle, minWidth: 180 }}
+                          style={{
+                            ...cellInputStyle,
+                            height: 40, // ✅ สูงเท่าปุ่ม
+                            minWidth: 220,
+                            flex: 1, // ✅ ให้ input กินพื้นที่ที่เหลือ
+                          }}
                         />
+
                         <button
                           type="button"
-                          style={btnPrimary}
+                          style={sheetBtnPrimary}
                           disabled={!activeSheetId || renamingSheet}
                           onClick={renameSheet}
                         >
+                          💾{" "}
                           {renamingSheet ? "กำลังบันทึก..." : "บันทึกชื่อชีท"}
                         </button>
 
                         <button
                           type="button"
-                          style={btnPrimary}
+                          style={sheetBtnPrimary}
                           disabled={!selectedFileId || creatingSheet}
                           onClick={createSheet}
                         >
-                          {creatingSheet ? "กำลังเพิ่มชีท..." : "➕ เพิ่มชีท"}
+                          ➕ {creatingSheet ? "กำลังเพิ่มชีท..." : "เพิ่มชีท"}
                         </button>
 
                         <button
                           type="button"
-                          style={btnDanger}
-                          disabled={!activeSheetId || deletingSheet}
-                          onClick={deleteActiveSheet}
+                          style={sheetBtnDanger}
+                          disabled={
+                            !activeSheetId || deletingSheet || deletingAllSheets
+                          }
+                          onClick={() => deleteActiveSheet({ all: false })}
                         >
-                          {deletingSheet ? "กำลังลบชีท..." : "🗑️ ลบชีทนี้"}
+                          🗑️ {deletingSheet ? "กำลังลบ..." : "ลบชีทนี้"}
+                        </button>
+
+                        <button
+                          type="button"
+                          style={sheetBtnDanger}
+                          disabled={
+                            !selectedFileId ||
+                            sheets.length === 0 ||
+                            deletingAllSheets ||
+                            deletingSheet
+                          }
+                          onClick={() => deleteActiveSheet({ all: true })}
+                        >
+                          🧨{" "}
+                          {deletingAllSheets
+                            ? "กำลังลบทั้งหมด..."
+                            : "ลบชีททั้งหมด"}
                         </button>
                       </div>
+
                       <div
                         style={{ fontSize: 12, color: "#666", marginTop: 6 }}
                       >
@@ -2197,162 +2325,182 @@ const LeadGroupReviewPage = () => {
                   </div>
                 )}
 
-                <div style={{ marginTop: 10, overflowX: "auto" }}>
-                  {columnsLoading || rowsLoading ? (
-                    <div style={{ padding: 10, color: "#666" }}>
-                      กำลังโหลดข้อมูล...
-                    </div>
-                  ) : tableHeaders.length === 0 ? (
-                    <div style={{ padding: 10, color: "#666" }}>
-                      ไม่มีคอลัมน์
-                    </div>
-                  ) : (
-                    <table style={excelTable}>
-                      <thead>
-                        <tr>
-                          {tableHeaders.map((h) => (
-                            <th key={`hdr-${h}`} style={excelHeaderTh}>
-                              <div style={excelHeaderCell}>
-                                <span>{h}</span>
-                                <span style={excelFilterIcon}>▾</span>
-                              </div>
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
+                {/* ✅ SHEET TABLE (ซ่อน/แสดงได้) */}
+                {sheetCollapsed ? (
+                  <div style={{ color: "#666", padding: "10px 6px" }}>
+                    ตารางถูกซ่อนอยู่ (กด “แสดงตาราง” เพื่อเปิด)
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ marginTop: 10, overflowX: "auto" }}>
+                      {columnsLoading || rowsLoading ? (
+                        <div style={{ padding: 10, color: "#666" }}>
+                          กำลังโหลดข้อมูล...
+                        </div>
+                      ) : tableHeaders.length === 0 ? (
+                        <div style={{ padding: 10, color: "#666" }}>
+                          ไม่มีคอลัมน์
+                        </div>
+                      ) : (
+                        <table style={excelTable}>
+                          <thead>
+                            <tr>
+                              {tableHeaders.map((h) => (
+                                <th key={`hdr-${h}`} style={excelHeaderTh}>
+                                  <div style={excelHeaderCell}>
+                                    <span>{h}</span>
+                                    <span style={excelFilterIcon}>▾</span>
+                                  </div>
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
 
-                      <tbody>
-                        {sheetRows.length === 0 ? (
-                          <tr>
-                            <td colSpan={tableHeaders.length} style={excelTd}>
-                              ไม่มีข้อมูล
-                            </td>
-                          </tr>
-                        ) : (
-                          sheetRows.map((r) => {
-                            const obj = getRowObj(r);
-
-                            return (
-                              <tr key={r.row_index}>
-                                {tableHeaders.map((h) => {
-                                  const isEditing =
-                                    editingCell?.row_index === r.row_index &&
-                                    editingCell?.col_name === h;
-
-                                  const cellKey = getCellKey(r.row_index, h);
-                                  const isDirty = Boolean(dirtyCells[cellKey]);
-
-                                  const displayValue = getCellDisplayValue(
-                                    r.row_index,
-                                    h,
-                                    obj?.[h]
-                                  );
-
-                                  const tdStyle = {
-                                    ...excelTd,
-                                    ...(isEditing ? excelTdEditing : {}),
-                                    ...(isDirty ? excelTdDirty : {}),
-                                  };
-
-                                  return (
-                                    <td
-                                      key={`${r.row_index}-${h}`}
-                                      style={tdStyle}
-                                      // ✅ CLICK ONCE to edit
-                                      onClick={() => {
-                                        if (!isEditing) {
-                                          startEditCell(
-                                            r.row_index,
-                                            h,
-                                            obj?.[h]
-                                          );
-                                        }
-                                      }}
-                                      title="คลิ๊กเพื่อแก้"
-                                    >
-                                      {isEditing ? (
-                                        <input
-                                          autoFocus
-                                          value={cellDraft}
-                                          onChange={(e) =>
-                                            setCellDraft(e.target.value)
-                                          }
-                                          style={cellInputStyle}
-                                          // กันคลิ๊กบน input แล้ว trigger td onClick ซ้ำ
-                                          onClick={(e) => e.stopPropagation()}
-                                          onBlur={() =>
-                                            commitCellDraft({
-                                              sheetId: Number(activeSheetId),
-                                              row_index: r.row_index,
-                                              col_name: h,
-                                            })
-                                          }
-                                          onKeyDown={(e) => {
-                                            if (e.key === "Enter") {
-                                              commitCellDraft({
-                                                sheetId: Number(activeSheetId),
-                                                row_index: r.row_index,
-                                                col_name: h,
-                                              });
-                                            }
-                                            if (e.key === "Escape")
-                                              cancelEditCell();
-                                          }}
-                                        />
-                                      ) : (
-                                        displayValue
-                                      )}
-                                    </td>
-                                  );
-                                })}
+                          <tbody>
+                            {sheetRows.length === 0 ? (
+                              <tr>
+                                <td
+                                  colSpan={tableHeaders.length}
+                                  style={excelTd}
+                                >
+                                  ไม่มีข้อมูล
+                                </td>
                               </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                            ) : (
+                              sheetRows.map((r) => {
+                                const obj = getRowObj(r);
 
-                {/* pagination */}
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                    marginTop: 8,
-                    alignItems: "center",
-                  }}
-                >
-                  <button
-                    style={btn}
-                    disabled={page === 1 || rowsLoading || !activeSheetId}
-                    onClick={() => {
-                      const next = Math.max(1, page - 1);
-                      setPage(next);
-                      fetchSheetRows(activeSheetId, next, rowsLimit);
-                    }}
-                    type="button"
-                  >
-                    ◀ ก่อนหน้า
-                  </button>
+                                return (
+                                  <tr key={r.row_index}>
+                                    {tableHeaders.map((h) => {
+                                      const isEditing =
+                                        editingCell?.row_index ===
+                                          r.row_index &&
+                                        editingCell?.col_name === h;
 
-                  <span style={{ color: "#666", fontSize: 12 }}>
-                    หน้า {page} (limit {rowsLimit})
-                  </span>
+                                      const cellKey = getCellKey(
+                                        r.row_index,
+                                        h
+                                      );
+                                      const isDirty = Boolean(
+                                        dirtyCells[cellKey]
+                                      );
 
-                  <button
-                    style={btn}
-                    disabled={!rowsHasMore || rowsLoading || !activeSheetId}
-                    onClick={() => {
-                      const next = page + 1;
-                      setPage(next);
-                      fetchSheetRows(activeSheetId, next, rowsLimit);
-                    }}
-                    type="button"
-                  >
-                    ถัดไป ▶
-                  </button>
-                </div>
+                                      const displayValue = getCellDisplayValue(
+                                        r.row_index,
+                                        h,
+                                        obj?.[h]
+                                      );
+
+                                      const tdStyle = {
+                                        ...excelTd,
+                                        ...(isEditing ? excelTdEditing : {}),
+                                        ...(isDirty ? excelTdDirty : {}),
+                                      };
+
+                                      return (
+                                        <td
+                                          key={`${r.row_index}-${h}`}
+                                          style={tdStyle}
+                                          onClick={() => {
+                                            if (!isEditing) {
+                                              startEditCell(
+                                                r.row_index,
+                                                h,
+                                                obj?.[h]
+                                              );
+                                            }
+                                          }}
+                                          title="คลิ๊กเพื่อแก้"
+                                        >
+                                          {isEditing ? (
+                                            <input
+                                              autoFocus
+                                              value={cellDraft}
+                                              onChange={(e) =>
+                                                setCellDraft(e.target.value)
+                                              }
+                                              style={cellInputStyle}
+                                              onClick={(e) =>
+                                                e.stopPropagation()
+                                              }
+                                              onBlur={() =>
+                                                commitCellDraft({
+                                                  sheetId:
+                                                    Number(activeSheetId),
+                                                  row_index: r.row_index,
+                                                  col_name: h,
+                                                })
+                                              }
+                                              onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                  commitCellDraft({
+                                                    sheetId:
+                                                      Number(activeSheetId),
+                                                    row_index: r.row_index,
+                                                    col_name: h,
+                                                  });
+                                                }
+                                                if (e.key === "Escape")
+                                                  cancelEditCell();
+                                              }}
+                                            />
+                                          ) : (
+                                            displayValue
+                                          )}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+
+                    {/* ✅ pagination (ซ่อนพร้อมตาราง) */}
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        marginTop: 8,
+                        alignItems: "center",
+                      }}
+                    >
+                      <button
+                        style={btn}
+                        disabled={page === 1 || rowsLoading || !activeSheetId}
+                        onClick={() => {
+                          const next = Math.max(1, page - 1);
+                          setPage(next);
+                          fetchSheetRows(activeSheetId, next, rowsLimit);
+                        }}
+                        type="button"
+                      >
+                        ◀ ก่อนหน้า
+                      </button>
+
+                      <span style={{ color: "#666", fontSize: 12 }}>
+                        หน้า {page} (limit {rowsLimit})
+                      </span>
+
+                      <button
+                        style={btn}
+                        disabled={!rowsHasMore || rowsLoading || !activeSheetId}
+                        onClick={() => {
+                          const next = page + 1;
+                          setPage(next);
+                          fetchSheetRows(activeSheetId, next, rowsLimit);
+                        }}
+                        type="button"
+                      >
+                        ถัดไป ▶
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -2363,6 +2511,79 @@ const LeadGroupReviewPage = () => {
 };
 
 // ===== STYLES =====
+
+const btn = {
+  border: "1px solid #ddd",
+  background: "#fff",
+  padding: "7px 10px",
+  borderRadius: 10,
+  cursor: "pointer",
+};
+
+const btnPrimary = {
+  ...btn,
+  border: "1px solid #111",
+  background: "#111",
+  color: "#fff",
+};
+
+const btnDanger = {
+  ...btn,
+  border: "1px solid #b42318",
+  background: "#b42318",
+  color: "#fff",
+};
+
+// ✅ ปุ่ม action ใน Sheet Editor ให้เท่ากันทั้งหมด
+const sheetActionBtnBase = {
+  height: 40,
+  padding: "0 14px",
+  borderRadius: 12,
+  fontSize: 12,
+  fontWeight: 450,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  lineHeight: "40px",
+  whiteSpace: "nowrap",
+  minWidth: 120, // ✅ ทำให้ปุ่มกว้างใกล้เคียงกัน
+  cursor: "pointer",
+};
+
+const sheetBtn = {
+  ...btn,
+  ...sheetActionBtnBase,
+};
+
+const sheetBtnPrimary = {
+  ...btnPrimary,
+  ...sheetActionBtnBase,
+};
+
+const sheetBtnDanger = {
+  ...btnDanger,
+  ...sheetActionBtnBase,
+};
+
+const triBtn = {
+  border: "1px solid #ddd",
+  background: "#fff",
+  borderRadius: 10,
+  padding: "6px 10px",
+  cursor: "pointer",
+  fontSize: 13,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+};
+
+const triIcon = {
+  display: "inline-block",
+  transition: "transform 160ms ease",
+  fontSize: 14,
+  lineHeight: "14px",
+};
 
 const loadingOverlay = {
   position: "fixed",
@@ -2539,34 +2760,13 @@ const excelTdDirty = {
 const cellInputStyle = {
   width: "100%",
   minWidth: 120,
-  border: "1px solid #0b5fff",
-  borderRadius: 8,
-  padding: "6px 8px",
+  height: 40, // ✅ ใส่ตรงนี้ได้เลยแทนใส่เฉพาะจุด
+  border: "1px solid #ddd",
+  borderRadius: 12,
+  padding: "0 12px",
   fontSize: 13,
   outline: "none",
   background: "#fff",
-};
-
-const btn = {
-  border: "1px solid #ddd",
-  background: "#fff",
-  padding: "7px 10px",
-  borderRadius: 10,
-  cursor: "pointer",
-};
-
-const btnPrimary = {
-  ...btn,
-  border: "1px solid #111",
-  background: "#111",
-  color: "#fff",
-};
-
-const btnDanger = {
-  ...btn,
-  border: "1px solid #b42318",
-  background: "#b42318",
-  color: "#fff",
 };
 
 const selectStyle = {
@@ -2626,6 +2826,18 @@ const CuteSuccessOverlay = ({
   minimized = false,
   onClose,
 }) => {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Enter" || e.key === "Escape") {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   // ✅ โหมดขวาบน (ไม่บล็อคคลิกหน้าอื่น)
   if (minimized) {
     return (

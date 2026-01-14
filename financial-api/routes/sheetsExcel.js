@@ -324,40 +324,96 @@ router.get("/:sheetId/rows", async (req, res) => {
 
 // POST /api/sheets/:sheetId/rows
 // หน้าที่: บันทึกข้อมูลดิบ (Raw Data) ลงตาราง excel_rows ทีละแถว
-router.post('/sheets/:sheetId/rows', async (req, res) => {
-  const sheetId = Number(req.params.sheetId);
-  const { row_index, row_data } = req.body;
+// router.post('/sheets/:sheetId/rows', async (req, res) => {
+//   const sheetId = Number(req.params.sheetId);
+//   const { row_index, row_data } = req.body;
 
-  // 1. Validate Input
-  if (!sheetId) {
-    return res.status(400).json({ error: 'Invalid sheetId' });
-  }
-  if (row_index === undefined || row_index === null) {
-    return res.status(400).json({ error: 'row_index is required' });
-  }
-  if (!row_data) {
-    return res.status(400).json({ error: 'row_data is required' });
-  }
+//   // 1. Validate Input
+//   if (!sheetId) {
+//     return res.status(400).json({ error: 'Invalid sheetId' });
+//   }
+//   if (row_index === undefined || row_index === null) {
+//     return res.status(400).json({ error: 'row_index is required' });
+//   }
+//   if (!row_data) {
+//     return res.status(400).json({ error: 'row_data is required' });
+//   }
 
+//   try {
+//     // 2. Insert ลงตาราง excel_rows
+//     // ใช้ row_index จาก body (ที่แก้ใน n8n มาแล้ว) และแปลง row_data เป็น JSON string
+//     const [result] = await db.query(
+//       `INSERT INTO excel_rows (sheet_id, row_index, row_data) 
+//        VALUES (?, ?, ?)`,
+//       [sheetId, row_index, JSON.stringify(row_data)]
+//     );
+
+//     // 3. ส่ง Response กลับ
+//     res.json({
+//       success: true,
+//       id: result.insertId, // ส่ง ID ของแถวที่เพิ่งสร้างกลับไป (เผื่อ n8n ต้องใช้)
+//       message: `Row ${row_index} inserted`
+//     });
+
+//   } catch (err) {
+//     console.error('POST /sheets/:sheetId/rows error:', err);
+//     res.status(500).json({ error: 'Cannot insert row', details: err.message });
+//   }
+// });
+
+router.post('/:sheetId/rows', async (req, res) => {
   try {
-    // 2. Insert ลงตาราง excel_rows
-    // ใช้ row_index จาก body (ที่แก้ใน n8n มาแล้ว) และแปลง row_data เป็น JSON string
+    const sheetId = Number(req.params.sheetId);
+    
+    // ⚠️ ใช้ let เพื่อให้เราแก้ไขค่าตัวแปรได้
+    let { row_index, row_data } = req.body;
+
+    // 1. ตรวจสอบค่าพื้นฐาน (Validate Input)
+    if (!sheetId) {
+      return res.status(400).json({ error: 'Invalid sheetId' });
+    }
+    if (!row_data) {
+      return res.status(400).json({ error: 'row_data is required' });
+    }
+
+    // 2. Logic หาเลขบรรทัดอัตโนมัติ (Auto-Increment)
+    // ถ้าฝั่ง n8n ส่งมาเป็น null หรือไม่ส่งมาเลย -> ให้หาเลขสูงสุดเดิม + 1
+    if (row_index === undefined || row_index === null) {
+      const [rows] = await db.query(
+        `SELECT MAX(row_index) as maxIdx FROM excel_rows WHERE sheet_id = ?`,
+        [sheetId]
+      );
+      // ถ้าตารางว่างเริ่มที่ 1, ถ้ามีข้อมูลแล้วให้เอาตัวมากสุด + 1
+      row_index = (rows[0].maxIdx || 0) + 1;
+    }
+
+    // 3. เตรียมข้อมูล row_data (แปลง Object เป็น String ถ้าจำเป็น)
+    const rowDataStr = typeof row_data === 'string' 
+      ? row_data 
+      : JSON.stringify(row_data);
+
+    // 4. บันทึกลงฐานข้อมูล
     const [result] = await db.query(
       `INSERT INTO excel_rows (sheet_id, row_index, row_data) 
        VALUES (?, ?, ?)`,
-      [sheetId, row_index, JSON.stringify(row_data)]
+      [sheetId, row_index, rowDataStr]
     );
 
-    // 3. ส่ง Response กลับ
+    // 5. ส่งผลลัพธ์กลับไป (บอก n8n ด้วยว่าตกลงใช้ row_index เลขอะไร)
     res.json({
       success: true,
-      id: result.insertId, // ส่ง ID ของแถวที่เพิ่งสร้างกลับไป (เผื่อ n8n ต้องใช้)
-      message: `Row ${row_index} inserted`
+      id: result.insertId,
+      sheet_id: sheetId,
+      row_index: row_index, // ✅ ส่งคืนเพื่อให้ n8n รู้ว่าอยู่บรรทัดไหน
+      message: `Row ${row_index} inserted successfully`
     });
 
   } catch (err) {
     console.error('POST /sheets/:sheetId/rows error:', err);
-    res.status(500).json({ error: 'Cannot insert row', details: err.message });
+    res.status(500).json({ 
+      error: 'Cannot insert row', 
+      details: err.message 
+    });
   }
 });
 
