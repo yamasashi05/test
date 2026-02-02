@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
-
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 // ===== CONFIG =====
 const API_BASE_URL = "http://localhost:3000/api";
 
@@ -84,6 +85,110 @@ const getLastSent = (excelFileId) => {
 
 const setLastSent = (excelFileId, payload) => {
   localStorage.setItem(getLastSentKey(excelFileId), JSON.stringify(payload));
+};
+
+// ===== PDF CONFIG & UTILS =====
+
+// ⚠️ สำคัญ: ต้องใส่ Base64 ของ Font ภาษาไทยตรงนี้ (เช่น THSarabunNew) ไม่งั้นภาษาไทยจะเป็นตัวสี่เหลี่ยม
+// คุณสามารถหาได้จากเว็บแปลงไฟล์ .ttf เป็น base64 หรือหาจาก Google "THSarabunNew base64 javascript"
+const TH_FONT_BASE64 = ""; // <-- วาง String ยาวๆ ตรงนี้
+
+const getFontBase64 = async (url) => {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null; // ถ้าไม่เจอไฟล์ ให้ส่งค่า null กลับไป
+
+    const blob = await response.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    console.error("Load font error:", e);
+    return null;
+  }
+};
+
+const generateBalanceSheetPDF = async (rows, companyName = "บริษัท ตัวอย่าง จำกัด", year = "2567") => {
+  const doc = new jsPDF();
+
+  // ตั้งค่าเริ่มต้นเป็นฟอนต์อังกฤษก่อน (กันพัง)
+  let activeFont = "helvetica";
+
+  // พยายามโหลดฟอนต์จาก public folder
+  const fontBase64 = await getFontBase64('/THSarabunNew.ttf');
+
+  if (fontBase64) {
+    // ถ้าโหลดเจอไฟล์ ให้ add เข้าไป
+    doc.addFileToVFS("THSarabunNew.ttf", fontBase64);
+    doc.addFont("THSarabunNew.ttf", "THSarabun", "normal");
+    doc.setFont("THSarabun");
+    activeFont = "THSarabun"; // เปลี่ยนตัวแปรให้ใช้ฟอนต์ไทย
+  } else {
+    // ถ้าไม่เจอไฟล์ ให้แจ้งเตือน
+    alert("⚠️ ไม่พบไฟล์ THSarabunNew.ttf ในโฟลเดอร์ public\nPDF จะแสดงผลเป็นภาษาต่างดาว");
+  }
+
+  // --- ส่วน Header ---
+  doc.setFontSize(16);
+  doc.text(companyName, 15, 20);
+
+  doc.setFontSize(14);
+  doc.text("งบแสดงฐานะการเงิน", 15, 30);
+  doc.text(`ณ วันที่ 31 ธันวาคม ${year}`, 15, 38);
+
+  doc.setFontSize(11);
+  doc.text("(หน่วย: บาท)", 195, 45, { align: "right" });
+
+  // --- เตรียมข้อมูล ---
+  const tableBody = rows.map(r => {
+    let data = {};
+    try {
+      data = typeof r.row_data === 'string' ? JSON.parse(r.row_data) : (r.row_data || {});
+    } catch { data = {}; }
+
+    // ดึงค่าให้ครอบคลุมหลายชื่อ
+    const accountName = data["Account Name"] || data["รายการ"] || data["ชื่อบัญชี"] || "-";
+    const note = data["Note"] || data["หมายเหตุ"] || "";
+    const amountRaw = data["Amount"] || data["จำนวนเงิน"] || data["amount"] || 0;
+
+    const amount = Number(amountRaw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    return [accountName, note, amount];
+  });
+
+  // --- สร้างตาราง ---
+  autoTable(doc, {
+    startY: 50,
+    head: [[`สินทรัพย์`, `หมายเหตุ`, `${year}`]],
+    body: tableBody,
+    styles: {
+      font: activeFont, // ✅ ใช้ตัวแปรนี้แทนการพิมพ์ "THSarabun" ตรงๆ
+      fontSize: 12,
+      cellPadding: 3,
+      textColor: 20
+    },
+    columnStyles: {
+      0: { cellWidth: 'auto' },
+      1: { cellWidth: 30, halign: 'center' },
+      2: { cellWidth: 40, halign: 'right' },
+    },
+    theme: 'plain',
+    didDrawPage: (data) => {
+      doc.setFontSize(10);
+      doc.text("Page " + doc.internal.getNumberOfPages(), 195, 290, { align: "right" });
+    }
+  });
+
+  // Footer
+  const finalY = doc.lastAutoTable.finalY + 20;
+  if (finalY < 270) {
+    doc.setFontSize(11);
+    doc.text("ข้อมูลในงบการเงินนี้ถูกต้องครบถ้วน...", 15, finalY);
+  }
+
+  doc.save("Balance_Sheet.pdf");
 };
 
 const LeadGroupReviewPage = () => {
@@ -266,7 +371,7 @@ const LeadGroupReviewPage = () => {
 
     const ok = window.confirm(
       `ยืนยันลบชีททั้งหมด ${sheets.length} ชีท?\n` +
-        `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`
+      `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`
     );
     if (!ok) return;
 
@@ -561,10 +666,10 @@ const LeadGroupReviewPage = () => {
       if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
         const ok = window.confirm(
           `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
-            `ล่าสุดส่ง: "${last.sheet_name}" (${String(
-              last.kind || ""
-            ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
-            `ยืนยันส่งซ้ำหรือไม่?`
+          `ล่าสุดส่ง: "${last.sheet_name}" (${String(
+            last.kind || ""
+          ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
+          `ยืนยันส่งซ้ำหรือไม่?`
         );
         if (!ok) return;
       }
@@ -674,6 +779,15 @@ const LeadGroupReviewPage = () => {
     }
   };
 
+  const handlePrintPDF = async () => {
+    if (!sheetRows || sheetRows.length === 0) {
+      alert("ไม่มีข้อมูลในตารางสำหรับพิมพ์ PDF");
+      return;
+    }
+    // เพิ่ม await เพื่อให้มันรอโหลดฟอนต์ให้เสร็จก่อนสร้าง PDF
+    await generateBalanceSheetPDF(sheetRows);
+  };
+
   const decodeToken = (token) => {
     try {
       const base64Url = token.split(".")[1];
@@ -757,8 +871,8 @@ const LeadGroupReviewPage = () => {
         Number.isFinite(data?.total_pages) && data.total_pages > 0
           ? data.total_pages
           : Number.isFinite(data?.total)
-          ? Math.max(1, Math.ceil(data.total / limitNo))
-          : null;
+            ? Math.max(1, Math.ceil(data.total / limitNo))
+            : null;
       if (totalPages != null) setQueueTotalPages(totalPages);
 
       const pageNow = data?.page ?? pageNo;
@@ -766,8 +880,8 @@ const LeadGroupReviewPage = () => {
         totalPages != null
           ? pageNow < totalPages
           : typeof data?.has_more === "boolean"
-          ? data.has_more
-          : list.length === limitNo;
+            ? data.has_more
+            : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -943,8 +1057,8 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(data?.rows)
         ? data.rows
         : Array.isArray(data)
-        ? data
-        : [];
+          ? data
+          : [];
 
       console.log("[fetchSheetRows] parsed", {
         page: data?.page,
@@ -1890,6 +2004,15 @@ const LeadGroupReviewPage = () => {
 
                   <button
                     type="button"
+                    style={{ ...btnPrimary, background: "#27ae60", borderColor: "#27ae60" }} // สีเขียว
+                    disabled={!activeSheetId || rowsLoading || sheetRows.length === 0}
+                    onClick={handlePrintPDF}
+                  >
+                    📄 Print Balance Sheet
+                  </button>
+
+                  <button
+                    type="button"
                     style={btn}
                     disabled={!selectedFileId || sheetsLoading}
                     onClick={() => fetchSheets(selectedFileId)}
@@ -1941,9 +2064,8 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${
-                        sh.col_count ?? "-"
-                      }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
+                        }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
@@ -2375,7 +2497,7 @@ const LeadGroupReviewPage = () => {
                                     {tableHeaders.map((h) => {
                                       const isEditing =
                                         editingCell?.row_index ===
-                                          r.row_index &&
+                                        r.row_index &&
                                         editingCell?.col_name === h;
 
                                       const cellKey = getCellKey(
