@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import autoTable from "jspdf-autotable"; // ✅ ต้องมีบรรทัดนี้
 // ===== CONFIG =====
 const API_BASE_URL = "http://localhost:3000/api";
 
@@ -93,10 +93,47 @@ const setLastSent = (excelFileId, payload) => {
 // คุณสามารถหาได้จากเว็บแปลงไฟล์ .ttf เป็น base64 หรือหาจาก Google "THSarabunNew base64 javascript"
 const TH_FONT_BASE64 = ""; // <-- วาง String ยาวๆ ตรงนี้
 
+// const getFontBase64 = async (url) => {
+//   try {
+//     const response = await fetch(url);
+
+//     // เช็คว่าหาไฟล์เจอไหม
+//     if (!response.ok) {
+//       console.warn(`❌ หาไฟล์ฟอนต์ไม่เจอ (Status: ${response.status})`);
+//       return null;
+//     }
+
+//     // 🔥 จุดสำคัญ: เช็คว่าเป็น HTML หรือไม่ (ถ้าใช่ แปลว่าวางไฟล์ผิดที่)
+//     const contentType = response.headers.get("content-type");
+//     if (contentType && contentType.includes("text/html")) {
+//       console.error("❌ Error: ระบบโหลดได้ไฟล์ HTML แทนที่จะเป็น Font (โปรดเช็คว่าไฟล์ THSarabunNew.ttf อยู่ในโฟลเดอร์ public หรือไม่)");
+//       return null;
+//     }
+
+//     const blob = await response.blob();
+//     return new Promise((resolve) => {
+//       const reader = new FileReader();
+//       reader.onload = () => resolve(reader.result.split(',')[1]);
+//       reader.readAsDataURL(blob);
+//     });
+//   } catch (e) {
+//     console.error("Load font error:", e);
+//     return null;
+//   }
+// };
+
+// ✅ 2. ฟังก์ชันสร้าง PDF
+// ✅ ฟังก์ชันช่วยโหลดไฟล์เป็น Base64
 const getFontBase64 = async (url) => {
   try {
     const response = await fetch(url);
-    if (!response.ok) return null; // ถ้าไม่เจอไฟล์ ให้ส่งค่า null กลับไป
+    if (!response.ok) throw new Error("HTTP error " + response.status);
+
+    // เช็คว่าเป็นไฟล์ฟอนต์จริงไหม (กันได้ไฟล์ HTML กลับมา)
+    const contentType = response.headers.get("content-type");
+    if (contentType && contentType.includes("text/html")) {
+      throw new Error("File is HTML, not Font");
+    }
 
     const blob = await response.blob();
     return new Promise((resolve) => {
@@ -104,91 +141,171 @@ const getFontBase64 = async (url) => {
       reader.onload = () => resolve(reader.result.split(',')[1]);
       reader.readAsDataURL(blob);
     });
-  } catch (e) {
-    console.error("Load font error:", e);
+  } catch (error) {
+    console.warn("⚠️ Font Load Failed:", error.message);
     return null;
   }
 };
 
-const generateBalanceSheetPDF = async (rows, companyName = "บริษัท ตัวอย่าง จำกัด", year = "2567") => {
-  const doc = new jsPDF();
+const loadFont = async (path) => {
+  try {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`หาไฟล์ไม่เจอ: ${path}`);
+    const blob = await response.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(',')[1]); // ตัดหัว data:image/.. ออก เอาแต่เนื้อ
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+};
 
-  // ตั้งค่าเริ่มต้นเป็นฟอนต์อังกฤษก่อน (กันพัง)
+const generateBalanceSheetPDF = async (data, companyName = "บริษัท ตัวอย่าง จำกัด") => {
+  const doc = new jsPDF();
   let activeFont = "helvetica";
 
-  // พยายามโหลดฟอนต์จาก public folder
-  const fontBase64 = await getFontBase64('/THSarabunNew.ttf');
+  try {
+    console.log("⏳ กำลังโหลดไฟล์ฟอนต์ .ttf ...");
 
-  if (fontBase64) {
-    // ถ้าโหลดเจอไฟล์ ให้ add เข้าไป
-    doc.addFileToVFS("THSarabunNew.ttf", fontBase64);
-    doc.addFont("THSarabunNew.ttf", "THSarabun", "normal");
-    doc.setFont("THSarabun");
-    activeFont = "THSarabun"; // เปลี่ยนตัวแปรให้ใช้ฟอนต์ไทย
-  } else {
-    // ถ้าไม่เจอไฟล์ ให้แจ้งเตือน
-    alert("⚠️ ไม่พบไฟล์ THSarabunNew.ttf ในโฟลเดอร์ public\nPDF จะแสดงผลเป็นภาษาต่างดาว");
+    // 1. โหลดไฟล์ .ttf ตรงๆ จาก folder public
+    // ⚠️ เช็คชื่อไฟล์ในเครื่องให้เป๊ะนะครับ (ตัวเล็ก/ใหญ่/เว้นวรรค)
+    const [fontNormal, fontBold] = await Promise.all([
+      loadFont('/fonts/THSarabun/THSarabunNew.ttf'),
+      loadFont('/fonts/THSarabun/THSarabunNew Bold.ttf')
+    ]);
+
+    // 2. ลงทะเบียนฟอนต์ตัวธรรมดา
+    if (fontNormal) {
+      doc.addFileToVFS("THSarabun.ttf", fontNormal);
+      doc.addFont("THSarabun.ttf", "THSarabun", "normal");
+      activeFont = "THSarabun";
+    }
+
+    // 3. ลงทะเบียนฟอนต์ตัวหนา (สำคัญมากสำหรับหัวตาราง)
+    if (fontBold) {
+      doc.addFileToVFS("THSarabun-Bold.ttf", fontBold);
+      doc.addFont("THSarabun-Bold.ttf", "THSarabun", "bold");
+    }
+
+    // ตั้งค่าเริ่มต้น
+    if (activeFont === "THSarabun") {
+      doc.setFont("THSarabun", "normal");
+      console.log("✅ ตั้งค่าฟอนต์ไทยเรียบร้อย (Normal + Bold)");
+    } else {
+      alert("ไม่พบไฟล์ฟอนต์ THSarabun กรุณาเช็คโฟลเดอร์ public/fonts/THSarabun/");
+    }
+
+  } catch (err) {
+    console.error("Font Error:", err);
+    alert("เกิดข้อผิดพลาดในการโหลดฟอนต์");
   }
 
-  // --- ส่วน Header ---
-  doc.setFontSize(16);
-  doc.text(companyName, 15, 20);
-
-  doc.setFontSize(14);
-  doc.text("งบแสดงฐานะการเงิน", 15, 30);
-  doc.text(`ณ วันที่ 31 ธันวาคม ${year}`, 15, 38);
-
-  doc.setFontSize(11);
-  doc.text("(หน่วย: บาท)", 195, 45, { align: "right" });
-
-  // --- เตรียมข้อมูล ---
-  const tableBody = rows.map(r => {
-    let data = {};
-    try {
-      data = typeof r.row_data === 'string' ? JSON.parse(r.row_data) : (r.row_data || {});
-    } catch { data = {}; }
-
-    // ดึงค่าให้ครอบคลุมหลายชื่อ
-    const accountName = data["Account Name"] || data["รายการ"] || data["ชื่อบัญชี"] || "-";
-    const note = data["Note"] || data["หมายเหตุ"] || "";
-    const amountRaw = data["Amount"] || data["จำนวนเงิน"] || data["amount"] || 0;
-
-    const amount = Number(amountRaw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-    return [accountName, note, amount];
+  // --- ส่วนเตรียมข้อมูล (เหมือนเดิม) ---
+  const dateObj = new Date(data.meta?.report_date || new Date());
+  const reportDateThai = dateObj.toLocaleDateString('th-TH', {
+    day: 'numeric', month: 'long', year: 'numeric'
   });
+  const yearCurr = String(dateObj.getFullYear() + 543);
+  const yearPrev = String(parseInt(yearCurr) - 1);
+
+  const fmt = (n) => (n === undefined || n === null) ? "" : Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2 });
+
+  // --- ส่วนหัวเอกสาร ---
+  doc.setFontSize(18);
+  doc.setFont("THSarabun", "bold"); // ใช้ตัวหนา
+  doc.text(companyName, 105, 20, { align: "center" });
+
+  doc.setFontSize(16);
+  doc.text("งบแสดงฐานะการเงิน", 105, 28, { align: "center" });
+
+  doc.setFont("THSarabun", "normal"); // กลับมาตัวปกติ
+  doc.setFontSize(14);
+  doc.text(`ณ วันที่ ${reportDateThai}`, 105, 36, { align: "center" });
+  doc.setFontSize(12);
+  doc.text("(หน่วย: บาท)", 195, 44, { align: "right" });
+
+  // --- เตรียมข้อมูลตาราง (เหมือนเดิม) ---
+  const tableBody = [];
+  const addHeader = (text) => tableBody.push([{ content: text, colSpan: 4, styles: { fontStyle: 'bold', fillColor: [240, 240, 240] } }]);
+  const addSubHeader = (text) => tableBody.push([{ content: `   ${text}`, colSpan: 4, styles: { fontStyle: 'bold' } }]);
+  const addItem = (item) => tableBody.push([`      ${item.name || ""}`, "", fmt(item.amount_current), fmt(item.amount_prev)]);
+  const addTotal = (text, v1, v2) => tableBody.push([
+    { content: text, styles: { fontStyle: 'bold' } },
+    "",
+    { content: fmt(v1), styles: { fontStyle: 'bold' } },
+    { content: fmt(v2), styles: { fontStyle: 'bold' } }
+  ]);
+
+  addHeader("สินทรัพย์");
+  addSubHeader("สินทรัพย์หมุนเวียน");
+  data.assets?.current?.items?.forEach(addItem);
+  addTotal("รวมสินทรัพย์หมุนเวียน", data.assets?.current?.total_curr, data.assets?.current?.total_prev);
+
+  addSubHeader("สินทรัพย์ไม่หมุนเวียน");
+  data.assets?.non_current?.items?.forEach(addItem);
+  addTotal("รวมสินทรัพย์ไม่หมุนเวียน", data.assets?.non_current?.total_curr, data.assets?.non_current?.total_prev);
+
+  addTotal("รวมสินทรัพย์", data.assets?.grand_total?.curr, data.assets?.grand_total?.prev);
+
+  tableBody.push([{ content: "", colSpan: 4, styles: { minCellHeight: 5 } }]);
+
+  addHeader("หนี้สินและส่วนของผู้ถือหุ้น");
+  addSubHeader("หนี้สินหมุนเวียน");
+  data.liabilities?.current?.items?.forEach(addItem);
+  addTotal("รวมหนี้สินหมุนเวียน", data.liabilities?.current?.total_curr, data.liabilities?.current?.total_prev);
+
+  addSubHeader("หนี้สินไม่หมุนเวียน");
+  data.liabilities?.non_current?.items?.forEach(addItem);
+  addTotal("รวมหนี้สินไม่หมุนเวียน", data.liabilities?.non_current?.total_curr, data.liabilities?.non_current?.total_prev);
+
+  addTotal("รวมหนี้สิน", data.liabilities?.grand_total?.curr, data.liabilities?.grand_total?.prev);
+
+  addSubHeader("ส่วนของผู้ถือหุ้น");
+  data.equity?.items?.forEach(addItem);
+  addTotal("รวมส่วนของผู้ถือหุ้น", data.equity?.total?.curr, data.equity?.total?.prev);
+
+  addTotal("รวมหนี้สินและส่วนของผู้ถือหุ้น", data.total_liabilities_equity?.curr, data.total_liabilities_equity?.prev);
 
   // --- สร้างตาราง ---
   autoTable(doc, {
-    startY: 50,
-    head: [[`สินทรัพย์`, `หมายเหตุ`, `${year}`]],
+    startY: 48,
+    head: [["รายการ", "หมายเหตุ", yearCurr, yearPrev]],
     body: tableBody,
     styles: {
-      font: activeFont, // ✅ ใช้ตัวแปรนี้แทนการพิมพ์ "THSarabun" ตรงๆ
-      fontSize: 12,
-      cellPadding: 3,
+      font: activeFont,
+      fontSize: 11,
+      cellPadding: 1.5,
       textColor: 20
     },
     columnStyles: {
-      0: { cellWidth: 'auto' },
-      1: { cellWidth: 30, halign: 'center' },
+      0: { cellWidth: 90 },
+      1: { cellWidth: 20, halign: 'center' },
       2: { cellWidth: 40, halign: 'right' },
+      3: { cellWidth: 40, halign: 'right' },
     },
-    theme: 'plain',
-    didDrawPage: (data) => {
-      doc.setFontSize(10);
-      doc.text("Page " + doc.internal.getNumberOfPages(), 195, 290, { align: "right" });
-    }
+    headStyles: {
+      halign: 'center',
+      fontStyle: 'bold', // ระบบจะดึงตัวหนามาใช้เอง
+      fillColor: [255, 255, 255],
+      textColor: 20,
+      lineWidth: { bottom: 0.1 },
+      lineColor: 200
+    },
+    theme: 'plain'
   });
 
   // Footer
-  const finalY = doc.lastAutoTable.finalY + 20;
-  if (finalY < 270) {
-    doc.setFontSize(11);
-    doc.text("ข้อมูลในงบการเงินนี้ถูกต้องครบถ้วน...", 15, finalY);
-  }
+  const finalY = doc.lastAutoTable?.finalY || 200;
+  if (finalY > 250) doc.addPage();
+  const signY = (finalY > 250) ? 30 : finalY + 20;
 
-  doc.save("Balance_Sheet.pdf");
+  doc.text("ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ", 15, signY);
+  doc.text("ลงชื่อ..........................................................กรรมการ", 15, signY + 20);
+
+  doc.save(`Financial_Report_${data.meta?.batch_id || 'draft'}.pdf`);
 };
 
 const LeadGroupReviewPage = () => {
@@ -293,6 +410,47 @@ const LeadGroupReviewPage = () => {
   //   setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
   //   window.setTimeout(() => setSuccessOverlay(null), ms);
   // };
+
+  const handlePrintFinancialPDF = async () => {
+    // 1. ✅ เปลี่ยนมาเช็ค activeSheetId แทน selectedFileId
+    if (!activeSheetId) {
+      return alert("กรุณาเลือกชีทที่ต้องการพิมพ์ก่อน");
+    }
+
+    console.log("Generating Financial PDF for Sheet ID:", activeSheetId);
+
+    try {
+      setLoading(true);
+
+      // 2. ✅ เรียก API เส้นใหม่ที่รับ sheetId โดยตรง
+      // (Backend จะไป Join หาข้อมูลที่ตรงกับ Sheet นี้ให้เอง)
+      const res = await api.get(`ai-jobs/financial-statement/sheet/${activeSheetId}`, {
+        headers: getAuthHeader()
+      });
+
+      if (res.data) {
+        // 3. ส่งข้อมูล JSON ที่ได้ ไปเข้าฟังก์ชันสร้าง PDF
+        await generateBalanceSheetPDF(res.data, "บริษัท ตัวอย่าง จำกัด");
+
+        // แสดงข้อความสำเร็จ
+        if (typeof showSuccess === 'function') {
+          showSuccess("สร้าง PDF สำเร็จแล้ว 📄");
+        }
+      }
+
+    } catch (err) {
+      console.error("PDF Gen Error:", err);
+      const errMsg = err.response?.data?.error || err.message || "ไม่สามารถดึงข้อมูลได้";
+
+      if (err.response?.status === 404) {
+        alert("ไม่พบข้อมูลงบการเงินสำหรับชีทนี้ (กรุณาตรวจสอบว่าได้ส่งข้อมูลไปประมวลผลหรือยัง)");
+      } else {
+        alert(`เกิดข้อผิดพลาด: ${errMsg}`);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const showSuccess = (text) => {
     setSuccessOverlay({
@@ -568,6 +726,135 @@ const LeadGroupReviewPage = () => {
     return [];
   };
 
+  const handleLogData = () => {
+    // 1. เช็คว่ามีข้อมูลหน้าจอไหม
+    if (!sheetRows || sheetRows.length === 0) {
+      alert("⚠️ ไม่พบข้อมูลในตารางหน้าจอ\nกรุณาเลือกไฟล์และชีทที่มีข้อมูลก่อนกดปุ่ม");
+      return;
+    }
+
+    console.clear();
+    console.group("📊 Debug Financial Statement Data");
+
+    // โครงสร้าง Report
+    const report = {
+      meta: { report_date: new Date().toISOString().split('T')[0], unit: "บาท" },
+      assets: {
+        current: { items: [], total_current: 0, total_prev: 0 },
+        non_current: { items: [], total_current: 0, total_prev: 0 },
+        grand_total_current: 0, grand_total_prev: 0
+      },
+      liabilities: {
+        current: { items: [], total_current: 0, total_prev: 0 },
+        non_current: { items: [], total_current: 0, total_prev: 0 },
+        grand_total_current: 0, grand_total_prev: 0
+      },
+      equity: {
+        items: [], total_current: 0, total_prev: 0
+      },
+      grand_total_liabilities_equity_current: 0,
+      grand_total_liabilities_equity_prev: 0
+    };
+
+    // Helper: ค้นหา Key แบบไม่สนตัวเล็ก/ใหญ่ และตัดช่องว่าง
+    const findValue = (obj, ...candidates) => {
+      const keys = Object.keys(obj);
+      for (const target of candidates) {
+        // หา key ที่ตรงกัน (ตัด space, แปลง lower case)
+        const foundKey = keys.find(k => k.trim().toLowerCase() === target.trim().toLowerCase());
+        if (foundKey) return obj[foundKey];
+      }
+      return null;
+    };
+
+    const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+    let countProcessed = 0;
+
+    // 2. วนลูปข้อมูล
+    sheetRows.forEach((row, index) => {
+      let d = {};
+      try {
+        d = typeof row.row_data === 'string' ? JSON.parse(row.row_data) : (row.row_data || {});
+      } catch (e) { return; }
+
+      // 🔍 Debug: แถวแรก ให้ปริ้นชื่อคอลัมน์ทั้งหมดออกมาดูเลย
+      if (index === 0) {
+        console.log("🧐 Column Keys Found:", Object.keys(d));
+      }
+
+      // ✅ ใช้ตัวช่วยดึงค่า (รองรับหลายชื่อ)
+      const groupCode = String(findValue(d, "Group", "group", "รหัสกลุ่ม") || "").trim();
+      const groupName = findValue(d, "Group Name", "Account Name", "group_name", "ชื่อบัญชี") || "Unknown";
+
+      const amountCurr = parseFloat(findValue(d, "Sum of PY(Final)", "Sum of PY", "Amount", "จำนวนเงิน") || 0);
+      const amountPrev = parseFloat(findValue(d, "Sum of YP1", "YP1", "Prev Amount") || 0);
+
+      // ถ้าไม่มี Group Code ข้ามเลย
+      if (!groupCode) return;
+
+      const item = {
+        code: groupCode,
+        name: groupName,
+        amount_current: amountCurr,
+        amount_prev: amountPrev
+      };
+
+      countProcessed++;
+
+      // --- Logic จัดลงตะกร้า ---
+      if (groupCode.startsWith("A1")) {
+        report.assets.current.items.push(item);
+        report.assets.current.total_current += amountCurr;
+        report.assets.current.total_prev += amountPrev;
+      } else if (groupCode.startsWith("A2")) {
+        report.assets.non_current.items.push(item);
+        report.assets.non_current.total_current += amountCurr;
+        report.assets.non_current.total_prev += amountPrev;
+      } else if (groupCode.startsWith("L1")) {
+        report.liabilities.current.items.push(item);
+        report.liabilities.current.total_current += amountCurr;
+        report.liabilities.current.total_prev += amountPrev;
+      } else if (groupCode.startsWith("L2")) {
+        report.liabilities.non_current.items.push(item);
+        report.liabilities.non_current.total_current += amountCurr;
+        report.liabilities.non_current.total_prev += amountPrev;
+      } else if (groupCode.startsWith("O") || groupCode.startsWith("E") || groupCode.startsWith("R")) {
+        report.equity.items.push(item);
+        report.equity.total_current += amountCurr;
+        report.equity.total_prev += amountPrev;
+      }
+    });
+
+    // 3. รวมยอด (Aggregation)
+    // Assets
+    report.assets.grand_total_current = round(report.assets.current.total_current + report.assets.non_current.total_current);
+    report.assets.grand_total_prev = round(report.assets.current.total_prev + report.assets.non_current.total_prev);
+
+    // Liabilities
+    report.liabilities.grand_total_current = round(report.liabilities.current.total_current + report.liabilities.non_current.total_current);
+    report.liabilities.grand_total_prev = round(report.liabilities.current.total_prev + report.liabilities.non_current.total_prev);
+
+    // Liab + Equity
+    report.grand_total_liabilities_equity_current = round(report.liabilities.grand_total_current + report.equity.total_current);
+    report.grand_total_liabilities_equity_prev = round(report.liabilities.grand_total_prev + report.equity.total_prev);
+
+    // ปัดเศษ Sub-total
+    report.assets.current.total_current = round(report.assets.current.total_current);
+    report.assets.current.total_prev = round(report.assets.current.total_prev);
+    // ... (ปัดเศษตัวอื่นๆ ตามต้องการ)
+
+    // 4. แสดงผล
+    console.log(`✅ พบข้อมูลที่จัดกลุ่มได้: ${countProcessed} รายการ`);
+    console.log("📂 Result JSON:", [report]); // ครอบ Array เพื่อให้ Copy ไปใช้ได้เลย
+    console.groupEnd();
+
+    if (countProcessed === 0) {
+      alert("⚠️ ไม่พบข้อมูลที่มี Group Code (A1, A2, L1...)\nลองกด F12 ดูที่ Console ว่าชื่อคอลัมน์ตรงกันหรือไม่");
+    } else {
+      alert("✅ ดึงข้อมูลสำเร็จ! กด F12 ดู Console ได้เลย");
+    }
+  };
+
   useEffect(() => {
     (async () => {
       try {
@@ -709,13 +996,13 @@ const LeadGroupReviewPage = () => {
       const n8nUrl =
         "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
-      console.log("[sendActiveSheetToProcess]", {
-        excelFileId,
-        excelSheetId,
-        sheetName,
-        // kind,
-        n8nUrl,
-      });
+      // console.log("[sendActiveSheetToProcess]", {
+      //   excelFileId,
+      //   excelSheetId,
+      //   sheetName,
+      //   // kind,
+      //   n8nUrl,
+      // });
 
       const resp = await fetch(
         "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
@@ -1038,20 +1325,20 @@ const LeadGroupReviewPage = () => {
       setRowsLoading(true);
       setRowsError("");
 
-      console.log("[fetchSheetRows] request", {
-        sheetId,
-        pageNo,
-        limitNo,
-        url: `/sheets/${sheetId}/rows`,
-      });
+      // console.log("[fetchSheetRows] request", {
+      //   sheetId,
+      //   pageNo,
+      //   limitNo,
+      //   url: `/sheets/${sheetId}/rows`,
+      // });
 
       const res = await api.get(`/sheets/${sheetId}/rows`, {
         params: { page: pageNo, limit: limitNo },
         headers: getAuthHeader(),
       });
 
-      console.log("[fetchSheetRows] response status", res.status);
-      console.log("[fetchSheetRows] response data", res.data);
+      // console.log("[fetchSheetRows] response status", res.status);
+      // console.log("[fetchSheetRows] response data", res.data);
 
       const data = res.data || {};
       const list = Array.isArray(data?.rows)
@@ -1060,13 +1347,13 @@ const LeadGroupReviewPage = () => {
           ? data
           : [];
 
-      console.log("[fetchSheetRows] parsed", {
-        page: data?.page,
-        limit: data?.limit,
-        total: data?.total,
-        rowsLength: list.length,
-        firstRow: list[0],
-      });
+      // console.log("[fetchSheetRows] parsed", {
+      //   page: data?.page,
+      //   limit: data?.limit,
+      //   total: data?.total,
+      //   rowsLength: list.length,
+      //   firstRow: list[0],
+      // });
 
       setSheetRows(list);
       setPage(data?.page ?? pageNo);
@@ -1078,17 +1365,17 @@ const LeadGroupReviewPage = () => {
 
       setRowsHasMore(hasMore);
 
-      console.log("[fetchSheetRows] state set", {
-        setPage: data?.page ?? pageNo,
-        setRowsHasMore: hasMore,
-      });
+      // console.log("[fetchSheetRows] state set", {
+      //   setPage: data?.page ?? pageNo,
+      //   setRowsHasMore: hasMore,
+      // });
     } catch (err) {
       console.error("[fetchSheetRows] error", err);
-      console.log(
-        "[fetchSheetRows] error response",
-        err?.response?.status,
-        err?.response?.data
-      );
+      // console.log(
+      //   "[fetchSheetRows] error response",
+      //   err?.response?.status,
+      //   err?.response?.data
+      // );
 
       setRowsError("โหลดข้อมูลแถวไม่สำเร็จ");
       setSheetRows([]);
@@ -1993,6 +2280,15 @@ const LeadGroupReviewPage = () => {
                     flexWrap: "wrap",
                   }}
                 >
+
+                  <button
+                    type="button"
+                    style={{ ...btn, borderColor: "#007bff", color: "#007bff" }}
+                    disabled={!activeSheetId || rowsLoading || sheetRows.length === 0}
+                    onClick={handleLogData}
+                  >
+                    🔍 Console Log Data
+                  </button>
                   <button
                     type="button"
                     style={btnPrimary}
@@ -2004,11 +2300,11 @@ const LeadGroupReviewPage = () => {
 
                   <button
                     type="button"
-                    style={{ ...btnPrimary, background: "#27ae60", borderColor: "#27ae60" }} // สีเขียว
-                    disabled={!activeSheetId || rowsLoading || sheetRows.length === 0}
-                    onClick={handlePrintPDF}
+                    style={{ ...btnPrimary, background: "#27ae60", borderColor: "#27ae60" }}
+                    disabled={!selectedFileId || loading}
+                    onClick={handlePrintFinancialPDF} // เรียกฟังก์ชันใหม่
                   >
-                    📄 Print Balance Sheet
+                    📄 Print Official Balance Sheet
                   </button>
 
                   <button

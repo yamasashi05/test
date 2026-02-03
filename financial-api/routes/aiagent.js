@@ -342,4 +342,116 @@ router.get("/:id/results", async (req, res) => {
   return res.json(rows);
 });
 
+router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
+  try {
+    const { sheetId } = req.params;
+
+    // 1. ดึงข้อมูลโดย JOIN กับตาราง Batch เพื่อหาข้อมูลของ Sheet นั้น
+    // เลือกเฉพาะ Batch ล่าสุดของ Sheet นั้น (กรณีมีการรันซ้ำหลายรอบ)
+    const [rows] = await db.query(
+      `SELECT item.* FROM financial_statement_items item
+       JOIN lead_group_batch batch ON item.batch_id = batch.batch_id
+       WHERE batch.excel_sheet_id = ?
+       ORDER BY item.group_code ASC`,
+      [sheetId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Data not found for this Sheet ID' });
+    }
+
+    // 2. เตรียมโครงสร้างข้อมูล (Response Structure)
+    // (ส่วนนี้เหมือนเดิม แต่เปลี่ยน meta นิดหน่อย)
+    const response = {
+      meta: {
+        sheet_id: Number(sheetId),
+        batch_id: rows[0].batch_id, // แถม batch_id ไปให้ด้วยเผื่อใช้
+        report_date: rows[0].report_date, 
+        currency: 'THB'
+      },
+      assets: {
+        current: { items: [], total_curr: 0, total_prev: 0 },
+        non_current: { items: [], total_curr: 0, total_prev: 0 },
+        grand_total: { curr: 0, prev: 0 }
+      },
+      liabilities: {
+        current: { items: [], total_curr: 0, total_prev: 0 },
+        non_current: { items: [], total_curr: 0, total_prev: 0 },
+        grand_total: { curr: 0, prev: 0 }
+      },
+      equity: {
+        items: [],
+        total: { curr: 0, prev: 0 }
+      },
+      total_liabilities_equity: { curr: 0, prev: 0 }
+    };
+
+    const round = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
+
+    // 3. วนลูปจัดกลุ่มข้อมูล (Logic เดิม)
+    rows.forEach(row => {
+      const valCurr = Number(row.amount_current) || 0;
+      const valPrev = Number(row.amount_prev) || 0;
+
+      const item = {
+        id: row.id,
+        code: row.group_code,
+        name: row.group_name,
+        amount_current: valCurr,
+        amount_prev: valPrev
+      };
+
+      if (row.main_category === 'Assets') {
+        if (row.sub_category === 'Current') {
+          response.assets.current.items.push(item);
+          response.assets.current.total_curr += valCurr;
+          response.assets.current.total_prev += valPrev;
+        } else {
+          response.assets.non_current.items.push(item);
+          response.assets.non_current.total_curr += valCurr;
+          response.assets.non_current.total_prev += valPrev;
+        }
+      } 
+      else if (row.main_category === 'Liabilities') {
+        if (row.sub_category === 'Current') {
+          response.liabilities.current.items.push(item);
+          response.liabilities.current.total_curr += valCurr;
+          response.liabilities.current.total_prev += valPrev;
+        } else {
+          response.liabilities.non_current.items.push(item);
+          response.liabilities.non_current.total_curr += valCurr;
+          response.liabilities.non_current.total_prev += valPrev;
+        }
+      } 
+      else if (row.main_category === 'Equity') {
+        response.equity.items.push(item);
+        response.equity.total.curr += valCurr;
+        response.equity.total.prev += valPrev;
+      }
+    });
+
+    // 4. สรุปยอด Grand Total (Aggregation)
+    response.assets.grand_total.curr = round(response.assets.current.total_curr + response.assets.non_current.total_curr);
+    response.assets.grand_total.prev = round(response.assets.current.total_prev + response.assets.non_current.total_prev);
+
+    response.liabilities.grand_total.curr = round(response.liabilities.current.total_curr + response.liabilities.non_current.total_curr);
+    response.liabilities.grand_total.prev = round(response.liabilities.current.total_prev + response.liabilities.non_current.total_prev);
+
+    response.total_liabilities_equity.curr = round(response.liabilities.grand_total.curr + response.equity.total.curr);
+    response.total_liabilities_equity.prev = round(response.liabilities.grand_total.prev + response.equity.total.prev);
+
+    // ปัดเศษ Sub-total
+    response.assets.current.total_curr = round(response.assets.current.total_curr);
+    response.assets.current.total_prev = round(response.assets.current.total_prev);
+    // ... (ปัดเศษส่วนอื่นๆ ได้ตามต้องการ)
+
+    // 5. ส่ง JSON กลับไป
+    res.json(response);
+
+  } catch (err) {
+    console.error('Error fetching financial data by Sheet ID:', err);
+    res.status(500).json({ error: 'Internal Server Error', details: err.message });
+  }
+});
+
 module.exports = router;
