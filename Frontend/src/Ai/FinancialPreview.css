@@ -1,0 +1,113 @@
+/* FinancialPreview.css */
+.preview-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    /* พื้นหลังเข้มขึ้นเพื่อให้กระดาษเด่น */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    backdrop-filter: blur(4px);
+}
+
+.preview-window {
+    background: #525659;
+    /* สีพื้นหลังเหมือน Chrome PDF Viewer */
+    padding: 30px 0;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 1000px;
+    max-height: 95vh;
+    overflow-y: auto;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    /* ระยะห่างระหว่างหน้ากระดาษ */
+}
+
+/* Control Bar ลอยอยู่ด้านบน */
+.preview-control-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #fff;
+    width: 90%;
+    padding: 15px 20px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 10px;
+}
+
+/* กระดาษ A4 */
+.paper-a4 {
+    background: white;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 20mm 25mm;
+    /* ขอบกระดาษมาตรฐาน (ซ้ายขวา 2.5cm) */
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    color: #000;
+    font-family: "Sarabun", "TH Sarabun New", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    box-sizing: border-box;
+    position: relative;
+}
+
+/* Styles สำหรับข้อความ */
+.text-center {
+    text-align: center;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.text-bold {
+    font-weight: bold;
+}
+
+.font-xl {
+    font-size: 24px;
+}
+
+.font-lg {
+    font-size: 20px;
+}
+
+.font-md {
+    font-size: 18px;
+}
+
+.mt-10 {
+    margin-top: 100px;
+}
+
+.mt-5 {
+    margin-top: 50px;
+}
+
+.mb-2 {
+    margin-bottom: 20px;
+}
+
+/* จัดย่อหน้าในรายงานผู้สอบบัญชี */
+.auditor-text p {
+    text-indent: 40px;
+    margin-bottom: 10px;
+    text-align: justify;
+}
+
+.signature-block {
+    margin-top: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
