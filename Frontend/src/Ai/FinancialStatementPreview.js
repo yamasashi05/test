@@ -21,13 +21,24 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
     const companyName = data?.meta?.company_name || "บริษัท ตัวอย่าง จำกัด";
     const reportDate = getThaiDate(data?.meta?.report_date);
 
+    // Helper to format cover page date
+    const getCoverDate = (dateString) => {
+        if (!dateString) return "31 ธันวาคม 25xx";
+        const date = new Date(dateString);
+        const day = date.getDate();
+        const month = date.toLocaleDateString('th-TH', { month: 'long' });
+        const year = date.getFullYear() + 543;
+        return `${day} ${month} ${year}`;
+    };
+
     // --- Page 1: หน้าปก (Cover Page) ---
     const CoverPage = () => (
-        <div className="paper-a4" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <div className="text-center mt-10">
-                <h1 className="font-xl text-bold mb-2">{companyName}</h1>
-                <h2 className="font-lg text-bold">รายงานของผู้สอบบัญชีรับอนุญาต และงบการเงิน</h2>
-                <p className="font-md">สำหรับปี สิ้นสุด{reportDate.replace('ณ ', '')}</p>
+        <div className="paper-a4 cover-page">
+            <div className="cover-left-line"></div>
+            <div className="cover-content">
+                <p className="cover-company-name">{companyName}</p>
+                <p className="cover-report-title">รายงานของผู้สอบบัญชีรับอนุญาต และงบการเงิน</p>
+                <p className="cover-period">สำหรับปีสิ้นสุดวันที่ {getCoverDate(data?.meta?.report_date)}</p>
             </div>
         </div>
     );
@@ -68,8 +79,8 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
         </div>
     );
 
-    // --- Page 3: งบแสดงฐานะการเงิน (Balance Sheet) ---
-    const BalanceSheetPage = () => (
+    // --- Page 3: งบแสดงฐานะการเงิน - สินทรัพย์ (Assets Page) ---
+    const BalanceSheetAssetsPage = () => (
         <div className="paper-a4">
             <div className="report-header">
                 <h2 className="company-name">{companyName}</h2>
@@ -131,11 +142,31 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                         <td></td>
                         <td className="amount text-bold double-line">{fmt(data.assets?.grand_total?.curr)}</td>
                     </tr>
+                </tbody>
+            </table>
+        </div>
+    );
 
-                    <tr className="spacer-lg"><td></td><td></td><td></td></tr>
-                    <tr className="spacer-lg"><td></td><td></td><td></td></tr>
+    // --- Page 4: งบแสดงฐานะการเงิน - หนี้สินและส่วนของผู้ถือหุ้น (Liabilities & Equity Page) ---
+    const BalanceSheetLiabilitiesPage = () => (
+        <div className="paper-a4">
+            <div className="report-header">
+                <h2 className="company-name">{companyName}</h2>
+                <h3 className="report-name">งบแสดงฐานะการเงิน (ต่อ)</h3>
+                <p className="report-date">{reportDate}</p>
+            </div>
 
+            <div className="unit-label">(หน่วย: {data.meta?.unit || 'บาท'})</div>
 
+            <table className="financial-table">
+                <thead>
+                    <tr>
+                        <th style={{ textAlign: 'left', width: '60%' }}>รายการ</th>
+                        <th style={{ textAlign: 'center', width: '15%' }}>หมายเหตุ</th>
+                        <th style={{ textAlign: 'right', width: '25%' }}>{getYearHeader(data.meta?.report_date)}</th>
+                    </tr>
+                </thead>
+                <tbody>
                     {/* ================= หนี้สินและส่วนของผู้ถือหุ้น ================= */}
                     <tr className="section-header"><td colSpan="3" className="text-bold">หนี้สินและส่วนของผู้ถือหุ้น</td></tr>
 
@@ -206,16 +237,6 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
 
                 </tbody>
             </table>
-
-            <div className="footer-section">
-                <div className="signature-area text-center">
-                    <p>ขอรับรองว่าถูกต้อง</p>
-                    <br /><br />
-                    <p>.................................................................</p>
-                    <p>({companyName})</p>
-                    <p>กรรมการ</p>
-                </div>
-            </div>
         </div>
     );
 
@@ -240,9 +261,10 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                 {/* --- Render Pages --- */}
                 <CoverPage />
                 <AuditorReportPage />
-                <BalanceSheetPage />
+                <BalanceSheetAssetsPage />
+                <BalanceSheetLiabilitiesPage />
 
-                <div style={{ color: '#fff', opacity: 0.7, paddingBottom: 20 }}>
+                <div className="document-end-marker">
                     --- สิ้นสุดเอกสาร ---
                 </div>
             </div>

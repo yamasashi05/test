@@ -58,6 +58,7 @@
     line-height: 1.6;
     box-sizing: border-box;
     position: relative;
+    z-index: 2;
 }
 
 /* Styles สำหรับข้อความ */
@@ -110,4 +111,104 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
+}
+
+/* ================= Cover Page Styles ================= */
+.cover-page {
+    position: relative;
+    padding: 25mm 25mm 20mm 35mm;
+}
+
+.cover-left-line {
+    position: absolute;
+    left: 28mm;
+    top: 15mm;
+    height: 420px;
+    width: 6px;
+    background-color: #000;
+}
+
+.cover-left-line::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 575px;
+    height: 2px;
+    background-color: #000;
+}
+
+.cover-content {
+    margin-top: 80px;
+    text-align: left;
+}
+
+.cover-company-name {
+    font-size: 20px;
+    font-weight: normal;
+    margin-bottom: 8px;
+    color: #000;
+}
+
+.cover-report-title {
+    font-size: 20px;
+    font-weight: normal;
+    margin-bottom: 8px;
+    color: #000;
+}
+
+.cover-period {
+    font-size: 20px;
+    font-weight: normal;
+    color: #000;
+}
+
+/* ================= Document End Marker ================= */
+.document-end-marker {
+    color: #fff;
+    opacity: 0.7;
+    padding: 30px 0;
+    text-align: center;
+    width: 210mm;
+    position: relative;
+    z-index: 10;
+    background: #525659;
+    margin-top: 0;
+}
+
+/* ================= Footer Sections ================= */
+.footer-note {
+    margin-top: 30px;
+    padding: 10px 0;
+    background: white;
+}
+
+.footer-note p {
+    margin: 0;
+    text-indent: 0;
+}
+
+.footer-section {
+    margin-top: 20px;
+    padding-bottom: 20px;
+    background: white;
+}
+
+.signature-area {
+    margin-top: 30px;
+}
+
+.signature-area p {
+    margin: 5px 0;
+    text-indent: 0;
+}
+
+.footer-note-bottom {
+    margin-top: 30px;
+    background: white;
+}
+
+.footer-note-bottom p {
+    margin: 0;
+    text-indent: 0;
 }
