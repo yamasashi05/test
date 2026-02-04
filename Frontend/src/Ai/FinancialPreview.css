@@ -1,5 +1,8 @@
-/* FinancialPreview.css */
-.preview-overlay {
+/* ========================================================= */
+/* ✅ Financial Preview Styles (Prefix: fin-preview-) */
+/* ========================================================= */
+
+.fin-preview-overlay {
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.7);
@@ -11,7 +14,7 @@
     backdrop-filter: blur(4px);
 }
 
-.preview-window {
+.fin-preview-window {
     background: #525659;
     /* สีพื้นหลังเหมือน Chrome PDF Viewer */
     padding: 30px 0;
@@ -29,7 +32,7 @@
 }
 
 /* Control Bar ลอยอยู่ด้านบน */
-.preview-control-bar {
+.fin-preview-control-bar {
     position: sticky;
     top: 0;
     z-index: 10;
@@ -44,8 +47,14 @@
     margin-bottom: 10px;
 }
 
+.fin-preview-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #333;
+}
+
 /* กระดาษ A4 */
-.paper-a4 {
+.fin-preview-paper {
     background: white;
     width: 210mm;
     min-height: 297mm;
@@ -54,6 +63,7 @@
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
     color: #000;
     font-family: "Sarabun", "TH Sarabun New", sans-serif;
+    /* ตรวจสอบว่าโหลดฟอนต์มาแล้ว */
     font-size: 16px;
     line-height: 1.6;
     box-sizing: border-box;
@@ -61,51 +71,51 @@
     z-index: 2;
 }
 
-/* Styles สำหรับข้อความ */
-.text-center {
+/* Styles สำหรับข้อความทั่วไป */
+.fin-preview-text-center {
     text-align: center;
 }
 
-.text-right {
+.fin-preview-text-right {
     text-align: right;
 }
 
-.text-bold {
+.fin-preview-text-bold {
     font-weight: bold;
 }
 
-.font-xl {
+.fin-preview-font-xl {
     font-size: 24px;
 }
 
-.font-lg {
+.fin-preview-font-lg {
     font-size: 20px;
 }
 
-.font-md {
+.fin-preview-font-md {
     font-size: 18px;
 }
 
-.mt-10 {
+.fin-preview-mt-10 {
     margin-top: 100px;
 }
 
-.mt-5 {
+.fin-preview-mt-5 {
     margin-top: 50px;
 }
 
-.mb-2 {
+.fin-preview-mb-2 {
     margin-bottom: 20px;
 }
 
 /* จัดย่อหน้าในรายงานผู้สอบบัญชี */
-.auditor-text p {
+.fin-preview-auditor-text p {
     text-indent: 40px;
     margin-bottom: 10px;
     text-align: justify;
 }
 
-.signature-block {
+.fin-preview-signature-block {
     margin-top: 60px;
     display: flex;
     flex-direction: column;
@@ -114,12 +124,12 @@
 }
 
 /* ================= Cover Page Styles ================= */
-.cover-page {
+.fin-preview-cover-page {
     position: relative;
     padding: 25mm 25mm 20mm 35mm;
 }
 
-.cover-left-line {
+.fin-preview-cover-left-line {
     position: absolute;
     left: 28mm;
     top: 15mm;
@@ -128,87 +138,167 @@
     background-color: #000;
 }
 
-.cover-left-line::after {
+.fin-preview-cover-left-line::after {
     content: '';
     position: absolute;
     top: 0;
     left: 0;
     width: 575px;
+    /* ความยาวเส้นแนวนอน */
     height: 2px;
     background-color: #000;
 }
 
-.cover-content {
+.fin-preview-cover-content {
     margin-top: 80px;
     text-align: left;
 }
 
-.cover-company-name {
+.fin-preview-company-name {
     font-size: 20px;
     font-weight: normal;
     margin-bottom: 8px;
     color: #000;
 }
 
-.cover-report-title {
+.fin-preview-report-title {
     font-size: 20px;
     font-weight: normal;
     margin-bottom: 8px;
     color: #000;
 }
 
-.cover-period {
+.fin-preview-period {
     font-size: 20px;
     font-weight: normal;
     color: #000;
 }
 
-/* ================= Document End Marker ================= */
-.document-end-marker {
-    color: #fff;
-    opacity: 0.7;
-    padding: 30px 0;
-    text-align: center;
-    width: 210mm;
-    position: relative;
-    z-index: 10;
-    background: #525659;
-    margin-top: 0;
+/* ================= Table & Header Styles ================= */
+.fin-preview-header {
+    margin-bottom: 15px;
 }
 
-/* ================= Footer Sections ================= */
-.footer-note {
-    margin-top: 30px;
-    padding: 10px 0;
-    background: white;
-}
-
-.footer-note p {
+.fin-preview-company-name-small {
+    font-size: 18px;
+    font-weight: bold;
     margin: 0;
-    text-indent: 0;
 }
 
-.footer-section {
-    margin-top: 20px;
-    padding-bottom: 20px;
-    background: white;
-}
-
-.signature-area {
-    margin-top: 30px;
-}
-
-.signature-area p {
+.fin-preview-sheet-title {
+    font-size: 16px;
+    font-weight: normal;
     margin: 5px 0;
-    text-indent: 0;
 }
 
-.footer-note-bottom {
-    margin-top: 30px;
-    background: white;
-}
-
-.footer-note-bottom p {
+.fin-preview-date {
+    font-size: 14px;
     margin: 0;
-    text-indent: 0;
+}
+
+.fin-preview-unit-label {
+    text-align: right;
+    font-size: 14px;
+    margin-bottom: 5px;
+}
+
+.fin-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    /* ปรับขนาดตัวอักษรในตาราง */
+}
+
+.fin-preview-table th {
+    border-top: 1px solid #000;
+    border-bottom: 1px solid #000;
+    padding: 8px;
+    font-weight: bold;
+    vertical-align: bottom;
+}
+
+.fin-preview-table td {
+    padding: 6px 8px;
+    vertical-align: top;
+}
+
+.fin-preview-amount {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Indentation Helpers */
+.fin-preview-indent-1 {
+    padding-left: 20px !important;
+}
+
+.fin-preview-indent-2 {
+    padding-left: 40px !important;
+}
+
+/* Line Styles */
+.fin-preview-total-line {
+    border-bottom: 1px solid #000;
+}
+
+.fin-preview-double-line {
+    border-bottom: 3px double #000;
+    /* เส้นคู่ */
+}
+
+/* Spacer */
+.fin-preview-spacer {
+    height: 10px;
+}
+
+.fin-preview-spacer-lg {
+    height: 25px;
+}
+
+/* ================= Footer in Sheets ================= */
+.fin-preview-sheet-footer {
+    margin-top: 40px;
+    font-size: 14px;
+}
+
+.fin-preview-sheet-footer p {
+    margin: 5px 0;
+}
+
+.fin-preview-signature-area {
+    margin-top: 25px;
+    margin-bottom: 25px;
+}
+
+/* ================= Buttons ================= */
+.fin-preview-btn-primary {
+    background: #000;
+    color: white;
+    border: 1px solid #000;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: bold;
+    transition: all 0.2s;
+}
+
+.fin-preview-btn-primary:hover {
+    background: #333;
+    transform: translateY(-1px);
+}
+
+.fin-preview-btn-secondary {
+    background: #fff;
+    color: #333;
+    border: 1px solid #ccc;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+}
+
+.fin-preview-btn-secondary:hover {
+    background: #f5f5f5;
 }
