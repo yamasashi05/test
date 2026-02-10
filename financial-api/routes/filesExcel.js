@@ -6,18 +6,21 @@ const multer = require("multer");
 const upload = multer({ dest: "uploadfiles/" });
 
 const pool = require("../db");
-const db = pool.promise();
+
+// ✅ FIX: สร้างตัวแปร db ให้รองรับทั้งแบบ Callback และ Promise
+// ถ้า pool มีฟังก์ชัน .promise (คือยังเป็น mysql2 ธรรมดา) ให้แปลงเป็น promise
+// ถ้าไม่มี (คือแก้ db.js เป็น promise แล้ว) ให้ใช้ pool ได้เลย
+const db = pool.promise ? pool.promise() : pool;
 
 const { parseExcel } = require("../services/parseExcel");
 
+// ===== helpers =====
 function makeDownloadFilename(originalName, ext = ".xlsx") {
   const base = (originalName || "export").replace(/\.[^/.]+$/, "");
-
   const safe = base.replace(/[\\\/:*?"<>|]/g, "_").trim() || "export";
 
   const utf8Name = `${safe}${ext}`;
   const asciiFallback = utf8Name.replace(/[^\x20-\x7E]/g, "_");
-
   const encoded = encodeURIComponent(utf8Name);
 
   return {
@@ -26,6 +29,57 @@ function makeDownloadFilename(originalName, ext = ".xlsx") {
   };
 }
 
+function sanitizeSheetName(name) {
+  let s = String(name || "").trim();
+  if (!s) s = "Sheet";
+  s = s.replace(/[:\\\/\?\*\[\]]/g, " ");
+  s = s.slice(0, 31).trim();
+  if (!s) s = "Sheet";
+  return s;
+}
+
+function uniqueSheetName(baseName, usedSet) {
+  let name = sanitizeSheetName(baseName);
+  const key = (s) => String(s || "").toLowerCase();
+
+  if (!usedSet.has(key(name))) {
+    usedSet.add(key(name));
+    return name;
+  }
+
+  for (let i = 2; i < 1000; i++) {
+    const suffix = ` (${i})`;
+    const maxBase = 31 - suffix.length;
+    const base = name.slice(0, maxBase).trim() || "Sheet";
+    const candidate = sanitizeSheetName(base) + suffix;
+
+    if (!usedSet.has(key(candidate))) {
+      usedSet.add(key(candidate));
+      return candidate;
+    }
+  }
+
+  const fallback = `Sheet_${Date.now()}`.slice(0, 31);
+  usedSet.add(key(fallback));
+  return fallback;
+}
+
+function safeParseRowData(row_data) {
+  if (row_data == null) return {};
+  if (typeof row_data === "object") return row_data;
+  if (typeof row_data === "string") {
+    try {
+      return JSON.parse(row_data);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+// ===== ROUTES =====
+
+// GET /api/files/:fileId/export
 router.get("/:fileId/export", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
@@ -47,9 +101,12 @@ router.get("/:fileId/export", async (req, res) => {
     );
 
     const wb = new ExcelJS.Workbook();
+    const usedNames = new Set();
 
     for (const sh of sheets) {
-      const ws = wb.addWorksheet(sh.sheet_name || `Sheet${sh.sheet_index + 1}`);
+      const proposedName = sh.sheet_name || `Sheet${Number(sh.sheet_index) + 1}`;
+      const wsName = uniqueSheetName(proposedName, usedNames);
+      const ws = wb.addWorksheet(wsName);
 
       const [cols] = await db.query(
         `SELECT column_name, column_index
@@ -71,16 +128,12 @@ router.get("/:fileId/export", async (req, res) => {
       );
 
       for (const r of rows) {
-        const obj =
-          typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
+        const obj = safeParseRowData(r.row_data);
         ws.addRow(cols.map((c) => obj?.[c.column_name] ?? ""));
       }
     }
 
-    const { contentDisposition } = makeDownloadFilename(
-      file.original_name,
-      ".xlsx"
-    );
+    const { contentDisposition } = makeDownloadFilename(file.original_name, ".xlsx");
 
     res.setHeader(
       "Content-Type",
@@ -99,17 +152,14 @@ router.get("/:fileId/export", async (req, res) => {
   }
 });
 
+// POST /api/files (upload)
 router.post("/", upload.single("file"), async (req, res) => {
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ message: "No file uploaded" });
 
     const userId = req.user?.id ?? null;
-
-    // ✅ FIX: multer/or multipart มักส่ง filename เป็น latin1 -> แปลงเป็น utf8
-    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString(
-      "utf8"
-    );
+    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
 
     const [result] = await db.query(
       `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
@@ -122,23 +172,21 @@ router.post("/", upload.single("file"), async (req, res) => {
     res.json({ id: result.insertId, message: "uploaded_and_parsed" });
   } catch (err) {
     console.error(err);
-    res
-      .status(500)
-      .json({ message: "Upload failed", error: String(err?.message || err) });
+    res.status(500).json({
+      message: "Upload failed",
+      error: String(err?.message || err),
+    });
   }
 });
 
+// GET /api/files
 router.get("/", async (req, res) => {
   try {
-    const userId = req.user?.id ?? null;
-
     const [rows] = await db.query(
       `SELECT id, user_id, original_name, storage_path, file_size, status, parse_error, created_at, updated_at
        FROM excel_files
-       ORDER BY created_at DESC`,
-      [userId]
+       ORDER BY created_at DESC`
     );
-
     res.json(rows);
   } catch (err) {
     console.error(err);
@@ -146,6 +194,7 @@ router.get("/", async (req, res) => {
   }
 });
 
+// GET /api/files/:fileId/sheets
 router.get("/:fileId/sheets", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
@@ -217,10 +266,10 @@ router.get("/:fileId/sheets", async (req, res) => {
         latest_batch_id: batchId,
         final_group: summary
           ? {
-            group_count: summary.group_count,
-            sample_codes: summary.sample_codes,
-            sample_names: summary.sample_names,
-          }
+              group_count: summary.group_count,
+              sample_codes: summary.sample_codes,
+              sample_names: summary.sample_names,
+            }
           : { group_count: 0, sample_codes: [], sample_names: [] },
       };
     });
@@ -232,6 +281,7 @@ router.get("/:fileId/sheets", async (req, res) => {
   }
 });
 
+// GET /api/files/:fileId/sheets/:sheetId/groups
 router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
@@ -289,19 +339,20 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
 // DELETE /api/files/:fileId (delete file + related data)
 router.delete("/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
-  const userId = req.user?.id ?? null;
-
   if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
 
   let conn;
   try {
+    // ✅ FIX: ใช้ db.getConnection() แทน pool.getConnection()
+    // เพราะ db เป็น Promise Pool แล้ว จึงใช้ await ได้และไม่มีปัญหา cb is not a function
     conn = await db.getConnection();
+    
     await conn.beginTransaction();
 
     // lock file row
     const [fileRows] = await conn.query(
       `SELECT id FROM excel_files WHERE id = ? FOR UPDATE`,
-      [fileId, userId]
+      [fileId]
     );
     if (!fileRows?.length) {
       await conn.rollback();
@@ -316,21 +367,14 @@ router.delete("/:fileId", async (req, res) => {
     const sheetIds = sheetRows.map((s) => s.id);
 
     if (sheetIds.length) {
-      // 0) หา row ids ไว้ใช้ลบแบบเร็ว/ชัดเจน
       const [rowRows] = await conn.query(
         `SELECT id FROM excel_rows WHERE sheet_id IN (?)`,
         [sheetIds]
       );
       const rowIds = rowRows.map((r) => r.id);
 
-      // 1) ลบ lead_accounts ก่อน (ติด FK RESTRICT ไปที่ batch/sheet/row)
-      // - ลบด้วย sheet_id ก็พอ แต่ใส่ rowIds ช่วยให้ชัดเจน
-      await conn.query(
-        `DELETE FROM lead_accounts WHERE excel_sheet_id IN (?)`,
-        [sheetIds]
-      );
+      await conn.query(`DELETE FROM lead_accounts WHERE excel_sheet_id IN (?)`, [sheetIds]);
 
-      // 2) ลบ queue (ของเดิม) โดยใช้ rowIds หรือ sheetIds
       if (rowIds.length) {
         await conn.query(
           `DELETE FROM lead_group_review_queue WHERE excel_row_id IN (?)`,
@@ -345,19 +389,13 @@ router.delete("/:fileId", async (req, res) => {
         [sheetIds]
       );
 
-      // 3) ลบ batch master
-      await conn.query(
-        `DELETE FROM lead_group_batch WHERE excel_sheet_id IN (?)`,
-        [sheetIds]
-      );
+      await conn.query(`DELETE FROM lead_group_batch WHERE excel_sheet_id IN (?)`, [sheetIds]);
 
-      // 4) ลบ raw excel data
       await conn.query(`DELETE FROM excel_rows WHERE sheet_id IN (?)`, [sheetIds]);
       await conn.query(`DELETE FROM excel_columns WHERE sheet_id IN (?)`, [sheetIds]);
       await conn.query(`DELETE FROM excel_sheets WHERE id IN (?)`, [sheetIds]);
     }
 
-    // 5) ลบไฟล์
     await conn.query(`DELETE FROM excel_files WHERE id = ?`, [fileId]);
 
     await conn.commit();
@@ -369,11 +407,11 @@ router.delete("/:fileId", async (req, res) => {
       conn.release();
     }
     console.error("DELETE /api/files/:fileId error:", err);
-    res
-      .status(500)
-      .json({ message: "Delete failed", error: String(err.message || err) });
+    res.status(500).json({
+      message: "Delete failed",
+      error: String(err.message || err),
+    });
   }
 });
-
 
 module.exports = router;

@@ -9,25 +9,25 @@ import FinancialStatementPreview, { generateBalanceSheetPDF } from './FinancialS
 // ===== CONFIG =====
 const API_BASE_URL = "http://localhost:3000/api";
 
-const SHEET_KIND = {
-  INPUT: "Input",
-  LEAD: "Lead",
-  OTHER: "Other",
-};
+// const SHEET_KIND = {
+//   INPUT: "Input",
+//   LEAD: "Lead",
+//   OTHER: "Other",
+// };
 
-// ===== N8N WEBHOOKS =====
-const N8N_WEBHOOK_INPUT =
-  "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
+// // ===== N8N WEBHOOKS =====
+// const N8N_WEBHOOK_INPUT =
+//   "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
-const N8N_WEBHOOK_LEAD =
-  "http://localhost:5678/webhook/c6d10f99-23df-4878-8404-b5035268a411";
+// const N8N_WEBHOOK_LEAD =
+//   "http://localhost:5678/webhook/c6d10f99-23df-4878-8404-b5035268a411";
 
-// เลือก webhook ตามชนิดชีท
-const pickN8nUrlByKind = (kind) => {
-  if (kind === SHEET_KIND.INPUT) return N8N_WEBHOOK_INPUT;
-  if (kind === SHEET_KIND.LEAD) return N8N_WEBHOOK_LEAD;
-  return N8N_WEBHOOK_INPUT; // default เผื่อ OTHER
-};
+// // เลือก webhook ตามชนิดชีท
+// const pickN8nUrlByKind = (kind) => {
+//   if (kind === SHEET_KIND.INPUT) return N8N_WEBHOOK_INPUT;
+//   if (kind === SHEET_KIND.LEAD) return N8N_WEBHOOK_LEAD;
+//   return N8N_WEBHOOK_INPUT; // default เผื่อ OTHER
+// };
 
 // สร้าง axios instance แยก (ไม่แก้ defaults global)
 const api = axios.create({
@@ -52,20 +52,20 @@ const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
 //   return SHEET_KIND.OTHER;
 // };
 
-const detectSheetKind = (sheetName = "") => {
-  const name = String(sheetName || "")
-    .trim()
-    .toLowerCase();
-  if (!name) return SHEET_KIND.OTHER;
+// const detectSheetKind = (sheetName = "") => {
+//   const name = String(sheetName || "")
+//     .trim()
+//     .toLowerCase();
+//   if (!name) return SHEET_KIND.OTHER;
 
-  // ให้ "input" มาก่อน กันชื่อที่มีทั้ง input+lead ปนกัน
-  if (name.includes("input")) return SHEET_KIND.INPUT;
+//   // ให้ "input" มาก่อน กันชื่อที่มีทั้ง input+lead ปนกัน
+//   if (name.includes("input")) return SHEET_KIND.INPUT;
 
-  // ครอบคลุม Lead, Sum Lead, TempSumLead, TempLead, Lead1 ฯลฯ
-  if (name.includes("lead")) return SHEET_KIND.LEAD;
+//   // ครอบคลุม Lead, Sum Lead, TempSumLead, TempLead, Lead1 ฯลฯ
+//   if (name.includes("lead")) return SHEET_KIND.LEAD;
 
-  return SHEET_KIND.OTHER;
-};
+//   return SHEET_KIND.OTHER;
+// };
 
 const sheetSummaryText = (sheet) => {
   if (!sheet) return "ไม่พบชีท";

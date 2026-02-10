@@ -1,4 +1,4 @@
-"use strict";
+  "use strict";
 
 const express = require("express");
 const router = express.Router();
@@ -10,6 +10,8 @@ const db = pool.promise();
 const { generateText } = require("../services/geminiClient");
 
 /* ---------------- helpers ---------------- */
+
+const hasValue = (curr) => Math.abs(Number(curr) || 0) > 0;
 
 function pickFromNames(names, candidates) {
   const lower = names.map((n) => String(n || "").toLowerCase());
@@ -342,115 +344,410 @@ router.get("/:id/results", async (req, res) => {
   return res.json(rows);
 });
 
+// router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
+//   try {
+//     const { sheetId } = req.params;
+
+//     // 1) หา batch ล่าสุดของ sheet นี้
+//     const [batchRows] = await db.query(
+//       `SELECT batch_id, created_at
+//        FROM lead_group_batch
+//        WHERE excel_sheet_id = ?
+//        ORDER BY batch_id DESC
+//        LIMIT 1`,
+//       [sheetId]
+//     );
+
+//     if (batchRows.length === 0) {
+//       return res.status(404).json({ error: 'Batch not found for this Sheet ID' });
+//     }
+
+//     const latestBatch = batchRows[0];
+
+//     // 2) เอา account_groups เป็น master แล้ว LEFT JOIN items ของ batch ล่าสุด
+//     const [rows] = await db.query(
+//       `
+//       SELECT
+//         g.id AS group_id,
+//         g.group_code,
+//         g.group_name,
+//         g.category,          -- เช่น สินทรัพย์หมุนเวียน / หนี้สินไม่หมุนเวียน / รายได้ ...
+//         g.sequence_type,
+//         COALESCE(i.amount_current, 0) AS amount_current,
+//         COALESCE(i.amount_prev, 0)    AS amount_prev
+//       FROM account_groups g
+//       LEFT JOIN financial_statement_items i
+//         ON i.batch_id = ?
+//        AND i.group_code = g.group_code
+//       ORDER BY g.id ASC
+//       `,
+//       [latestBatch.batch_id]
+//     );
+
+//     if (rows.length === 0) {
+//       return res.status(404).json({ error: 'account_groups is empty' });
+//     }
+
+//     const round = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+
+//     // 3) โครงสร้างตอบกลับ (ยังคงของเดิม + เพิ่ม income/expenses ให้รองรับ R/E)
+//     const response = {
+//       meta: {
+//         sheet_id: Number(sheetId),
+//         batch_id: latestBatch.batch_id,
+//         report_date: latestBatch.report_date,
+//         currency: 'THB'
+//       },
+
+//       assets: {
+//         current: { items: [], total_curr: 0, total_prev: 0 },
+//         non_current: { items: [], total_curr: 0, total_prev: 0 },
+//         grand_total: { curr: 0, prev: 0 }
+//       },
+//       liabilities: {
+//         current: { items: [], total_curr: 0, total_prev: 0 },
+//         non_current: { items: [], total_curr: 0, total_prev: 0 },
+//         grand_total: { curr: 0, prev: 0 }
+//       },
+//       equity: {
+//         items: [],
+//         total: { curr: 0, prev: 0 }
+//       },
+
+//       // ✅ เพิ่มรองรับทุกโค้ดใน account_groups (R/E)
+//       income: { items: [], total: { curr: 0, prev: 0 } },
+//       expenses: { items: [], total: { curr: 0, prev: 0 } },
+
+//       total_liabilities_equity: { curr: 0, prev: 0 },
+
+//       // ✅ สำหรับเอาไปแสดงง่าย
+//       display: { rows: [] }
+//     };
+
+//     const pushRow = (r) => response.display.rows.push(r);
+
+//     const isCurrent = (category) =>
+//       typeof category === 'string' &&
+//       category.includes('หมุนเวียน') &&
+//       !category.includes('ไม่หมุนเวียน');
+
+//     const isNonCurrent = (category) =>
+//       typeof category === 'string' && category.includes('ไม่หมุนเวียน');
+
+//     const prefixOf = (code) => (code ? String(code).split('.')[0].charAt(0) : '');
+
+//     // 4) วนจัดหมวดตาม prefix ของ group_code
+//    rows.forEach((r) => {
+//   const valCurr = Number(r.amount_current) || 0;
+//   const valPrev = Number(r.amount_prev) || 0;
+
+//   // ✅ เอาเฉพาะที่มีค่า amount_current (ไม่ใช่ 0)
+//   if (!hasValue(valCurr)) return;
+
+//   const item = {
+//     id: r.group_id,
+//     code: r.group_code,
+//     name: r.group_name,
+//     category: r.category,
+//     amount_current: valCurr,
+//     amount_prev: valPrev
+//   };
+
+//   const p = prefixOf(r.group_code);
+
+//   if (p === 'A') {
+//     if (isCurrent(r.category)) {
+//       response.assets.current.items.push(item);
+//       response.assets.current.total_curr += valCurr;
+//       response.assets.current.total_prev += valPrev;
+//     } else {
+//       response.assets.non_current.items.push(item);
+//       response.assets.non_current.total_curr += valCurr;
+//       response.assets.non_current.total_prev += valPrev;
+//     }
+//   } else if (p === 'L') {
+//     if (isCurrent(r.category)) {
+//       response.liabilities.current.items.push(item);
+//       response.liabilities.current.total_curr += valCurr;
+//       response.liabilities.current.total_prev += valPrev;
+//     } else {
+//       response.liabilities.non_current.items.push(item);
+//       response.liabilities.non_current.total_curr += valCurr;
+//       response.liabilities.non_current.total_prev += valPrev;
+//     }
+//   } else if (p === 'O') {
+//     response.equity.items.push(item);
+//     response.equity.total.curr += valCurr;
+//     response.equity.total.prev += valPrev;
+//   } else if (p === 'R') {
+//     response.income.items.push(item);
+//     response.income.total.curr += valCurr;
+//     response.income.total.prev += valPrev;
+//   } else if (p === 'E') {
+//     response.expenses.items.push(item);
+//     response.expenses.total.curr += valCurr;
+//     response.expenses.total.prev += valPrev;
+//   }
+// });
+//     // 5) รวมยอด + ปัดเศษ
+//     response.assets.current.total_curr = round(response.assets.current.total_curr);
+//     response.assets.current.total_prev = round(response.assets.current.total_prev);
+//     response.assets.non_current.total_curr = round(response.assets.non_current.total_curr);
+//     response.assets.non_current.total_prev = round(response.assets.non_current.total_prev);
+
+//     response.liabilities.current.total_curr = round(response.liabilities.current.total_curr);
+//     response.liabilities.current.total_prev = round(response.liabilities.current.total_prev);
+//     response.liabilities.non_current.total_curr = round(response.liabilities.non_current.total_curr);
+//     response.liabilities.non_current.total_prev = round(response.liabilities.non_current.total_prev);
+
+//     response.equity.total.curr = round(response.equity.total.curr);
+//     response.equity.total.prev = round(response.equity.total.prev);
+
+//     response.income.total.curr = round(response.income.total.curr);
+//     response.income.total.prev = round(response.income.total.prev);
+//     response.expenses.total.curr = round(response.expenses.total.curr);
+//     response.expenses.total.prev = round(response.expenses.total.prev);
+
+//     response.assets.grand_total.curr = round(response.assets.current.total_curr + response.assets.non_current.total_curr);
+//     response.assets.grand_total.prev = round(response.assets.current.total_prev + response.assets.non_current.total_prev);
+
+//     response.liabilities.grand_total.curr = round(response.liabilities.current.total_curr + response.liabilities.non_current.total_curr);
+//     response.liabilities.grand_total.prev = round(response.liabilities.current.total_prev + response.liabilities.non_current.total_prev);
+
+//     response.total_liabilities_equity.curr = round(response.liabilities.grand_total.curr + response.equity.total.curr);
+//     response.total_liabilities_equity.prev = round(response.liabilities.grand_total.prev + response.equity.total.prev);
+
+//     // 6) ✅ สร้าง display.rows (จะมีครบทุกโค้ดตาม account_groups ที่แยกหมวดแล้ว)
+//     const addSection = (title, items, totals) => {
+//       pushRow({ type: 'header', label: title });
+//       items.forEach((it) =>
+//         pushRow({
+//           type: 'item',
+//           code: it.code,
+//           label: it.name,
+//           category: it.category,
+//           amount_current: it.amount_current,
+//           amount_prev: it.amount_prev,
+//           indent: 1
+//         })
+//       );
+//       if (totals) {
+//         pushRow({
+//           type: 'grand_total',
+//           label: `TOTAL ${title}`,
+//           amount_current: totals.curr ?? totals.total_curr ?? 0,
+//           amount_prev: totals.prev ?? totals.total_prev ?? 0
+//         });
+//       }
+//     };
+
+//     // ถ้าต้องการแสดงแบบ balance sheet เน้น A/L/O:
+//     addSection('ASSETS (CURRENT)', response.assets.current.items, { curr: response.assets.current.total_curr, prev: response.assets.current.total_prev });
+//     addSection('ASSETS (NON-CURRENT)', response.assets.non_current.items, { curr: response.assets.non_current.total_curr, prev: response.assets.non_current.total_prev });
+//     pushRow({ type: 'final_total', label: 'TOTAL ASSETS', amount_current: response.assets.grand_total.curr, amount_prev: response.assets.grand_total.prev });
+
+//     addSection('LIABILITIES (CURRENT)', response.liabilities.current.items, { curr: response.liabilities.current.total_curr, prev: response.liabilities.current.total_prev });
+//     addSection('LIABILITIES (NON-CURRENT)', response.liabilities.non_current.items, { curr: response.liabilities.non_current.total_curr, prev: response.liabilities.non_current.total_prev });
+//     pushRow({ type: 'final_total', label: 'TOTAL LIABILITIES', amount_current: response.liabilities.grand_total.curr, amount_prev: response.liabilities.grand_total.prev });
+
+//     addSection('EQUITY', response.equity.items, { curr: response.equity.total.curr, prev: response.equity.total.prev });
+//     pushRow({ type: 'final_total', label: 'TOTAL LIABILITIES AND EQUITY', amount_current: response.total_liabilities_equity.curr, amount_prev: response.total_liabilities_equity.prev });
+
+//     // ถ้าคุณอยากให้ endpoint นี้แสดง R/E ด้วยก็เปิดได้เลย:
+//     // addSection('INCOME', response.income.items, { curr: response.income.total.curr, prev: response.income.total.prev });
+//     // addSection('EXPENSES', response.expenses.items, { curr: response.expenses.total.curr, prev: response.expenses.total.prev });
+
+//     return res.json(response);
+//   } catch (err) {
+//     console.error('Error:', err);
+//     return res.status(500).json({ error: 'Internal Server Error', details: err.message });
+//   }
+// });
+
 router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
   try {
     const { sheetId } = req.params;
 
-    // 1. ดึงข้อมูลโดย JOIN กับตาราง Batch เพื่อหาข้อมูลของ Sheet นั้น
-    // เลือกเฉพาะ Batch ล่าสุดของ Sheet นั้น (กรณีมีการรันซ้ำหลายรอบ)
-    const [rows] = await db.query(
-      `SELECT item.* FROM financial_statement_items item
-       JOIN lead_group_batch batch ON item.batch_id = batch.batch_id
-       WHERE batch.excel_sheet_id = ?
-       ORDER BY item.group_code ASC`,
+    // --- Helper: แผนที่คำแปล ---
+    const CATEGORY_MAP = {
+      // Main Categories
+      'สินทรัพย์': 'Assets',
+      'หนี้สิน': 'Liabilities',
+      'ส่วนของผู้ถือหุ้น': 'Equity',
+      'รายได้': 'Revenue',
+      'ค่าใช้จ่าย': 'Expenses',
+      
+      // Sub Categories
+      'สินทรัพย์หมุนเวียน': 'Current Assets',
+      'สินทรัพย์ไม่หมุนเวียน': 'Non-Current Assets',
+      'หนี้สินหมุนเวียน': 'Current Liabilities',
+      'หนี้สินไม่หมุนเวียน': 'Non-Current Liabilities',
+      'ส่วนของผู้ถือหุ้น': 'Shareholders\' Equity',
+      'หมุนเวียน': 'Current',
+      'ไม่หมุนเวียน': 'Non-Current'
+    };
+
+    const getDualLang = (text) => {
+      const th = text || '';
+      const en = CATEGORY_MAP[th] || th; // ถ้าไม่มีใน map ให้ใช้ค่าเดิม
+      return { th, en };
+    };
+    // ---------------------------
+
+    // 1) หา batch_id, file_id
+    const [batchRows] = await db.query(
+      `SELECT b.batch_id, s.file_id
+       FROM lead_group_batch b
+       JOIN excel_sheets s ON b.excel_sheet_id = s.id
+       WHERE b.excel_sheet_id = ?
+       ORDER BY b.batch_id DESC LIMIT 1`,
       [sheetId]
     );
 
-    if (rows.length === 0) {
-      return res.status(404).json({ error: 'Data not found for this Sheet ID' });
+    if (batchRows.length === 0) {
+      return res.status(404).json({ error: 'Batch not found' });
+    }
+    const { batch_id, file_id } = batchRows[0];
+
+    // 2) หา lead_sheet_id
+    const [leadSheetRows] = await db.query(
+      `SELECT id FROM excel_sheets WHERE file_id = ? AND sheet_name = 'Lead' LIMIT 1`,
+      [file_id]
+    );
+    const leadSheetId = leadSheetRows.length > 0 ? leadSheetRows[0].id : null;
+
+    // 3) Query Data
+    let sql = `
+      SELECT
+        f.main_category,
+        f.sub_category,
+        f.group_code   AS parent_code,
+        f.group_name   AS parent_name,
+        COALESCE(f.amount_current, 0) AS parent_total_curr,
+        COALESCE(f.amount_prev, 0)    AS parent_total_prev,
+        er.row_data    AS raw_json
+      FROM financial_statement_items f
+    `;
+
+    if (leadSheetId) {
+      sql += `
+        LEFT JOIN excel_rows er
+          ON er.sheet_id = ${leadSheetId}
+          AND JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$.Group')) = f.group_code
+      `;
     }
 
-    // 2. เตรียมโครงสร้างข้อมูล (Response Structure)
-    // (ส่วนนี้เหมือนเดิม แต่เปลี่ยน meta นิดหน่อย)
-    const response = {
-      meta: {
-        sheet_id: Number(sheetId),
-        batch_id: rows[0].batch_id, // แถม batch_id ไปให้ด้วยเผื่อใช้
-        report_date: rows[0].report_date, 
-        currency: 'THB'
-      },
-      assets: {
-        current: { items: [], total_curr: 0, total_prev: 0 },
-        non_current: { items: [], total_curr: 0, total_prev: 0 },
-        grand_total: { curr: 0, prev: 0 }
-      },
-      liabilities: {
-        current: { items: [], total_curr: 0, total_prev: 0 },
-        non_current: { items: [], total_curr: 0, total_prev: 0 },
-        grand_total: { curr: 0, prev: 0 }
-      },
-      equity: {
-        items: [],
-        total: { curr: 0, prev: 0 }
-      },
-      total_liabilities_equity: { curr: 0, prev: 0 }
-    };
+    sql += `
+      WHERE f.batch_id = ?
+      ORDER BY 
+        f.main_category DESC,
+        f.sub_category ASC,
+        f.group_code ASC
+    `;
 
-    const round = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
+    const [rows] = await db.query(sql, [batch_id]);
 
-    // 3. วนลูปจัดกลุ่มข้อมูล (Logic เดิม)
-    rows.forEach(row => {
-      const valCurr = Number(row.amount_current) || 0;
-      const valPrev = Number(row.amount_prev) || 0;
+    // 4) Structure Data
+    const structure = {};
 
-      const item = {
-        id: row.id,
-        code: row.group_code,
-        name: row.group_name,
-        amount_current: valCurr,
-        amount_prev: valPrev
-      };
+    rows.forEach(r => {
+      const mainKey = r.main_category || 'Uncategorized';
+      const subKey = r.sub_category || 'General';
+      const groupKey = r.parent_code;
 
-      if (row.main_category === 'Assets') {
-        if (row.sub_category === 'Current') {
-          response.assets.current.items.push(item);
-          response.assets.current.total_curr += valCurr;
-          response.assets.current.total_prev += valPrev;
-        } else {
-          response.assets.non_current.items.push(item);
-          response.assets.non_current.total_curr += valCurr;
-          response.assets.non_current.total_prev += valPrev;
-        }
-      } 
-      else if (row.main_category === 'Liabilities') {
-        if (row.sub_category === 'Current') {
-          response.liabilities.current.items.push(item);
-          response.liabilities.current.total_curr += valCurr;
-          response.liabilities.current.total_prev += valPrev;
-        } else {
-          response.liabilities.non_current.items.push(item);
-          response.liabilities.non_current.total_curr += valCurr;
-          response.liabilities.non_current.total_prev += valPrev;
-        }
-      } 
-      else if (row.main_category === 'Equity') {
-        response.equity.items.push(item);
-        response.equity.total.curr += valCurr;
-        response.equity.total.prev += valPrev;
+      if (!structure[mainKey]) structure[mainKey] = {};
+      if (!structure[mainKey][subKey]) structure[mainKey][subKey] = {};
+
+      // Group Node
+      if (!structure[mainKey][subKey][groupKey]) {
+        structure[mainKey][subKey][groupKey] = {
+          code: r.parent_code,
+          name: r.parent_name,
+          total_curr: Number(r.parent_total_curr),
+          total_prev: Number(r.parent_total_prev),
+          children: []
+        };
+      }
+
+      // Child Item
+      if (r.raw_json) {
+        let raw = {};
+        try { raw = typeof r.raw_json === 'string' ? JSON.parse(r.raw_json) : r.raw_json; } catch (e) {}
+
+        const valPyFinal = typeof raw['PY (Final)'] === 'number' ? raw['PY (Final)'] : Number((raw['PY (Final)'] || '').toString().replace(/,/g, '')) || 0;
+        const valPy = typeof raw['PY'] === 'number' ? raw['PY'] : Number((raw['PY'] || '').toString().replace(/,/g, '')) || 0;
+        const valYp1 = typeof raw['YP1'] === 'number' ? raw['YP1'] : Number((raw['YP1'] || '').toString().replace(/,/g, '')) || 0;
+
+        structure[mainKey][subKey][groupKey].children.push({
+          ...raw,
+          code: raw['Account code'] || '',
+          name_th: raw['Account name'] || '', // เก็บชื่อไทย
+          name_en: raw['Account name (EN)'] || raw['Account name'] || '', // ถ้ามีฟิลด์ชื่ออังกฤษก็ดึงมาใช้
+          amount_current: valPyFinal !== 0 ? valPyFinal : valPy,
+          amount_prev: valYp1
+        });
       }
     });
 
-    // 4. สรุปยอด Grand Total (Aggregation)
-    response.assets.grand_total.curr = round(response.assets.current.total_curr + response.assets.non_current.total_curr);
-    response.assets.grand_total.prev = round(response.assets.current.total_prev + response.assets.non_current.total_prev);
+    // 5) Flatten for Display (with Dual Language)
+    const displayRows = [];
 
-    response.liabilities.grand_total.curr = round(response.liabilities.current.total_curr + response.liabilities.non_current.total_curr);
-    response.liabilities.grand_total.prev = round(response.liabilities.current.total_prev + response.liabilities.non_current.total_prev);
+    Object.keys(structure).forEach(mainCat => {
+      // (Optional) Main Header ถ้าต้องการ
+      // const mainLang = getDualLang(mainCat);
+      // displayRows.push({ type: 'header_main', label_th: mainLang.th, label_en: mainLang.en });
 
-    response.total_liabilities_equity.curr = round(response.liabilities.grand_total.curr + response.equity.total.curr);
-    response.total_liabilities_equity.prev = round(response.liabilities.grand_total.prev + response.equity.total.prev);
+      Object.keys(structure[mainCat]).forEach(subCat => {
+        // Sub Header
+        if (subCat !== 'General' && subCat !== '') {
+          const subLang = getDualLang(subCat);
+          displayRows.push({ 
+            type: 'header_sub', 
+            label_th: subLang.th, 
+            label_en: subLang.en,
+            label: subLang.th // fallback
+          });
+        }
 
-    // ปัดเศษ Sub-total
-    response.assets.current.total_curr = round(response.assets.current.total_curr);
-    response.assets.current.total_prev = round(response.assets.current.total_prev);
-    // ... (ปัดเศษส่วนอื่นๆ ได้ตามต้องการ)
+        const groups = structure[mainCat][subCat];
+        Object.values(groups).forEach(group => {
+          const hasChildren = group.children.length > 0;
+          const hasValue = group.total_curr !== 0 || group.total_prev !== 0;
 
-    // 5. ส่ง JSON กลับไป
-    res.json(response);
+          if (hasValue || hasChildren) {
+            // Group Row (Sum Lead)
+            // หมายเหตุ: Group Name ปกติใน DB มักเป็นภาษาไทย ถ้ามีอังกฤษใน DB ต้องดึงมาคู่กัน
+            // สมมติว่าใน DB เก็บแค่ group_name ภาษาไทย
+            const groupNameTh = group.name;
+            const groupNameEn = group.name; // หรือ map เอาถ้ามี Logic แปล
+
+            displayRows.push({
+              type: 'group_row',
+              code: group.code,
+              label_th: groupNameTh,
+              label_en: groupNameEn,
+              amount_current: group.total_curr,
+              amount_prev: group.total_prev,
+              main_category_th: getDualLang(mainCat).th,
+              main_category_en: getDualLang(mainCat).en,
+              sub_category_th: getDualLang(subCat).th,
+              sub_category_en: getDualLang(subCat).en,
+              has_children: hasChildren,
+              items: group.children 
+            });
+          }
+        });
+      });
+    });
+
+    return res.json({
+      meta: { sheet_id: Number(sheetId), batch_id, lead_sheet_id: leadSheetId },
+      display: { rows: displayRows }
+    });
 
   } catch (err) {
-    console.error('Error fetching financial data by Sheet ID:', err);
-    res.status(500).json({ error: 'Internal Server Error', details: err.message });
+    console.error(err);
+    res.status(500).json({ error: err.message });
   }
 });
 

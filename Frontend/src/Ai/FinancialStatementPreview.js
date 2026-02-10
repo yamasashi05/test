@@ -3,58 +3,14 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./FinancialPreview.css";
 
-// =========================================================
-// 1. REPORT_TEXT
-// =========================================================
 export const REPORT_TEXT = {
-    AUDITOR_HEADER: "รายงานของผู้สอบบัญชีรับอนุญาต",
-    TO_SHAREHOLDERS: (companyName) => `เสนอ ผู้ถือหุ้นของ ${companyName}`,
-
-    OPINION_TITLE: "ความเห็น",
-    OPINION_BODY_1: (companyName, dateText) =>
-        `ข้าพเจ้าได้ตรวจสอบงบการเงินของ ${companyName} (บริษัท) ซึ่งประกอบด้วยงบแสดงฐานะการเงิน ${dateText} งบกำไรขาดทุนและงบการเปลี่ยนแปลงส่วนของผู้ถือหุ้นสำหรับปีสิ้นสุดวันเดียวกัน และหมายเหตุประกอบงบการเงิน รวมถึงสรุปนโยบายการบัญชีที่สำคัญ`,
-    OPINION_BODY_2: (companyName, dateText) =>
-        `ข้าพเจ้าเห็นว่า งบการเงินข้างต้นนี้แสดงฐานะการเงินของ ${companyName} ${dateText} และผลการดำเนินงานสำหรับปีสิ้นสุดวันเดียวกันโดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ`,
-
-    BASIS_TITLE: "เกณฑ์ในการแสดงความเห็น",
-    BASIS_BODY_1:
-        "ข้าพเจ้าได้ปฏิบัติงานตรวจสอบตามมาตรฐานการสอบบัญชี ความรับผิดชอบของข้าพเจ้าได้กล่าวไว้ในวรรคความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงินในรายงานของข้าพเจ้า",
-    BASIS_BODY_2:
-        "ข้าพเจ้ามีความเป็นอิสระจากบริษัทตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี ข้าพเจ้าเชื่อว่าหลักฐานการสอบบัญชีที่ข้าพเจ้าได้รับเพียงพอและเหมาะสมเพื่อใช้เป็นเกณฑ์ในการแสดงความเห็นของข้าพเจ้า",
-
-    // สำหรับท้ายงบฐานะการเงิน (กรรมการ)
+    // สำหรับท้ายงบ (กรรมการ/หมายเหตุ)
     SIGNATURE_NAME: "(นายชื่อจอง กรมสรรพากร)",
-    SIGNATURE_POSITION: "ผู้สอบบัญชีรับอนุญาต",
-
     FOOTER_NOTE_1:
         "ข้อมูลในงบการเงินนี้ได้จัดทำขึ้นอย่างถูกต้องครบถ้วนตามความเป็นจริง และตามหลักมาตรฐานการบัญชี",
     FOOTER_NOTE_2: "หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้",
-
-    // ===== หัวกระดาษบริษัทผู้สอบ/สำนักงาน =====
-    FIRM_NAME: "บริษัท ไทย แทคซ แอนด ลอว จำกัด",
-    FIRM_ADDRESS_LINE1:
-        "677/4 ซอยพิบูลอุปถัมภ แขวงสามเสนนอก เขตหวยขวาง กรุงเทพมหานคร 10310",
-    FIRM_ADDRESS_LINE2: "โทร.022769968 Email: oaoffice1984@gmail.com",
-
-    // ===== หัวข้อเพิ่มในรายงานผู้สอบ =====
-    MANAGEMENT_RESP_TITLE: "ความรับผิดชอบของผู้บริหารต่องบการเงิน",
-    MANAGEMENT_RESP_BODY:
-        "ผู้บริหารมีหน้าที่รับผิดชอบในการจัดทำและนำเสนองบการเงินเหล่านี้โดยถูกต้องตามที่ควรตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ และรับผิดชอบเกี่ยวกับการควบคุมภายในที่ผู้บริหารพิจารณาว่าจำเป็นเพื่อให้สามารถจัดทำงบการเงินที่ปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญไม่ว่าจะเกิดจากการทุจริตหรือข้อผิดพลาด ...",
-
-    AUDITOR_RESP_TITLE: "ความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงิน",
-    AUDITOR_RESP_BODY:
-        "การตรวจสอบของข้าพเจ้ามีวัตถุประสงค์เพื่อให้ได้ความเชื่อมั่นอย่างสมเหตุสมผลว่างบการเงินโดยรวมปราศจากการแสดงข้อมูลที่ขัดต่อข้อเท็จจริงอันเป็นสาระสำคัญหรือไม่ ...",
-
-    // ===== ลายเซ็นรายงานผู้สอบจริง =====
-    SIGNATURE_AUDITOR_NAME: "(นางสาวนพมาศ สหเกียรติมนตรี)",
-    SIGNATURE_LICENSE: "เลขทะเบียน 6399",
-    SIGNATURE_FIRM_EN: "Thai Tax & Law Company Limited",
-    SIGNATURE_CITY: "กรุงเทพมหานคร",
 };
 
-// =========================================================
-// 2. Helper Functions
-// =========================================================
 const loadFont = async (path) => {
     try {
         const response = await fetch(path);
@@ -76,6 +32,9 @@ const fmt = (n) =>
         ? ""
         : Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2 });
 
+// Round to 2 decimals (consistent with server-side)
+const round = (num) => Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+
 const safeText = (val, defaultText) =>
     typeof val === "string" && val.trim() !== "" ? val : defaultText;
 
@@ -88,8 +47,884 @@ const getThaiDate = (dateString) => {
     return `ณ วันที่ ${day} ${month} ${year}`;
 };
 
+// ==============================
+// Statement of Changes in Equity (SoCE) helpers
+// ==============================
+
+// พยายามรองรับชื่อ field หลายแบบ เผื่อ backend ส่งมาไม่เหมือนกัน
+const pickSoCE = (data) =>
+    data?.equity_changes ||
+    data?.shareholders_equity_changes ||
+    data?.statement_of_changes_in_equity ||
+    data?.statement_of_changes_equity ||
+    data?.soce ||
+    null;
+
+// หา "กำไร(ขาดทุน)สุทธิ" เอาไปใช้เป็นแถวใน SoCE (ถ้าไม่มีส่งมา)
+const findNetProfitLoss = (data) => {
+    // 1) ถ้ามีส่งมาโดยตรง
+    const direct = data?.profit_loss?.net_profit_loss || data?.net_profit_loss;
+    if (direct && (direct.curr != null || direct.prev != null)) return direct;
+
+    // 2) ถ้าไม่มี ให้คำนวณจาก income - expenses (แบบเดียวกับหน้า P/L)
+    const incomeCurr = Number(data?.income?.total?.curr || 0);
+    const incomePrev = Number(data?.income?.total?.prev || 0);
+    const expCurr = Number(data?.expenses?.total?.curr || 0);
+    const expPrev = Number(data?.expenses?.total?.prev || 0);
+
+    return {
+        curr: round(incomeCurr - expCurr),
+        prev: round(incomePrev - expPrev),
+    };
+};
+
+// สร้าง rows โครงแบบตามรูป:
+// - ยอดคงเหลือ ณ วันที่ 1 ม.ค. (ปีก่อน)
+// - กำไร(ขาดทุน)สุทธิ (ปีก่อน)
+// - ยอดคงเหลือ ณ วันที่ 31 ธ.ค. (ปีก่อน)
+// - ยอดคงเหลือ ณ วันที่ 1 ม.ค. (ปีปัจจุบัน)
+// - กำไร(ขาดทุน)สุทธิ (ปีปัจจุบัน)
+// - ยอดคงเหลือ ณ วันที่ 31 ธ.ค. (ปีปัจจุบัน)
+const buildSoCERows = (data, yearBE) => {
+    const soce = pickSoCE(data);
+
+    // ถ้า backend ส่ง rows มาแล้ว ให้ใช้เลย (แนะนำให้ส่งตามนี้)
+    // shape: rows: [{ label, paid_up, retained, total, bold, double }]
+    if (soce?.rows?.length) {
+        return soce.rows.map((r) => ({
+            label: r.label || "",
+            paid_up: Number(r.paid_up ?? 0) || 0,
+            retained: Number(r.retained ?? 0) || 0,
+            total:
+                Number(
+                    r.total ?? (Number(r.paid_up ?? 0) + Number(r.retained ?? 0))
+                ) || 0,
+            bold: !!r.bold,
+            double: !!r.double,
+        }));
+    }
+
+    // ถ้าไม่ส่ง rows มา จะพยายามประกอบจาก fields ที่พบบ่อย
+    const paidUp =
+        Number(
+            soce?.paid_up ??
+            soce?.issued_paid_up ??
+            data?.equity?.issued_capital?.total?.curr ??
+            data?.equity?.issued_capital?.curr ??
+            0
+        ) || 0;
+
+    const retainedCurr =
+        Number(
+            soce?.retained_curr ??
+            soce?.retained_earnings?.curr ??
+            soce?.retained?.curr ??
+            0
+        ) || 0;
+
+    const retainedPrev =
+        Number(
+            soce?.retained_prev ??
+            soce?.retained_earnings?.prev ??
+            soce?.retained?.prev ??
+            0
+        ) || 0;
+
+    const net = findNetProfitLoss(data);
+    const netCurr = Number(net?.curr || 0);
+    const netPrev = Number(net?.prev || 0);
+
+    // ถ้าไม่มี “ยอดต้นปี” ให้ประมาณจาก “ปลายปี - กำไรสุทธิ”
+    const openPrevRetained =
+        soce?.opening_prev_retained != null
+            ? Number(soce.opening_prev_retained)
+            : round(retainedPrev - netPrev);
+
+    const closePrevRetained =
+        soce?.closing_prev_retained != null
+            ? Number(soce.closing_prev_retained)
+            : retainedPrev;
+
+    const openCurrRetained =
+        soce?.opening_curr_retained != null
+            ? Number(soce.opening_curr_retained)
+            : closePrevRetained;
+
+    const closeCurrRetained =
+        soce?.closing_curr_retained != null
+            ? Number(soce.closing_curr_retained)
+            : retainedCurr;
+
+    const prevYearBE = yearBE - 1;
+
+    const rows = [
+        {
+            label: `ยอดคงเหลือ ณ วันที่ 1 มกราคม ${prevYearBE}`,
+            paid_up: paidUp,
+            retained: openPrevRetained,
+        },
+        {
+            label: "กำไร (ขาดทุน)สุทธิ",
+            paid_up: 0,
+            retained: netPrev,
+        },
+        {
+            label: `ยอดคงเหลือ ณ วันที่ 31 ธันวาคม ${prevYearBE}`,
+            paid_up: paidUp,
+            retained: closePrevRetained,
+            bold: true,
+        },
+        {
+            label: `ยอดคงเหลือ ณ วันที่ 1 มกราคม ${yearBE}`,
+            paid_up: paidUp,
+            retained: openCurrRetained,
+            bold: true,
+        },
+        {
+            label: "กำไร (ขาดทุน)สุทธิ",
+            paid_up: 0,
+            retained: netCurr,
+        },
+        {
+            label: `ยอดคงเหลือ ณ วันที่ 31 ธันวาคม ${yearBE}`,
+            paid_up: paidUp,
+            retained: closeCurrRetained,
+            bold: true,
+            double: true,
+        },
+    ].map((r) => ({
+        ...r,
+        total: round(Number(r.paid_up || 0) + Number(r.retained || 0)),
+    }));
+
+    return rows;
+};
+
+// Normalize various backend shapes into the canonical shape this preview expects
+const toNumberSafe = (v) => {
+    if (v === undefined || v === null || v === "") return 0;
+    if (typeof v === "number") return v;
+    if (typeof v === "string") {
+        const n = Number(String(v).replace(/,/g, ""));
+        return isNaN(n) ? 0 : n;
+    }
+    return Number(v) || 0;
+};
+
+const getItemsFrom = (node) => {
+    if (!node) return [];
+    return (
+        node.items || node.rows || node.lines || node.entries || node.details || []
+    );
+};
+
+const pickFirst = (...args) => {
+    for (const a of args) if (a !== undefined && a !== null) return a;
+    return undefined;
+};
+
+const normalizeItem = (it) => {
+    if (!it) return { name: "", note: "", amount_current: 0, amount_previous: 0 };
+
+    const getKeyValueByRegex = (obj, regex) => {
+        if (!obj || typeof obj !== "object") return undefined;
+        for (const k of Object.keys(obj)) {
+            if (regex.test(k)) return obj[k];
+        }
+        return undefined;
+    };
+
+    const name = pickFirst(
+        it.name,
+        it.label,
+        it.account,
+        it.title,
+        getKeyValueByRegex(it, /account[_ ]?name|name|label|title/i),
+        ""
+    );
+
+    const note = pickFirst(
+        it.note,
+        it.remark,
+        it.memo,
+        getKeyValueByRegex(it, /note|remark|memo|หมายเหตุ/i),
+        ""
+    );
+
+    const amount_current = pickFirst(
+        it.amount_current,
+        it.curr,
+        it.current,
+        it.value,
+        it.amount,
+        it.balance,
+        getKeyValueByRegex(it, /amount[_ ]?current|current|curr|value|balance/i),
+        0
+    );
+
+    const findPrevField = (obj) => {
+        if (!obj || typeof obj !== "object") return undefined;
+        const keys = Object.keys(obj);
+        // prefer keys mentioning 'final' together with py/prev
+        for (const k of keys) {
+            const lk = k.toLowerCase();
+            if (
+                lk.includes("final") &&
+                (lk.includes("py") ||
+                    lk.includes("previous") ||
+                    lk.includes("prev") ||
+                    lk.includes("yp"))
+            )
+                return obj[k];
+        }
+        // prefer PY-like keys
+        for (const k of keys) {
+            const lk = k.toLowerCase();
+            if (
+                lk === "py" ||
+                lk.startsWith("py") ||
+                lk.includes("py") ||
+                lk.includes("yp")
+            )
+                return obj[k];
+        }
+        // fallback to common prev keys
+        for (const k of keys) {
+            const lk = k.toLowerCase();
+            if (
+                lk.includes("prev") ||
+                lk.includes("previous") ||
+                lk.includes("amount_prev") ||
+                lk.includes("amount_prior")
+            )
+                return obj[k];
+        }
+        // try any key that looks numeric and is not current
+        for (const k of keys) {
+            const lk = k.toLowerCase();
+            if (/^y|^py|^yp|^p/i.test(k) && typeof obj[k] === "number") return obj[k];
+        }
+        return undefined;
+    };
+
+    const amount_previous_raw = pickFirst(
+        it.amount_previous,
+        it.prev,
+        it.previous,
+        it.amount_prev,
+        it.amount_prior,
+        findPrevField(it),
+        0
+    );
+
+    return {
+        ...it,
+        name,
+        note,
+        amount_current: toNumberSafe(amount_current),
+        amount_previous: toNumberSafe(amount_previous_raw),
+    };
+};
+
+const normalizeSection = (rawSection) => {
+    const sec = rawSection || {};
+    const title = pickFirst(sec.title, sec.name, "");
+    const items = getItemsFrom(sec).map(normalizeItem);
+    const total_curr = toNumberSafe(
+        pickFirst(
+            sec.total?.curr,
+            sec.total_curr,
+            sec.total_current,
+            sec.curr,
+            sec.current,
+            sec.total,
+            items.reduce((s, i) => s + (i.amount_current || 0), 0)
+        )
+    );
+    const total_prev = toNumberSafe(
+        pickFirst(
+            sec.total?.prev,
+            sec.total_prev,
+            sec.total_previous,
+            sec.prev,
+            sec.previous,
+            items.reduce((s, i) => s + (i.amount_previous || 0), 0)
+        )
+    );
+
+    return {
+        title,
+        items,
+        total_curr,
+        total_prev,
+        curr: total_curr,
+        prev: total_prev,
+        total: { curr: total_curr, prev: total_prev },
+        raw: sec,
+    };
+};
+
+const normalizeData = (raw = {}) => {
+    if (!raw) return {};
+    const meta = raw.meta || raw.metadata || raw._meta || {};
+
+    const assetsRaw = pickFirst(
+        raw.assets,
+        raw.balance_sheet?.assets,
+        raw.statement_of_financial_position?.assets,
+        raw.balanceSheet?.assets,
+        raw.assets_section,
+        {}
+    );
+    const liabilitiesRaw = pickFirst(
+        raw.liabilities,
+        raw.balance_sheet?.liabilities,
+        raw.balanceSheet?.liabilities,
+        raw.liab_section,
+        {}
+    );
+    const equityRaw = pickFirst(
+        raw.equity,
+        raw.shareholders_equity,
+        raw.equity_section,
+        {}
+    );
+    const incomeRaw = pickFirst(
+        raw.income,
+        raw.profit_and_loss?.income,
+        raw.profit_loss?.income,
+        raw.pl?.income,
+        raw.revenue,
+        {}
+    );
+    const expensesRaw = pickFirst(
+        raw.expenses,
+        raw.profit_and_loss?.expenses,
+        raw.profit_loss?.expenses,
+        raw.pl?.expenses,
+        raw.costs,
+        {}
+    );
+
+    // Assets often come with current / non_current nested sections
+    let assets = {};
+    if (assetsRaw?.current || assetsRaw?.non_current) {
+        assets.current = normalizeSection(assetsRaw.current || {});
+        assets.non_current = normalizeSection(
+            assetsRaw.non_current || assetsRaw.fixed_assets || {}
+        );
+        assets.grand_total = normalizeSection(
+            assetsRaw.grand_total || assetsRaw.total || {}
+        );
+    } else if (assetsRaw && (assetsRaw.items || assetsRaw.rows)) {
+        const flat = normalizeSection(assetsRaw);
+        assets.current = {
+            title: flat.title || "สินทรัพย์",
+            items: flat.items,
+            total: { curr: flat.total_curr, prev: flat.total_prev },
+            total_curr: flat.total_curr,
+            total_prev: flat.total_prev,
+        };
+        assets.non_current = {
+            title: "",
+            items: [],
+            total: { curr: 0, prev: 0 },
+            total_curr: 0,
+            total_prev: 0,
+        };
+        assets.grand_total = {
+            title: assetsRaw.total?.title || "รวมสินทรัพย์",
+            curr: flat.total_curr,
+            prev: flat.total_prev,
+        };
+    } else {
+        assets = normalizeSection(assetsRaw);
+    }
+
+    // Liabilities and Equity often structured similarly
+    let liabilities = {};
+    if (liabilitiesRaw?.current || liabilitiesRaw?.non_current) {
+        liabilities.current = normalizeSection(liabilitiesRaw.current || {});
+        liabilities.non_current = normalizeSection(
+            liabilitiesRaw.non_current || {}
+        );
+        liabilities.grand_total = normalizeSection(
+            liabilitiesRaw.grand_total || liabilitiesRaw.total || {}
+        );
+    } else {
+        liabilities = normalizeSection(liabilitiesRaw);
+    }
+
+    let equity = {};
+    if (equityRaw?.issued_capital || equityRaw?.items || equityRaw?.total) {
+        equity = normalizeSection(equityRaw);
+    } else {
+        equity = normalizeSection(equityRaw);
+    }
+
+    const income = normalizeSection(incomeRaw);
+    const expenses = normalizeSection(expensesRaw);
+
+    // try to capture issued capital if present
+    const issued =
+        raw.equity?.issued_capital ||
+        raw.issued_capital ||
+        equityRaw.issued_capital ||
+        {};
+    const issued_items = getItemsFrom(issued).map(normalizeItem);
+    equity.issued_capital = { items: issued_items };
+
+    const total_liabilities_equity_raw = pickFirst(
+        raw.total_liabilities_equity,
+        raw.total_liab_equity,
+        raw.total,
+        raw.total_assets_liabilities_equity,
+        {}
+    );
+    const total_liabilities_equity = {
+        curr: toNumberSafe(
+            pickFirst(
+                total_liabilities_equity_raw.curr,
+                total_liabilities_equity_raw.total_curr,
+                total_liabilities_equity_raw.total_current,
+                total_liabilities_equity_raw.amount,
+                total_liabilities_equity_raw.value
+            )
+        ),
+        prev: toNumberSafe(
+            pickFirst(
+                total_liabilities_equity_raw.prev,
+                total_liabilities_equity_raw.total_prev,
+                total_liabilities_equity_raw.total_previous
+            )
+        ),
+        title: pickFirst(
+            total_liabilities_equity_raw.title,
+            "รวมหนี้สินและส่วนของผู้ถือหุ้น"
+        ),
+    };
+
+    const soce = pickFirst(
+        raw.equity_changes,
+        raw.shareholders_equity_changes,
+        raw.statement_of_changes_in_equity,
+        raw.soce,
+        raw.equity_changes_rows,
+        null
+    );
+
+    // Special-case: many API responses include a flat display.rows array (type/label/amount_current)
+    // Parse that into structured sections when present.
+    const parseDisplayRows = (rows = []) => {
+        const sections = {
+            assets: {
+                current: { items: [] },
+                non_current: { items: [] },
+                grand_total: { curr: 0, prev: 0 },
+            },
+            liabilities: {
+                current: { items: [] },
+                non_current: { items: [] },
+                grand_total: { curr: 0, prev: 0 },
+            },
+            equity: {
+                items: [],
+                total: { curr: 0, prev: 0 },
+                issued_capital: { items: [] },
+            },
+            income: { items: [], total: { curr: 0, prev: 0 } },
+            expenses: { items: [], total: { curr: 0, prev: 0 } },
+        };
+
+        let currentBucket = null;
+        const matches = (text, re) => (text || "").toString().match(re);
+
+        rows.forEach((r) => {
+            const type = (r.type || "").toString();
+            const label = pickFirst(
+                r.label_th,
+                r.label,
+                r.label_en,
+                r.name,
+                ""
+            ).toString();
+            const amount_current = toNumberSafe(
+                pickFirst(r.amount_current, r.curr, r.current, r.amount, r.value)
+            );
+            const amount_prev = toNumberSafe(
+                pickFirst(r.amount_previous, r.prev, r.previous, r.amount_prev)
+            );
+
+            // header rows denote section changes
+            if (
+                /header/i.test(type) ||
+                /header_sub/i.test(type) ||
+                /header_sub/.test(type)
+            ) {
+                // determine which section based on keywords
+                if (
+                    matches(
+                        label,
+                        /สินทรัพย์|Assets|Current Assets|Non-Current Assets|สินทรัพย์หมุนเวียน|สินทรัพย์ไม่หมุนเวียน/i
+                    )
+                ) {
+                    // default to current assets unless label mentions not-current
+                    if (matches(label, /ไม่หมุนเวียน|Non-Current/i))
+                        currentBucket = "assets.non_current";
+                    else currentBucket = "assets.current";
+                } else if (
+                    matches(
+                        label,
+                        /หนี้สิน|Liabilities|Current Liabilities|Non-Current Liabilities|หนี้สินหมุนเวียน|หนี้สินไม่หมุนเวียน/i
+                    )
+                ) {
+                    if (matches(label, /ไม่หมุนเวียน|Non-Current/i))
+                        currentBucket = "liabilities.non_current";
+                    else currentBucket = "liabilities.current";
+                } else if (
+                    matches(label, /ส่วนของผู้ถือหุ้น|Shareholders|Equity|หุ้น|ทุน/i)
+                ) {
+                    currentBucket = "equity";
+                } else if (matches(label, /รายได้|Revenue|Income/i)) {
+                    currentBucket = "income";
+                } else if (matches(label, /ค่าใช้จ่าย|Expenses|Cost|ค่าใช้จ่ายในการ/i)) {
+                    currentBucket = "expenses";
+                } else {
+                    // unknown header -> clear bucket
+                    currentBucket = null;
+                }
+                return;
+            }
+
+            // group_row / row -> actual items
+            if (/row|group_row|data|item/i.test(type) || label) {
+                // If this row contains nested items (children), and its label indicates issued capital,
+                // prefer showing a single parent item whose previous value comes from child's PY (Final) when available.
+                if (Array.isArray(r.items) && r.items.length && /ทุน/i.test(label)) {
+                    // User requested: show item 1's values (index 1) instead of the aggregated parent.
+                    const preferredChild =
+                        r.items[1] ??
+                        r.items.find((c) => c && (c.PY !== undefined || c.YP1 !== undefined)) ??
+                        r.items[0];
+                    const child = preferredChild;
+
+                    const extractFromChild = (ch, candidatesRegexList) => {
+                        if (!ch || typeof ch !== "object") return undefined;
+                        // try direct known keys first
+                        for (const k of Object.keys(ch)) {
+                            const lk = k.toLowerCase();
+                            if (candidatesRegexList.some((re) => re.test(lk))) return ch[k];
+                        }
+                        // try number-like keys
+                        for (const k of Object.keys(ch)) {
+                            if (typeof ch[k] === "number") return ch[k];
+                        }
+                        return undefined;
+                    };
+
+                    const currCandidates = [
+                        /amount_current|amountcurr|amountcurrent|amount|curr|current|py|yp|value/,
+                    ];
+                    const prevCandidates = [
+                        /amount_previous|amount_prev|prev|previous|py|py1|yp1|final|yp/,
+                    ];
+
+                    const childCurrRaw = extractFromChild(child, currCandidates);
+                    const childPrevRaw = extractFromChild(child, prevCandidates);
+
+                    const item = normalizeItem({
+                        name: pickFirst(
+                            child.name,
+                            child.label,
+                            child["Account name"],
+                            child["Account Name"],
+                            label
+                        ),
+                        amount_current: childCurrRaw ?? amount_current,
+                        amount_previous: childPrevRaw ?? amount_prev,
+                        note: child.note || child.remark || r.note || r.remark,
+                    });
+
+                    if (currentBucket === "assets.current")
+                        sections.assets.current.items.push(item);
+                    else if (currentBucket === "assets.non_current")
+                        sections.assets.non_current.items.push(item);
+                    else if (currentBucket === "liabilities.current")
+                        sections.liabilities.current.items.push(item);
+                    else if (currentBucket === "liabilities.non_current")
+                        sections.liabilities.non_current.items.push(item);
+                    else if (currentBucket === "equity") sections.equity.items.push(item);
+                    else if (currentBucket === "income") sections.income.items.push(item);
+                    else if (currentBucket === "expenses")
+                        sections.expenses.items.push(item);
+                } else {
+                    const item = normalizeItem({
+                        name: label,
+                        amount_current,
+                        amount_previous: amount_prev,
+                        note: r.note || r.remark,
+                    });
+
+                    if (currentBucket === "assets.current")
+                        sections.assets.current.items.push(item);
+                    else if (currentBucket === "assets.non_current")
+                        sections.assets.non_current.items.push(item);
+                    else if (currentBucket === "liabilities.current")
+                        sections.liabilities.current.items.push(item);
+                    else if (currentBucket === "liabilities.non_current")
+                        sections.liabilities.non_current.items.push(item);
+                    else if (currentBucket === "equity") sections.equity.items.push(item);
+                    else if (currentBucket === "income") sections.income.items.push(item);
+                    else if (currentBucket === "expenses")
+                        sections.expenses.items.push(item);
+                }
+            }
+        });
+
+        // compute totals
+        const sumItems = (arr) => arr.reduce((s, it) => s + (it.amount_current || 0), 0);
+        const sumPrev = (arr) => arr.reduce((s, it) => s + (it.amount_previous || 0), 0);
+
+        sections.assets.current.total_curr = sumItems(sections.assets.current.items);
+        sections.assets.current.total_prev = sumPrev(sections.assets.current.items);
+        sections.assets.non_current.total_curr = sumItems(
+            sections.assets.non_current.items
+        );
+        sections.assets.non_current.total_prev = sumPrev(
+            sections.assets.non_current.items
+        );
+        sections.assets.grand_total.curr =
+            sections.assets.current.total_curr + sections.assets.non_current.total_curr;
+        sections.assets.grand_total.prev =
+            sections.assets.current.total_prev + sections.assets.non_current.total_prev;
+
+        sections.liabilities.current.total_curr = sumItems(
+            sections.liabilities.current.items
+        );
+        sections.liabilities.current.total_prev = sumPrev(
+            sections.liabilities.current.items
+        );
+        sections.liabilities.non_current.total_curr = sumItems(
+            sections.liabilities.non_current.items
+        );
+        sections.liabilities.non_current.total_prev = sumPrev(
+            sections.liabilities.non_current.items
+        );
+        sections.liabilities.grand_total.curr =
+            sections.liabilities.current.total_curr +
+            sections.liabilities.non_current.total_curr;
+        sections.liabilities.grand_total.prev =
+            sections.liabilities.current.total_prev +
+            sections.liabilities.non_current.total_prev;
+
+        sections.equity.total.curr = sumItems(sections.equity.items);
+        sections.equity.total.prev = sumPrev(sections.equity.items);
+
+        sections.income.total.curr = sumItems(sections.income.items);
+        sections.income.total.prev = sumPrev(sections.income.items);
+
+        sections.expenses.total.curr = sumItems(sections.expenses.items);
+        sections.expenses.total.prev = sumPrev(sections.expenses.items);
+
+        return sections;
+    };
+
+    // If API returned display.rows (flattened), parse it and incorporate
+    if (
+        raw.display &&
+        Array.isArray(raw.display.rows) &&
+        raw.display.rows.length
+    ) {
+        const parsed = parseDisplayRows(raw.display.rows);
+        // only override if we didn't already have content
+        if (parsed) {
+            // map parsed structure into normalized shape
+            assets = assets || {};
+            assets.current =
+                assets.current && assets.current.items && assets.current.items.length
+                    ? assets.current
+                    : normalizeSection({ items: parsed.assets.current.items });
+            assets.non_current =
+                assets.non_current &&
+                    assets.non_current.items &&
+                    assets.non_current.items.length
+                    ? assets.non_current
+                    : normalizeSection({ items: parsed.assets.non_current.items });
+            assets.grand_total =
+                assets.grand_total && (assets.grand_total.curr || assets.grand_total.prev)
+                    ? assets.grand_total
+                    : {
+                        title: "รวมสินทรัพย์",
+                        curr: parsed.assets.grand_total.curr,
+                        prev: parsed.assets.grand_total.prev,
+                    };
+
+            liabilities = liabilities || {};
+            liabilities.current =
+                liabilities.current &&
+                    liabilities.current.items &&
+                    liabilities.current.items.length
+                    ? liabilities.current
+                    : normalizeSection({ items: parsed.liabilities.current.items });
+            liabilities.non_current =
+                liabilities.non_current &&
+                    liabilities.non_current.items &&
+                    liabilities.non_current.items.length
+                    ? liabilities.non_current
+                    : normalizeSection({ items: parsed.liabilities.non_current.items });
+            liabilities.grand_total =
+                liabilities.grand_total &&
+                    (liabilities.grand_total.curr || liabilities.grand_total.prev)
+                    ? liabilities.grand_total
+                    : {
+                        title: "รวมหนี้สิน",
+                        curr: parsed.liabilities.grand_total.curr,
+                        prev: parsed.liabilities.grand_total.prev,
+                    };
+
+            equity = equity || {};
+            equity.items =
+                equity.items && equity.items.length
+                    ? equity.items
+                    : parsed.equity.items.map(normalizeItem);
+            equity.total =
+                equity.total && (equity.total.curr || equity.total.prev)
+                    ? equity.total
+                    : { curr: parsed.equity.total.curr, prev: parsed.equity.total.prev };
+
+            income.items =
+                income.items && income.items.length
+                    ? income.items
+                    : parsed.income.items.map(normalizeItem);
+            income.total =
+                income.total && (income.total.curr || income.total.prev)
+                    ? income.total
+                    : { curr: parsed.income.total.curr, prev: parsed.income.total.prev };
+
+            expenses.items =
+                expenses.items && expenses.items.length
+                    ? expenses.items
+                    : parsed.expenses.items.map(normalizeItem);
+            expenses.total =
+                expenses.total && (expenses.total.curr || expenses.total.prev)
+                    ? expenses.total
+                    : { curr: parsed.expenses.total.curr, prev: parsed.expenses.total.prev };
+
+            total_liabilities_equity.curr =
+                total_liabilities_equity.curr || parsed.liabilities.grand_total.curr;
+            total_liabilities_equity.prev =
+                total_liabilities_equity.prev || parsed.liabilities.grand_total.prev;
+        }
+    }
+
+    return {
+        meta,
+        assets,
+        liabilities,
+        equity,
+        income,
+        expenses,
+        total_liabilities_equity,
+        soce,
+        // keep raw for any other lookups
+        _raw: raw,
+    };
+};
+
+// If the normalized sections are empty, try to guess arrays of items from the raw payload
+const guessSectionsFromRaw = (normalized) => {
+    const raw = normalized._raw || {};
+    const isItemLike = (obj) => {
+        if (!obj || typeof obj !== "object") return false;
+        const keys = Object.keys(obj);
+        // common fields: name/label and curr/prev/amount/value
+        return (
+            keys.some((k) => /name|label|account|title/i.test(k)) &&
+            keys.some((k) => /curr|prev|amount|value|balance/i.test(k))
+        );
+    };
+
+    const scanForArrays = (node) => {
+        if (!node || typeof node !== "object") return null;
+        for (const k of Object.keys(node)) {
+            const v = node[k];
+            if (Array.isArray(v) && v.length && isItemLike(v[0])) return v;
+        }
+        return null;
+    };
+
+    // try assets.current
+    if (
+        (!normalized.assets?.current?.items ||
+            normalized.assets.current.items.length === 0) &&
+        raw
+    ) {
+        const candidates = [
+            raw.assets,
+            raw.balance_sheet,
+            raw.balanceSheet,
+            raw.statement_of_financial_position,
+            raw,
+        ];
+        for (const c of candidates) {
+            const arr = scanForArrays(c);
+            if (arr) {
+                normalized.assets = normalized.assets || {};
+                normalized.assets.current = normalized.assets.current || {
+                    items: [],
+                    title: "สินทรัพย์หมุนเวียน",
+                    total_curr: 0,
+                    total_prev: 0,
+                };
+                normalized.assets.current.items = arr.map(normalizeItem);
+                normalized.assets.current.total_curr = normalized.assets.current.items.reduce(
+                    (s, it) => s + (it.amount_current || 0),
+                    0
+                );
+                normalized.assets.current.total_prev = normalized.assets.current.items.reduce(
+                    (s, it) => s + (it.amount_previous || 0),
+                    0
+                );
+                break;
+            }
+        }
+    }
+
+    // liabilities
+    if (
+        (!normalized.liabilities?.current?.items ||
+            normalized.liabilities.current.items.length === 0) &&
+        raw
+    ) {
+        const arr = scanForArrays(raw.liabilities || raw);
+        if (arr) {
+            normalized.liabilities = normalized.liabilities || {};
+            normalized.liabilities.current = normalizeSection({ items: arr });
+        }
+    }
+
+    // income/expenses
+    if (
+        (!normalized.income?.items || normalized.income.items.length === 0) &&
+        raw
+    ) {
+        const arr = scanForArrays(raw.income || raw.revenue || raw);
+        if (arr) normalized.income = normalizeSection({ items: arr });
+    }
+
+    if (
+        (!normalized.expenses?.items || normalized.expenses.items.length === 0) &&
+        raw
+    ) {
+        const arr = scanForArrays(raw.expenses || raw.costs || raw);
+        if (arr) normalized.expenses = normalizeSection({ items: arr });
+    }
+
+    return normalized;
+};
+
 // =========================================================
-// 3. generateBalanceSheetPDF
+// PDF: เฉพาะงบการเงิน (ไม่มีหน้าปก/ไม่มีรายงานผู้สอบบัญชี)
 // =========================================================
 export const generateBalanceSheetPDF = async (
     data,
@@ -99,7 +934,10 @@ export const generateBalanceSheetPDF = async (
     const doc = new jsPDF();
     let activeFont = "helvetica";
 
-    // --- โหลดฟอนต์ ---
+    // normalize input shape (backend may change field names)
+    data = normalizeData(data);
+
+    // โหลดฟอนต์ไทย
     try {
         const [fontNormal, fontBold] = await Promise.all([
             loadFont("/fonts/THSarabun/THSarabunNew.ttf"),
@@ -121,269 +959,335 @@ export const generateBalanceSheetPDF = async (
         alert("เกิดข้อผิดพลาดในการโหลดฟอนต์ (ตรวจสอบโฟลเดอร์ /public/fonts)");
     }
 
-    // --- Prepare Data ---
+    // Prepare Date
     const dateObj = new Date(data.meta?.report_date || new Date());
     const dayNum = dateObj.getDate();
     const monthThai = dateObj.toLocaleDateString("th-TH", { month: "long" });
     const yearBE = dateObj.getFullYear() + 543;
     const yearStr = String(yearBE);
+    const prevYearStr = String(yearBE - 1);
     const reportDateText = `ณ วันที่ ${dayNum} ${monthThai} ${yearBE}`;
-    const coverDateText = `${dayNum} ${monthThai} ${yearBE}`;
+    const startYTable = 55;
 
-    // ===== Header for auditor report (repeat) =====
-    const drawFirmHeader = () => {
+    // =========================================================
+    // Header helpers (สำคัญ: วาดซ้ำทุกหน้าเมื่อ autoTable ตัดหน้า)
+    // =========================================================
+    const drawBalanceSheetHeader = (baseTitle, firstPageNo) => {
+        const currentPageNo = doc.internal.getCurrentPageInfo().pageNumber;
+        const isContinued = currentPageNo > firstPageNo;
+        const title = isContinued ? `${baseTitle} (ต่อ)` : baseTitle;
+
+        doc.setFont("THSarabun", "bold");
+        doc.setFontSize(18);
+        doc.text(companyName, 20, 22);
+        doc.setFontSize(16);
+        doc.text(title, 20, 30);
+
         doc.setFont("THSarabun", "normal");
         doc.setFontSize(14);
-        doc.text(REPORT_TEXT.FIRM_NAME, 20, 15);
-        doc.setFontSize(11);
-        doc.text(REPORT_TEXT.FIRM_ADDRESS_LINE1, 20, 21);
-        doc.text(REPORT_TEXT.FIRM_ADDRESS_LINE2, 20, 27);
+        doc.text(reportDateText, 20, 38);
 
-        doc.setLineWidth(0.2);
-        doc.line(20, 30, 195, 30);
-    };
+        // คอลัมน์ (เหมือนเดิม)
+        const _tableLeft = 20;
+        const _col0W = 95;
+        const _col1W = 30; // note column
+        const _col2W = 25; // current
+        const _col3W = 25; // previous
 
-    // ===== Writer Utils (สำหรับหน้า Auditor Report แบบไม่เพิ่มหน้า) =====
-    const LEFT = 20;
-    const MAX_W = 170;
+        const _year1X_base = _tableLeft + _col0W + _col1W + _col2W / 2;
+        const _year2X_base = _tableLeft + _col0W + _col1W + _col2W + _col3W / 2;
 
-    const writeTitle = (text, y, fontSize = 16) => {
+        // shift header right by 2% of page width (moved left 1%)
+        const _shift = doc.internal.pageSize.getWidth() * 0.02;
+        const _year1X = _year1X_base + _shift;
+        const _year2X = _year2X_base + _shift;
+        const _unitX = (_year1X + _year2X) / 2;
+
+        doc.setFontSize(12);
         doc.setFont("THSarabun", "bold");
-        doc.setFontSize(fontSize);
-        doc.text(text, LEFT, y);
-        return y + 8;
+        doc.text("หน่วย : บาท", _unitX, startYTable - 2, { align: "center" });
+
+        const unitRuleShift = doc.internal.pageSize.getHeight() * 0.005;
+        const unitRuleY = startYTable - unitRuleShift;
+        doc.setLineWidth(0.5);
+        doc.line(_year1X - 12, unitRuleY, _year2X + 12, unitRuleY);
+
+        const yearY = startYTable + 2;
+        doc.text(yearStr, _year1X, yearY, { align: "center" });
+        doc.text(prevYearStr, _year2X, yearY, { align: "center" });
+
+        const underlineHalf = 12;
+        doc.line(
+            _year1X - underlineHalf,
+            yearY + 2,
+            _year1X + underlineHalf,
+            yearY + 2
+        );
+        doc.line(
+            _year2X - underlineHalf,
+            yearY + 2,
+            _year2X + underlineHalf,
+            yearY + 2
+        );
+
+        // หมายเหตุ + ขีดเส้นใต้ (shift left by 5% of page width)
+        try {
+            const _noteText = "หมายเหตุ";
+            const prevSize = doc.getFontSize();
+            doc.setFont("THSarabun", "bold");
+            doc.setFontSize(12);
+            const noteW = doc.getTextWidth(_noteText);
+            const noteShift = doc.internal.pageSize.getWidth() * 0.04; // 4% of page width (moved left 1%)
+            const noteXBase = 140;
+            const noteX = noteXBase - noteShift;
+            const noteY = startYTable;
+            const noteYLine = startYTable + 2;
+
+            doc.text(_noteText, noteX, noteY, { align: "center" });
+            // shorten underline: 0.8 unit padding left and right
+            doc.line(
+                noteX - noteW / 2 - 0.8,
+                noteYLine,
+                noteX + noteW / 2 + 0.8,
+                noteYLine
+            );
+            doc.setFontSize(prevSize);
+        } catch (e) {
+            console.debug("Could not draw underline for หมายเหตุ", e);
+        }
     };
 
-    // ✅ เขียน paragraph ให้ “พอดีพื้นที่” โดยลด fontSize/lineHeight อัตโนมัติ
-    const writeParagraphFit = ({
-        text,
-        y,
-        maxY,
-        fontSizeStart = 14,
-        minFontSize = 10,
-        lineHeightStart = 7,
-        minLineHeight = 5.2,
-        extraGap = 6,
-    }) => {
-        if (!text) return { y, usedFontSize: fontSizeStart, usedLineHeight: lineHeightStart };
+    const drawPLHeader = (baseTitle, firstPageNo) => {
+        const currentPageNo = doc.internal.getCurrentPageInfo().pageNumber;
+        const isContinued = currentPageNo > firstPageNo;
+        const title = isContinued ? `${baseTitle} (ต่อ)` : baseTitle;
 
-        // ลองลด fontSize ก่อน ถ้ายังไม่พอค่อยลด lineHeight
-        let fontSize = fontSizeStart;
-        let lineHeight = lineHeightStart;
-
-        const calcHeight = (fs, lh) => {
-            doc.setFont("THSarabun", "normal");
-            doc.setFontSize(fs);
-            const lines = doc.splitTextToSize(text, MAX_W);
-            const height = lines.length * lh + extraGap;
-            return { lines, height };
-        };
-
-        let best = null;
-
-        while (fontSize >= minFontSize) {
-            const { lines, height } = calcHeight(fontSize, lineHeight);
-            if (y + height <= maxY) {
-                best = { lines, fontSize, lineHeight };
-                break;
-            }
-            fontSize -= 0.5;
-        }
-
-        if (!best) {
-            // ลด lineHeight ช่วยอีกขั้น
-            fontSize = Math.max(minFontSize, fontSizeStart - 2);
-            lineHeight = lineHeightStart;
-
-            while (lineHeight >= minLineHeight) {
-                const { lines, height } = calcHeight(fontSize, lineHeight);
-                if (y + height <= maxY) {
-                    best = { lines, fontSize, lineHeight };
-                    break;
-                }
-                lineHeight -= 0.2;
-            }
-        }
-
-        // ถ้ายังไม่พอจริง ๆ ให้ตัดท้าย (กันทับลายเซ็น)
-        if (!best) {
-            doc.setFont("THSarabun", "normal");
-            doc.setFontSize(minFontSize);
-            const lines = doc.splitTextToSize(text, MAX_W);
-            const maxLines = Math.floor((maxY - y - extraGap) / minLineHeight);
-            const safeLines = lines.slice(0, Math.max(0, maxLines));
-
-            best = { lines: safeLines, fontSize: minFontSize, lineHeight: minLineHeight };
-        }
+        doc.setFont("THSarabun", "bold");
+        doc.setFontSize(18);
+        doc.text(companyName, 20, 22);
+        doc.setFontSize(16);
+        doc.text(title, 20, 30);
 
         doc.setFont("THSarabun", "normal");
-        doc.setFontSize(best.fontSize);
-        for (const line of best.lines) {
-            if (y > maxY) break;
-            doc.text(line, LEFT, y);
-            y += best.lineHeight;
-        }
-        y += extraGap;
+        doc.setFontSize(14);
+        doc.text(reportDateText, 20, 38);
 
-        return { y, usedFontSize: best.fontSize, usedLineHeight: best.lineHeight };
+        // match BalanceSheet header layout: compute columns and centered year/unit
+        const _tableLeft = 20;
+        const _col0W = 95;
+        const _col1W = 30; // note column
+        const _col2W = 25; // current
+        const _col3W = 25; // previous
+
+        const _year1X_base = _tableLeft + _col0W + _col1W + _col2W / 2;
+        const _year2X_base = _tableLeft + _col0W + _col1W + _col2W + _col3W / 2;
+
+        // shift header right by same percentage as other pages
+        const _shift = doc.internal.pageSize.getWidth() * 0.02;
+        const _year1X = _year1X_base + _shift;
+        const _year2X = _year2X_base + _shift;
+        const _unitX = (_year1X + _year2X) / 2;
+
+        doc.setFontSize(12);
+        doc.setFont("THSarabun", "bold");
+        doc.text("หน่วย : บาท", _unitX, startYTable - 2, { align: "center" });
+
+        const unitRuleShift = doc.internal.pageSize.getHeight() * 0.005;
+        const unitRuleY = startYTable - unitRuleShift;
+        doc.setLineWidth(0.5);
+        doc.line(_year1X - 12, unitRuleY, _year2X + 12, unitRuleY);
+
+        const yearY = startYTable + 2;
+        doc.text(yearStr, _year1X, yearY, { align: "center" });
+        doc.text(prevYearStr, _year2X, yearY, { align: "center" });
+
+        const underlineHalf = 12;
+        doc.line(
+            _year1X - underlineHalf,
+            yearY + 2,
+            _year1X + underlineHalf,
+            yearY + 2
+        );
+        doc.line(
+            _year2X - underlineHalf,
+            yearY + 2,
+            _year2X + underlineHalf,
+            yearY + 2
+        );
+
+        // หมายเหตุ + ขีดเส้นใต้ (shift left by 4% of page width)
+        try {
+            const _noteText = "หมายเหตุ";
+            const prevSize = doc.getFontSize();
+            doc.setFont("THSarabun", "bold");
+            doc.setFontSize(12);
+            const noteW = doc.getTextWidth(_noteText);
+            const noteShift = doc.internal.pageSize.getWidth() * 0.04; // 4% of page width
+            const noteXBase = 140;
+            const noteX = noteXBase - noteShift;
+            const noteY = startYTable;
+            const noteYLine = startYTable + 2;
+
+            doc.text(_noteText, noteX, noteY, { align: "center" });
+            doc.line(
+                noteX - noteW / 2 - 0.8,
+                noteYLine,
+                noteX + noteW / 2 + 0.8,
+                noteYLine
+            );
+            doc.setFontSize(prevSize);
+        } catch (e) {
+            console.debug("Could not draw underline for หมายเหตุ", e);
+        }
     };
 
-    // ====================== PAGE 1: COVER ======================
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(2.1);
-    doc.line(28, 15, 28, 130);
-    doc.setLineWidth(0.7);
-    doc.line(28, 15, 180, 15);
+    // ✅ เพิ่ม: SoCE Header (วาดซ้ำได้เวลาตัดหน้า)
+    const drawSoCEHeader = (baseTitle, firstPageNo) => {
+        const currentPageNo = doc.internal.getCurrentPageInfo().pageNumber;
+        const isContinued = currentPageNo > firstPageNo;
+        const title = isContinued ? `${baseTitle} (ต่อ)` : baseTitle;
 
-    doc.setFont("THSarabun", "normal");
-    doc.setFontSize(20);
-    doc.text(companyName, 35, 50);
-    doc.text("รายงานของผู้สอบบัญชีรับอนุญาต และงบการเงิน", 35, 62);
-    doc.text(`สำหรับปี สิ้นสุดวันที่ ${coverDateText}`, 35, 74);
+        doc.setFont("THSarabun", "bold");
+        doc.setFontSize(18);
+        doc.text(companyName, 20, 22);
+        doc.setFontSize(16);
+        doc.text(title, 20, 30);
 
-    // ====================== PAGE 2: AUDITOR REPORT (FORCE 1 PAGE, NO NEW PAGE) ======================
-    doc.addPage();
-    drawFirmHeader();
+        doc.setFont("THSarabun", "normal");
+        doc.setFontSize(14);
+        const yearEndText =
+            data?.meta?.year_end_text ||
+            `สำหรับปีสิ้นสุดวันที่ 31 ธันวาคม ${yearStr}`;
+        doc.text(yearEndText, 20, 38);
 
-    // ✅ กำหนดโซนเนื้อหา + โซนลายเซ็น (กันล้น)
-    const CONTENT_TOP = 42;
-    const SIGN_TOP = 240; // เริ่มบล็อคลายเซ็น
-    const CONTENT_MAX_Y = SIGN_TOP - 8;
+        doc.setFont("THSarabun", "bold");
+        doc.setFontSize(12);
+        doc.text("หน่วย:บาท", 195, 48, { align: "right" });
 
-    let y = CONTENT_TOP;
+        // เส้นใต้บริเวณหัวตารางด้านขวา (คล้ายรูป)
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.line(110, 50, 195, 50);
+    };
 
-    doc.setFont("THSarabun", "bold");
-    doc.setFontSize(18);
-    doc.text(REPORT_TEXT.AUDITOR_HEADER, LEFT, y);
-    y += 10;
-
-    doc.setFont("THSarabun", "normal");
-    doc.setFontSize(14);
-    doc.text(REPORT_TEXT.TO_SHAREHOLDERS(companyName), LEFT, y);
-    y += 12;
-
-    // --- ความเห็น ---
-    y = writeTitle(REPORT_TEXT.OPINION_TITLE, y, 16);
-    ({ y } = writeParagraphFit({
-        text: REPORT_TEXT.OPINION_BODY_1(companyName, reportDateText),
-        y,
-        maxY: CONTENT_MAX_Y,
-    }));
-    ({ y } = writeParagraphFit({
-        text: REPORT_TEXT.OPINION_BODY_2(companyName, reportDateText),
-        y,
-        maxY: CONTENT_MAX_Y,
-    }));
-
-    // --- เกณฑ์ ---
-    y = writeTitle(REPORT_TEXT.BASIS_TITLE, y, 16);
-    ({ y } = writeParagraphFit({ text: REPORT_TEXT.BASIS_BODY_1, y, maxY: CONTENT_MAX_Y }));
-    ({ y } = writeParagraphFit({ text: REPORT_TEXT.BASIS_BODY_2, y, maxY: CONTENT_MAX_Y }));
-
-    // --- ความรับผิดชอบผู้บริหาร ---
-    y = writeTitle(REPORT_TEXT.MANAGEMENT_RESP_TITLE, y, 16);
-    ({ y } = writeParagraphFit({
-        text: REPORT_TEXT.MANAGEMENT_RESP_BODY,
-        y,
-        maxY: CONTENT_MAX_Y,
-        fontSizeStart: 16, // ลดเริ่มต้นนิดนึงกันล้น
-    }));
-
-    // --- ความรับผิดชอบผู้สอบบัญชี ---
-    y = writeTitle(REPORT_TEXT.AUDITOR_RESP_TITLE, y, 16);
-    ({ y } = writeParagraphFit({
-        text: REPORT_TEXT.AUDITOR_RESP_BODY,
-        y,
-        maxY: CONTENT_MAX_Y,
-        fontSizeStart: 13,
-    }));
-
-    // ✅ ลายเซ็น (ยึดล่างหน้า ไม่ให้โดนข้อความทับ)
-    doc.setFont("THSarabun", "normal");
-    doc.setFontSize(14);
-    doc.text(REPORT_TEXT.SIGNATURE_AUDITOR_NAME, 105, SIGN_TOP, { align: "center" });
-    doc.text(REPORT_TEXT.SIGNATURE_POSITION, 105, SIGN_TOP + 7, { align: "center" });
-    doc.text(REPORT_TEXT.SIGNATURE_LICENSE, 105, SIGN_TOP + 14, { align: "center" });
-    doc.text(REPORT_TEXT.SIGNATURE_FIRM_EN, 105, SIGN_TOP + 21, { align: "center" });
-    doc.text(REPORT_TEXT.SIGNATURE_CITY, 105, SIGN_TOP + 28, { align: "center" });
-    doc.text(`วันที่ ${dayNum} ${monthThai} ${yearBE}`, 105, SIGN_TOP + 35, { align: "center" });
-
-    // ====================== PAGE 3: ASSETS ======================
-    doc.addPage();
-
-    doc.setFont("THSarabun", "bold");
-    doc.setFontSize(18);
-    doc.text(companyName, 20, 22);
-    doc.setFontSize(16);
-    doc.text("งบแสดงฐานะการเงิน", 20, 30);
-    doc.setFont("THSarabun", "normal");
-    doc.setFontSize(14);
-    doc.text(reportDateText, 20, 38);
-    doc.text(`(หน่วย: ${data.meta?.unit || "บาท"})`, 195, 45, { align: "right" });
-
-    const startYTable = 55;
-    doc.setFontSize(12);
-    doc.setFont("THSarabun", "bold");
-    doc.text("หมายเหตุ", 140, startYTable, { align: "center" });
-    doc.text(yearStr, 193, startYTable, { align: "right" });
-    doc.setLineWidth(0.5);
-    doc.line(136, startYTable + 2, 144, startYTable + 2);
-    doc.line(187, startYTable + 2, 194, startYTable + 2);
+    // =========================================================
+    // PAGE 1: ASSETS (หัวซ้ำอัตโนมัติเมื่อ table ยาว)
+    // =========================================================
+    const BS_TITLE = safeText(
+        data?.meta?.balance_sheet_title,
+        "งบแสดงฐานะการเงิน"
+    );
+    const firstPageNoAssets = doc.internal.getCurrentPageInfo().pageNumber;
+    drawBalanceSheetHeader(BS_TITLE, firstPageNoAssets);
 
     const assetsTableBody = [];
     const addSection = (text) =>
-        assetsTableBody.push([{ content: text, styles: { fontStyle: "bold", fontSize: 12 } }, "", ""]);
+        assetsTableBody.push([
+            { content: text, styles: { fontStyle: "bold", fontSize: 12 } },
+            "",
+            "",
+            "",
+        ]);
     const addSubSection = (text) =>
         assetsTableBody.push([
-            { content: text, styles: { fontStyle: "bold", fontSize: 11, cellPadding: { left: 5 } } },
+            {
+                content: text,
+                styles: { fontStyle: "bold", fontSize: 11, cellPadding: { left: 5 } },
+            },
+            "",
             "",
             "",
         ]);
     const addItem = (item) =>
         assetsTableBody.push([
             { content: item.name || "", styles: { cellPadding: { left: 10 } } },
-            item.note ?? "", // ✅ เผื่อฐานข้อมูลมี note
+            item.note ?? "",
             { content: fmt(item.amount_current), styles: { halign: "right" } },
+            {
+                content: fmt(
+                    item.amount_prev ?? item.amount_previous ?? item.prev ?? null
+                ),
+                styles: { halign: "right" },
+            },
         ]);
-    const addTotal = (text, val) =>
+    const addTotal = (text, curr, prev) =>
         assetsTableBody.push([
-            { content: text, styles: { fontStyle: "bold", cellPadding: { left: 5 } } },
+            {
+                content: text,
+                styles: { fontStyle: "bold", cellPadding: { left: 5 } },
+            },
             "",
-            { content: fmt(val), styles: { halign: "right", fontStyle: "bold" } },
+            {
+                content: fmt(curr),
+                styles: { halign: "right", fontStyle: "bold" },
+            },
+            {
+                content: fmt(prev),
+                styles: { halign: "right", fontStyle: "bold" },
+            },
         ]);
     const addEmpty = () =>
-        assetsTableBody.push([{ content: "", colSpan: 3, styles: { minCellHeight: 3 } }]);
+        assetsTableBody.push([
+            { content: "", colSpan: 4, styles: { minCellHeight: 3 } },
+        ]);
 
     addSection(safeText(data.assets?.title, "สินทรัพย์"));
 
     const currTitle = safeText(data.assets?.current?.title, "สินทรัพย์หมุนเวียน");
     addSubSection(currTitle);
     data.assets?.current?.items?.forEach((item) => addItem(item));
-    addTotal("รวม" + currTitle, data.assets?.current?.total_curr);
+    addTotal(
+        "รวม" + currTitle,
+        data.assets?.current?.total_curr,
+        data.assets?.current?.total_prev
+    );
     addEmpty();
 
-    const nonCurrTitle = safeText(data.assets?.non_current?.title, "สินทรัพย์ไม่หมุนเวียน");
+    const nonCurrTitle = safeText(
+        data.assets?.non_current?.title,
+        "สินทรัพย์ไม่หมุนเวียน"
+    );
     addSubSection(nonCurrTitle);
     data.assets?.non_current?.items?.forEach((item) => addItem(item));
-    addTotal("รวม" + nonCurrTitle, data.assets?.non_current?.total_curr);
+    addTotal(
+        "รวม" + nonCurrTitle,
+        data.assets?.non_current?.total_curr,
+        data.assets?.non_current?.total_prev
+    );
     addEmpty();
 
-    const grandTotalAssetsTitle = safeText(data.assets?.grand_total?.title, "รวมสินทรัพย์");
-    addTotal(grandTotalAssetsTitle, data.assets?.grand_total?.curr);
+    const grandTotalAssetsTitle = safeText(
+        data.assets?.grand_total?.title,
+        "รวมสินทรัพย์"
+    );
+    addTotal(
+        grandTotalAssetsTitle,
+        data.assets?.grand_total?.curr,
+        data.assets?.grand_total?.prev
+    );
 
     autoTable(doc, {
         startY: startYTable + 6,
         body: assetsTableBody,
-        styles: { font: activeFont, fontSize: 11, cellPadding: 1.5, textColor: [0, 0, 0], lineWidth: 0 },
+        styles: {
+            font: activeFont,
+            fontSize: 11,
+            cellPadding: 1.5,
+            textColor: [0, 0, 0],
+            lineWidth: 0,
+        },
         columnStyles: {
             0: { cellWidth: 95 },
-            1: { cellWidth: 40, halign: "center" },
-            2: { cellWidth: 50, halign: "right" },
+            1: { cellWidth: 30, halign: "center" },
+            2: { cellWidth: 25, halign: "right" },
+            3: { cellWidth: 25, halign: "right" },
         },
         theme: "plain",
         margin: { left: 20, right: 15 },
+        // ✅ วาดหัวซ้ำทุกหน้าที่ถูกตัด
+        didDrawPage: () => drawBalanceSheetHeader(BS_TITLE, firstPageNoAssets),
         didDrawCell: function (dataCell) {
-            if (dataCell.column.index === 2) {
+            if (dataCell.column.index === 2 || dataCell.column.index === 3) {
                 const cellBottom = dataCell.cell.y + dataCell.cell.height;
                 const lineEnd = dataCell.cell.x + dataCell.cell.width - 2;
                 const lineStart = lineEnd - 18;
@@ -402,6 +1306,7 @@ export const generateBalanceSheetPDF = async (
         },
     });
 
+    // footer หน้า assets
     let assetsFooterY = doc.lastAutoTable?.finalY + 15 || 200;
     doc.setFont("THSarabun", "normal");
     doc.setFontSize(11);
@@ -412,36 +1317,36 @@ export const generateBalanceSheetPDF = async (
         assetsFooterY + 8
     );
     assetsFooterY += 25;
-    doc.text("ลงชื่อ.................................................................กรรมการ", 20, assetsFooterY);
+    doc.text(
+        "ลงชื่อ.................................................................กรรมการ",
+        20,
+        assetsFooterY
+    );
     doc.text(REPORT_TEXT.SIGNATURE_NAME, 50, assetsFooterY + 8);
     doc.text(REPORT_TEXT.FOOTER_NOTE_2, 20, assetsFooterY + 20);
 
-    // ====================== PAGE 4: LIABILITIES & EQUITY ======================
+    // =========================================================
+    // PAGE 2: LIABILITIES & EQUITY (หัวซ้ำอัตโนมัติเมื่อ table ยาว)
+    // =========================================================
     doc.addPage();
-
-    doc.setFont("THSarabun", "bold");
-    doc.setFontSize(18);
-    doc.text(companyName, 20, 22);
-    doc.setFontSize(16);
-    doc.text("งบแสดงฐานะการเงิน (ต่อ)", 20, 30);
-    doc.setFont("THSarabun", "normal");
-    doc.setFontSize(14);
-    doc.text(reportDateText, 20, 38);
-    doc.text(`(หน่วย: ${data.meta?.unit || "บาท"})`, 195, 45, { align: "right" });
-
-    doc.setFontSize(12);
-    doc.setFont("THSarabun", "bold");
-    doc.text("หมายเหตุ", 140, startYTable, { align: "center" });
-    doc.text(yearStr, 193, startYTable, { align: "right" });
-    doc.line(136, startYTable + 2, 144, startYTable + 2);
-    doc.line(187, startYTable + 2, 194, startYTable + 2);
+    const firstPageNoLiab = doc.internal.getCurrentPageInfo().pageNumber;
+    drawBalanceSheetHeader(BS_TITLE, firstPageNoLiab);
 
     const liabTableBody = [];
     const addSecL = (t) =>
-        liabTableBody.push([{ content: t, styles: { fontStyle: "bold", fontSize: 12 } }, "", ""]);
+        liabTableBody.push([
+            { content: t, styles: { fontStyle: "bold", fontSize: 12 } },
+            "",
+            "",
+            "",
+        ]);
     const addSubL = (t) =>
         liabTableBody.push([
-            { content: t, styles: { fontStyle: "bold", fontSize: 11, cellPadding: { left: 5 } } },
+            {
+                content: t,
+                styles: { fontStyle: "bold", fontSize: 11, cellPadding: { left: 5 } },
+            },
+            "",
             "",
             "",
         ]);
@@ -450,56 +1355,109 @@ export const generateBalanceSheetPDF = async (
             { content: i.name || "", styles: { cellPadding: { left: 10 } } },
             i.note ?? "",
             { content: fmt(i.amount_current), styles: { halign: "right" } },
+            {
+                content: fmt(
+                    i.amount_prev ?? i.amount_previous ?? i.prev ?? null
+                ),
+                styles: { halign: "right" },
+            },
         ]);
-    const addTotalL = (t, v) =>
+    const addTotalL = (t, curr, prev) =>
         liabTableBody.push([
-            { content: t, styles: { fontStyle: "bold", cellPadding: { left: 5 } } },
+            {
+                content: t,
+                styles: { fontStyle: "bold", cellPadding: { left: 5 } },
+            },
             "",
-            { content: fmt(v), styles: { halign: "right", fontStyle: "bold" } },
+            {
+                content: fmt(curr),
+                styles: { halign: "right", fontStyle: "bold" },
+            },
+            {
+                content: fmt(prev),
+                styles: { halign: "right", fontStyle: "bold" },
+            },
         ]);
-    const addEmptyL = () => liabTableBody.push([{ content: "", colSpan: 3, styles: { minCellHeight: 3 } }]);
+    const addEmptyL = () =>
+        liabTableBody.push([
+            { content: "", colSpan: 4, styles: { minCellHeight: 3 } },
+        ]);
 
     addSecL("หนี้สินและส่วนของผู้ถือหุ้น");
 
-    const liabCurrTitle = safeText(data.liabilities?.current?.title, "หนี้สินหมุนเวียน");
+    const liabCurrTitle = safeText(
+        data.liabilities?.current?.title,
+        "หนี้สินหมุนเวียน"
+    );
     addSubL(liabCurrTitle);
     data.liabilities?.current?.items?.forEach((item) => addItemL(item));
-    addTotalL("รวม" + liabCurrTitle, data.liabilities?.current?.total_curr);
+    addTotalL(
+        "รวม" + liabCurrTitle,
+        data.liabilities?.current?.total_curr,
+        data.liabilities?.current?.total_prev
+    );
     addEmptyL();
 
-    const liabNonCurrTitle = safeText(data.liabilities?.non_current?.title, "หนี้สินไม่หมุนเวียน");
+    const liabNonCurrTitle = safeText(
+        data.liabilities?.non_current?.title,
+        "หนี้สินไม่หมุนเวียน"
+    );
     addSubL(liabNonCurrTitle);
     data.liabilities?.non_current?.items?.forEach((item) => addItemL(item));
-    addTotalL("รวม" + liabNonCurrTitle, data.liabilities?.non_current?.total_curr);
+    addTotalL(
+        "รวม" + liabNonCurrTitle,
+        data.liabilities?.non_current?.total_curr,
+        data.liabilities?.non_current?.total_prev
+    );
 
-    addTotalL(safeText(data.liabilities?.grand_total?.title, "รวมหนี้สิน"), data.liabilities?.grand_total?.curr);
+    addTotalL(
+        safeText(data.liabilities?.grand_total?.title, "รวมหนี้สิน"),
+        data.liabilities?.grand_total?.curr,
+        data.liabilities?.grand_total?.prev
+    );
     addEmptyL();
 
     const equityTitle = safeText(data.equity?.title, "ส่วนของผู้ถือหุ้น");
     addSubL(equityTitle);
     data.equity?.items?.forEach((item) => addItemL(item));
-    addTotalL(safeText(data.equity?.total?.title, "รวมส่วนของผู้ถือหุ้น"), data.equity?.total?.curr);
+    addTotalL(
+        safeText(data.equity?.total?.title, "รวมส่วนของผู้ถือหุ้น"),
+        data.equity?.total?.curr,
+        data.equity?.total?.prev
+    );
     addEmptyL();
 
     const grandTotalLiabEquityTitle = safeText(
         data.total_liabilities_equity?.title,
         "รวมหนี้สินและส่วนของผู้ถือหุ้น"
     );
-    addTotalL(grandTotalLiabEquityTitle, data.total_liabilities_equity?.curr);
+    addTotalL(
+        grandTotalLiabEquityTitle,
+        data.total_liabilities_equity?.curr,
+        data.total_liabilities_equity?.prev
+    );
 
     autoTable(doc, {
         startY: startYTable + 6,
         body: liabTableBody,
-        styles: { font: activeFont, fontSize: 11, cellPadding: 1.5, textColor: [0, 0, 0], lineWidth: 0 },
+        styles: {
+            font: activeFont,
+            fontSize: 11,
+            cellPadding: 1.5,
+            textColor: [0, 0, 0],
+            lineWidth: 0,
+        },
         columnStyles: {
             0: { cellWidth: 95 },
-            1: { cellWidth: 40, halign: "center" },
-            2: { cellWidth: 50, halign: "right" },
+            1: { cellWidth: 30, halign: "center" },
+            2: { cellWidth: 25, halign: "right" },
+            3: { cellWidth: 25, halign: "right" },
         },
         theme: "plain",
         margin: { left: 20, right: 15 },
+        didDrawPage: () => drawBalanceSheetHeader(BS_TITLE, firstPageNoLiab),
         didDrawCell: function (dataCell) {
-            if (dataCell.column.index === 2) {
+            if (dataCell.column.index === 2 || dataCell.column.index === 3) {
                 const cellBottom = dataCell.cell.y + dataCell.cell.height;
                 const lineEnd = dataCell.cell.x + dataCell.cell.width - 2;
                 const lineStart = lineEnd - 18;
@@ -523,17 +1481,358 @@ export const generateBalanceSheetPDF = async (
         doc.addPage();
         finalY = 40;
     }
-
     doc.setFont("THSarabun", "normal");
     doc.setFontSize(11);
     doc.text(REPORT_TEXT.FOOTER_NOTE_1, 20, finalY);
-
     finalY += 20;
-    doc.text("ลงชื่อ.................................................................กรรมการ", 20, finalY);
+    doc.text(
+        "ลงชื่อ.................................................................กรรมการ",
+        20,
+        finalY
+    );
     doc.text(REPORT_TEXT.SIGNATURE_NAME, 50, finalY + 8);
     doc.text(REPORT_TEXT.FOOTER_NOTE_2, 20, finalY + 20);
 
+    // =========================================================
+    // PAGE 3: PROFIT & LOSS (หัวซ้ำอัตโนมัติเมื่อ table ยาว)
+    // =========================================================
+    doc.addPage();
+    const PL_TITLE = safeText(data?.meta?.profit_loss_title, "งบกำไรขาดทุน");
+    const firstPageNoPL = doc.internal.getCurrentPageInfo().pageNumber;
+    drawPLHeader(PL_TITLE, firstPageNoPL);
+
+    const plTableBody = [];
+    const addPlSection = (t) =>
+        plTableBody.push([
+            {
+                content: t,
+                styles: { fontStyle: "bold", fontSize: 12, textColor: [0, 0, 0] },
+            },
+            "",
+            "",
+        ]);
+    const addPlItem = (i) =>
+        plTableBody.push([
+            {
+                content: i?.name || "",
+                styles: { cellPadding: { left: 10 }, textColor: [0, 0, 0] },
+            },
+            {
+                content: fmt(i?.amount_current ?? i?.curr ?? i?.amount ?? 0),
+                styles: { halign: "right", textColor: [0, 0, 0] },
+            },
+            {
+                content: fmt(
+                    i?.amount_previous ??
+                    i?.amount_prev ??
+                    i?.prev ??
+                    i?.amount_prior ??
+                    0
+                ),
+                styles: { halign: "right", textColor: [0, 0, 0] },
+            },
+        ]);
+    const addPlTotal = (t, curr, prev) =>
+        plTableBody.push([
+            {
+                content: t,
+                styles: {
+                    fontStyle: "bold",
+                    cellPadding: { left: 5 },
+                    textColor: [0, 0, 0],
+                },
+            },
+            {
+                content: fmt(curr),
+                styles: { halign: "right", fontStyle: "bold", textColor: [0, 0, 0] },
+            },
+            {
+                content: fmt(prev),
+                styles: { halign: "right", fontStyle: "bold", textColor: [0, 0, 0] },
+            },
+        ]);
+    const addPlEmpty = () =>
+        plTableBody.push([
+            { content: "", colSpan: 3, styles: { minCellHeight: 3 } },
+        ]);
+
+    // รายได้
+    addPlSection("รายได้");
+    (data.income?.items ?? []).forEach((it) => addPlItem(it));
+    addPlTotal("รวมรายได้", data.income?.total?.curr, data.income?.total?.prev);
+    addPlEmpty();
+
+    // ค่าใช้จ่าย
+    addPlSection("ค่าใช้จ่าย");
+    (data.expenses?.items ?? []).forEach((it) => addPlItem(it));
+    addPlTotal(
+        "รวมค่าใช้จ่าย",
+        data.expenses?.total?.curr,
+        data.expenses?.total?.prev
+    );
+    addPlEmpty();
+
+    const incomeCurr = Number(data.income?.total?.curr || 0);
+    const incomePrev = Number(data.income?.total?.prev || 0);
+    const expCurr = Number(data.expenses?.total?.curr || 0);
+    const expPrev = Number(data.expenses?.total?.prev || 0);
+
+    const profitBeforeFinTaxCurr = round(incomeCurr - expCurr);
+    const profitBeforeFinTaxPrev = round(incomePrev - expPrev);
+
+    addPlTotal(
+        "กำไรก่อนต้นทุนทางการเงินและค่าใช้จ่ายภาษีเงินได้",
+        profitBeforeFinTaxCurr,
+        profitBeforeFinTaxPrev
+    );
+
+    const findItem = (arr = [], keys = []) => {
+        if (!arr || !arr.length) return null;
+        return arr.find((x) => keys.some((k) => (x.name || "").includes(k)));
+    };
+
+    const finItem = findItem(data.expenses?.items, [
+        "ต้นทุนทางการเงิน",
+        "ดอกเบี้ย",
+    ]);
+    const finCurr = Number(
+        finItem?.amount_current ?? finItem?.curr ?? finItem?.amount ?? 0
+    );
+    const finPrev = Number(
+        finItem?.amount_previous ?? finItem?.amount_prev ?? finItem?.prev ?? 0
+    );
+
+    if (finCurr || finPrev) {
+        addPlItem({
+            name: "ต้นทุนทางการเงิน",
+            amount_current: finCurr,
+            amount_previous: finPrev,
+        });
+        const profitBeforeTaxCurr = round(profitBeforeFinTaxCurr - finCurr);
+        const profitBeforeTaxPrev = round(profitBeforeFinTaxPrev - finPrev);
+
+        addPlTotal(
+            "กำไรก่อนค่าใช้จ่ายภาษีเงินได้",
+            profitBeforeTaxCurr,
+            profitBeforeTaxPrev
+        );
+
+        const taxItem = findItem(data.expenses?.items, ["ภาษี"]);
+        const taxCurr = Number(
+            taxItem?.amount_current ?? taxItem?.curr ?? taxItem?.amount ?? 0
+        );
+        const taxPrev = Number(
+            taxItem?.amount_previous ?? taxItem?.amount_prev ?? taxItem?.prev ?? 0
+        );
+
+        if (taxCurr || taxPrev) {
+            addPlItem({
+                name: "ภาษีเงินได้",
+                amount_current: taxCurr,
+                amount_previous: taxPrev,
+            });
+            const netCurr = round(profitBeforeTaxCurr - taxCurr);
+            const netPrev = round(profitBeforeTaxPrev - taxPrev);
+            addPlTotal("กำไร(ขาดทุน)สุทธิ", netCurr, netPrev);
+        } else {
+            addPlTotal(
+                "กำไร(ขาดทุน)สุทธิ",
+                profitBeforeTaxCurr,
+                profitBeforeTaxPrev
+            );
+        }
+    } else {
+        addPlTotal(
+            "กำไร(ขาดทุน)สุทธิ",
+            profitBeforeFinTaxCurr,
+            profitBeforeFinTaxPrev
+        );
+    }
+
+    autoTable(doc, {
+        startY: startYTable + 6,
+        body: plTableBody,
+        styles: {
+            font: activeFont,
+            fontSize: 11,
+            cellPadding: 1.5,
+            textColor: [0, 0, 0],
+            lineWidth: 0,
+        },
+        // Align numeric columns with Balance Sheet: label column = 95+30 = 125
+        columnStyles: {
+            0: { cellWidth: 125 },
+            1: { cellWidth: 25, halign: "right" },
+            2: { cellWidth: 25, halign: "right" },
+        },
+        theme: "plain",
+        margin: { left: 20, right: 15 },
+        didDrawPage: () => drawPLHeader(PL_TITLE, firstPageNoPL),
+        didDrawCell: function (dataCell) {
+            if (dataCell.column.index === 1 || dataCell.column.index === 2) {
+                const cellBottom = dataCell.cell.y + dataCell.cell.height;
+                const lineEnd = dataCell.cell.x + dataCell.cell.width - 2;
+                const lineStart = lineEnd - 18;
+                const text = dataCell.row.raw[0].content;
+
+                doc.setDrawColor(0, 0, 0);
+                doc.setLineWidth(0.5);
+
+                if (
+                    String(text).startsWith("รวม") ||
+                    String(text).includes("กำไร(ขาดทุน)")
+                ) {
+                    doc.line(lineStart, cellBottom, lineEnd, cellBottom);
+                }
+                if (String(text).includes("กำไรก่อนค่าใช้จ่ายภาษีเงินได้")) {
+                    doc.line(lineStart, cellBottom - 1, lineEnd, cellBottom - 1);
+                    doc.line(lineStart, cellBottom + 1, lineEnd, cellBottom + 1);
+                }
+            }
+        },
+    });
+
+    // footer หน้า PL
+    let plFooterY = doc.lastAutoTable?.finalY + 20 || 200;
+    doc.setFont("THSarabun", "normal");
+    doc.setFontSize(11);
+    doc.setTextColor(0, 0, 0);
+    const approvalMeetingNo2 = data.meta?.approval_meeting_no || "1/2568";
+    const approvalDate2 = data.meta?.approval_date || "30 เมษายน 2568";
+
+    doc.text(
+        `งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้น ครั้งที่ ${approvalMeetingNo2} เมื่อวันที่ ${approvalDate2}`,
+        105,
+        plFooterY,
+        { align: "center" }
+    );
+
+    plFooterY += 20;
+    doc.setFont("THSarabun", "bold");
+    doc.text("ขอรับรองว่าถูกต้อง", 105, plFooterY, { align: "center" });
+
+    plFooterY += 25;
+    doc.setFont("THSarabun", "normal");
+    const director1b = data.meta?.director1_name || "(นายประเสริฐ ไวยารัมย์)";
+    doc.text(director1b, 60, plFooterY, { align: "center" });
+    const director2b = data.meta?.director2_name || "(นายกฤต เต็มพิริยะกิจ)";
+    doc.text(director2b, 150, plFooterY, { align: "center" });
+
+    plFooterY += 8;
+    doc.text("กรรมการ", 105, plFooterY, { align: "center" });
+
+    plFooterY += 15;
+    doc.text(REPORT_TEXT.FOOTER_NOTE_2, 20, plFooterY);
+    doc.setTextColor(0, 0, 0);
+
+    // =========================================================
+    // PAGE 4: STATEMENT OF CHANGES IN SHAREHOLDERS' EQUITY
+    // =========================================================
+    doc.addPage();
+    const SOCE_TITLE = safeText(
+        data?.meta?.soce_title,
+        "งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น"
+    );
+    const firstPageNoSoCE = doc.internal.getCurrentPageInfo().pageNumber;
+    drawSoCEHeader(SOCE_TITLE, firstPageNoSoCE);
+
+    const soceRows = buildSoCERows(
+        data,
+        Number(yearStr) || new Date().getFullYear() + 543
+    );
+    const head = [
+        [
+            "",
+            "ทุนเรือนหุ้นที่ออก\nและเรียกชำระแล้ว",
+            "กำไร (ขาดทุน)\nสะสม",
+            "รวม",
+        ],
+    ];
+
+    const body = soceRows.map((r) => [
+        {
+            content: r.label,
+            styles: { fontStyle: r.bold ? "bold" : "normal" },
+        },
+        {
+            content: r.paid_up ? fmt(r.paid_up) : "-",
+            styles: {
+                halign: "right",
+                fontStyle: r.bold ? "bold" : "normal",
+            },
+        },
+        {
+            content: r.retained ? fmt(r.retained) : "-",
+            styles: {
+                halign: "right",
+                fontStyle: r.bold ? "bold" : "normal",
+            },
+        },
+        {
+            content: r.total ? fmt(r.total) : "-",
+            styles: {
+                halign: "right",
+                fontStyle: r.bold ? "bold" : "normal",
+            },
+        },
+    ]);
+
+    autoTable(doc, {
+        startY: 58,
+        head,
+        body,
+        styles: {
+            font: activeFont,
+            fontSize: 11,
+            cellPadding: 2,
+            textColor: [0, 0, 0],
+            lineWidth: 0,
+        },
+        headStyles: { fontStyle: "bold", halign: "center" },
+        columnStyles: {
+            0: { cellWidth: 75 },
+            1: { cellWidth: 40, halign: "right" },
+            2: { cellWidth: 40, halign: "right" },
+            3: { cellWidth: 35, halign: "right" },
+        },
+        theme: "plain",
+        margin: { left: 20, right: 15 },
+        // ✅ สำคัญ: วาดหัวซ้ำทุกหน้าที่ถูกตัด (รวม title/company/unit/เส้น)
+        didDrawPage: () => drawSoCEHeader(SOCE_TITLE, firstPageNoSoCE),
+        // ✅ สำคัญ: ทำเส้นใต้เฉพาะ body (กัน head ทำให้ rowIndex เพี้ยน)
+        didDrawCell: (cell) => {
+            if (cell.section !== "body") return;
+            const rowIndex = cell.row.index;
+            const colIndex = cell.column.index;
+
+            // ทำเส้นใต้แถวสำคัญ + เส้นคู่แถวสุดท้าย (คล้ายรูป)
+            if (colIndex >= 1) {
+                const isBoldRow = !!soceRows[rowIndex]?.bold;
+                const isDouble = !!soceRows[rowIndex]?.double;
+
+                if (isDouble) {
+                    const y = cell.cell.y + cell.cell.height;
+                    const x1 = cell.cell.x + 2;
+                    const x2 = cell.cell.x + cell.cell.width - 2;
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(0.5);
+                    doc.line(x1, y - 1, x2, y - 1);
+                    doc.line(x1, y + 1, x2, y + 1);
+                } else if (isBoldRow) {
+                    const y = cell.cell.y + cell.cell.height;
+                    const x1 = cell.cell.x + 2;
+                    const x2 = cell.cell.x + cell.cell.width - 2;
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(0.5);
+                    doc.line(x1, y, x2, y);
+                }
+            }
+        },
+    });
+
+    // =========================================================
     // Save / Preview
+    // =========================================================
     const filename = `Financial_Report_${data.meta?.batch_id || "final"}.pdf`;
 
     if (options?.mode === "preview") {
@@ -545,97 +1844,42 @@ export const generateBalanceSheetPDF = async (
 };
 
 // =========================================================
-// 4. React Component (PREVIEW หน้าเว็บ)
+// React Component (PREVIEW หน้าเว็บ) - เฉพาะงบการเงิน
 // =========================================================
 const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
     if (!data) return null;
 
+    // normalize input shape so preview supports multiple backend formats
+    data = normalizeData(data);
+
     const companyName = data?.meta?.company_name || "บริษัท ตัวอย่าง จำกัด";
     const reportDate = getThaiDate(data?.meta?.report_date);
-
-    const coverDateText = data.meta?.report_date
-        ? new Date(data.meta.report_date).toLocaleDateString("th-TH", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-        })
-        : "2 กุมภาพันธ์ 2569";
-
     const yearStr = data.meta?.report_date
-        ? new Date(data.meta.report_date).getFullYear() + 543
-        : "2569";
+        ? String(new Date(data.meta.report_date).getFullYear() + 543)
+        : "-";
+    const prevYearStr = data.meta?.report_date
+        ? String(new Date(data.meta.report_date).getFullYear() + 543 - 1)
+        : "-";
 
-    // ✅ เปิด PDF ในแท็บใหม่ (มีปุ่ม Print/Download แบบ viewer ปกติ)
+    // เปิด PDF ในแท็บใหม่ (มีปุ่ม Print/Download แบบ viewer ปกติ)
     const handleOpenPdfInNewTab = async () => {
         try {
-            const blob = await generateBalanceSheetPDF(data, companyName, { mode: "preview" });
+            const blob = await generateBalanceSheetPDF(data, companyName, {
+                mode: "preview",
+            });
             const url = URL.createObjectURL(blob);
-
             const win = window.open(url, "_blank", "noopener,noreferrer");
             if (!win) {
                 alert("เบราว์เซอร์บล็อกการเปิดแท็บใหม่ (pop-up) กรุณาอนุญาตก่อนนะ");
                 URL.revokeObjectURL(url);
                 return;
             }
-
             setTimeout(() => URL.revokeObjectURL(url), 60_000);
         } catch (e) {
             console.error(e);
             alert("เปิดดู PDF ไม่สำเร็จ");
         }
     };
-
-    // --- Components ---
-    const CoverPage = () => (
-        <div className="fin-preview-paper fin-preview-cover-page">
-            <div className="fin-preview-cover-left-line"></div>
-            <div className="fin-preview-cover-content">
-                <p className="fin-preview-company-name">{companyName}</p>
-                <p className="fin-preview-report-title">รายงานของผู้สอบบัญชีรับอนุญาต และงบการเงิน</p>
-                <p className="fin-preview-period">สำหรับปี สิ้นสุดวันที่ {coverDateText}</p>
-            </div>
-        </div>
-    );
-
-    const AuditorReportPage = () => (
-        <div className="fin-preview-paper fin-preview-auditor-text">
-            {/* หัวกระดาษบริษัทผู้สอบ */}
-            <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 16 }}>{REPORT_TEXT.FIRM_NAME}</div>
-                <div style={{ fontSize: 13 }}>{REPORT_TEXT.FIRM_ADDRESS_LINE1}</div>
-                <div style={{ fontSize: 13 }}>{REPORT_TEXT.FIRM_ADDRESS_LINE2}</div>
-                <div style={{ borderTop: "1px solid #000", marginTop: 6 }} />
-            </div>
-
-            <div className="fin-preview-report-header fin-preview-mb-2">
-                <h3 className="fin-preview-font-lg fin-preview-text-bold">{REPORT_TEXT.AUDITOR_HEADER}</h3>
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.TO_SHAREHOLDERS(companyName)}</p>
-            </div>
-
-            <h4 className="fin-preview-text-bold">{REPORT_TEXT.OPINION_TITLE}</h4>
-            <p>{REPORT_TEXT.OPINION_BODY_1(companyName, reportDate)}</p>
-            <p>{REPORT_TEXT.OPINION_BODY_2(companyName, reportDate)}</p>
-
-            <h4 className="fin-preview-text-bold">{REPORT_TEXT.BASIS_TITLE}</h4>
-            <p>{REPORT_TEXT.BASIS_BODY_1}</p>
-            <p>{REPORT_TEXT.BASIS_BODY_2}</p>
-
-            <h4 className="fin-preview-text-bold">{REPORT_TEXT.MANAGEMENT_RESP_TITLE}</h4>
-            <p>{REPORT_TEXT.MANAGEMENT_RESP_BODY}</p>
-
-            <h4 className="fin-preview-text-bold">{REPORT_TEXT.AUDITOR_RESP_TITLE}</h4>
-            <p>{REPORT_TEXT.AUDITOR_RESP_BODY}</p>
-
-            <div className="fin-preview-signature-block">
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.SIGNATURE_AUDITOR_NAME}</p>
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.SIGNATURE_POSITION}</p>
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.SIGNATURE_LICENSE}</p>
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.SIGNATURE_FIRM_EN}</p>
-                <p style={{ textIndent: 0 }}>{REPORT_TEXT.SIGNATURE_CITY}</p>
-                <p style={{ textIndent: 0 }}>วันที่ {coverDateText}</p>
-            </div>
-        </div>
-    );
 
     const BalanceSheetPage = ({ title, children, footer = false }) => (
         <div className="fin-preview-paper">
@@ -644,20 +1888,42 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                 <h3 className="fin-preview-sheet-title">{title}</h3>
                 <p className="fin-preview-date">{reportDate}</p>
             </div>
-
-            <div className="fin-preview-unit-label">(หน่วย: {data.meta?.unit || "บาท"})</div>
-
+            <div className="fin-preview-unit-label">หน่วย : บาท</div>
             <table className="fin-preview-table">
                 <thead>
                     <tr>
-                        <th style={{ textAlign: "left", width: "60%" }}>รายการ</th>
-                        <th style={{ textAlign: "center", width: "15%" }}>หมายเหตุ</th>
-                        <th style={{ textAlign: "right", width: "25%" }}>{yearStr}</th>
+                        <th style={{ textAlign: "left", width: "50%" }}></th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "15%",
+                                textDecoration: "underline",
+                            }}
+                        >
+                            หมายเหตุ
+                        </th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "17.5%",
+                                borderBottom: "1px solid #000",
+                            }}
+                        >
+                            {yearStr}
+                        </th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "17.5%",
+                                borderBottom: "1px solid #000",
+                            }}
+                        >
+                            {prevYearStr}
+                        </th>
                     </tr>
                 </thead>
                 <tbody>{children}</tbody>
             </table>
-
             {footer && (
                 <div className="fin-preview-sheet-footer">
                     <p>{REPORT_TEXT.FOOTER_NOTE_1}</p>
@@ -671,196 +1937,715 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
         </div>
     );
 
+    const getPrev = (i) =>
+        i?.amount_previous ?? i?.amount_prev ?? i?.prev ?? i?.amount_prior ?? null;
+
     const RenderItem = ({ item }) => (
         <tr>
             <td className="fin-preview-indent-2">{item.name}</td>
             <td>{item.note ?? ""}</td>
             <td className="fin-preview-amount">{fmt(item.amount_current)}</td>
+            <td className="fin-preview-amount">{fmt(getPrev(item))}</td>
         </tr>
     );
+
+    const RenderItemComparative = ({ item }) => (
+        <tr>
+            <td className="fin-preview-indent-2">{item.name}</td>
+            <td>{item.note ?? ""}</td>
+            <td className="fin-preview-amount">{fmt(item.amount_current)}</td>
+            <td className="fin-preview-amount">{fmt(getPrev(item))}</td>
+        </tr>
+    );
+
+    // Comparative Balance Sheet Page Component
+    const ComparativeBalanceSheetPage = () => (
+        <div className="fin-preview-paper">
+            <div className="fin-preview-header">
+                <h2 className="fin-preview-company-name-small">{companyName}</h2>
+                <h3 className="fin-preview-sheet-title">งบฐานะการเงิน</h3>
+                <p className="fin-preview-date">{reportDate}</p>
+            </div>
+            <div className="fin-preview-unit-label">หน่วย : บาท</div>
+            <table className="fin-preview-table">
+                <thead>
+                    <tr>
+                        <th style={{ textAlign: "left", width: "50%" }}></th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "15%",
+                                textDecoration: "underline",
+                            }}
+                        >
+                            หมายเหตุ
+                        </th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "17.5%",
+                                borderBottom: "1px solid #000",
+                            }}
+                        >
+                            {yearStr}
+                        </th>
+                        <th
+                            style={{
+                                textAlign: "center",
+                                width: "17.5%",
+                                borderBottom: "1px solid #000",
+                            }}
+                        >
+                            {prevYearStr}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr className="fin-preview-section-header">
+                        <td colSpan="4" className="fin-preview-text-bold">
+                            หนี้สินและส่วนของผู้ถือหุ้น (ต่อ)
+                        </td>
+                    </tr>
+                    <tr className="fin-preview-spacer">
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr className="fin-preview-sub-section-header">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.liabilities?.current?.title || "หนี้สินหมุนเวียน"}
+                        </td>
+                    </tr>
+                    {data.liabilities?.current?.items?.map((item, idx) => (
+                        <RenderItemComparative key={`lcur-${idx}`} item={item} />
+                    ))}
+                    <tr className="fin-preview-row-total">
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            {"รวม" + (data.liabilities?.current?.title || "หนี้สินหมุนเวียน")}
+                        </td>
+                        <td></td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.current?.total_curr)}
+                        </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.current?.total_prev)}
+                        </td>
+                    </tr>
+                    <tr className="fin-preview-spacer">
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr className="fin-preview-sub-section-header">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.liabilities?.non_current?.title || "หนี้สินไม่หมุนเวียน"}
+                        </td>
+                    </tr>
+                    {data.liabilities?.non_current?.items?.map((item, idx) => (
+                        <RenderItemComparative key={`lnon-${idx}`} item={item} />
+                    ))}
+                    <tr className="fin-preview-row-total">
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            {"รวม" +
+                                (data.liabilities?.non_current?.title || "หนี้สินไม่หมุนเวียน")}
+                        </td>
+                        <td></td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.non_current?.total_curr)}
+                        </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.non_current?.total_prev)}
+                        </td>
+                    </tr>
+                    <tr className="fin-preview-spacer-lg">
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr className="fin-preview-sub-section-header">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.equity?.title || "ส่วนของผู้ถือหุ้น"}
+                        </td>
+                    </tr>
+                    <tr className="fin-preview-sub-section-header">
+                        <td
+                            colSpan="4"
+                            className="fin-preview-indent-1 fin-preview-text-bold"
+                            style={{ textDecoration: "underline" }}
+                        >
+                            ทุนที่ออกและเรียกชำระแล้ว
+                        </td>
+                    </tr>
+                    {data.equity?.issued_capital?.items?.map((item, idx) => (
+                        <RenderItemComparative key={`iss-${idx}`} item={item} />
+                    ))}
+                    {data.equity?.items
+                        ?.filter(
+                            (item) =>
+                                item.name?.includes("กำไร") || item.name?.includes("ขาดทุน")
+                        )
+                        .map((item, idx) => (
+                            <RenderItemComparative key={`ret-${idx}`} item={item} />
+                        ))}
+                    <tr className="fin-preview-row-total">
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.equity?.total?.title || "รวมส่วนของผู้ถือหุ้น"}
+                        </td>
+                        <td></td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.equity?.total?.curr)}
+                        </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.equity?.total?.prev)}
+                        </td>
+                    </tr>
+                    <tr className="fin-preview-spacer-lg">
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                    <tr className="fin-preview-row-grand-total">
+                        <td className="fin-preview-text-bold">
+                            {data.total_liabilities_equity?.title ||
+                                "รวมหนี้สินและส่วนของผู้ถือหุ้น"}
+                        </td>
+                        <td></td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-double-line">
+                            {fmt(data.total_liabilities_equity?.curr)}
+                        </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-double-line">
+                            {fmt(data.total_liabilities_equity?.prev)}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div
+                className="fin-preview-sheet-footer"
+                style={{ textAlign: "center", marginTop: "30px" }}
+            >
+                <p>
+                    งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้น ครั้งที่{" "}
+                    {data.meta?.approval_meeting_no || "1/2568"} เมื่อวันที่{" "}
+                    {data.meta?.approval_date || "30 เมษายน 2568"}
+                </p>
+                <p style={{ marginTop: "30px", fontWeight: "bold" }}>
+                    ขอรับรองว่าถูกต้อง
+                </p>
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "center",
+                        gap: "100px",
+                        marginTop: "30px",
+                    }}
+                >
+                    <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
+                    <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                </div>
+                <p style={{ fontWeight: "bold" }}>กรรมการ</p>
+                <p style={{ marginTop: "20px", textAlign: "left" }}>
+                    {REPORT_TEXT.FOOTER_NOTE_2}
+                </p>
+            </div>
+        </div>
+    );
+
+    const ProfitLossPage = () => {
+        const profitBeforeFinTaxCurr =
+            Number(data.income?.total?.curr || 0) -
+            Number(data.expenses?.total?.curr || 0);
+        const profitBeforeFinTaxPrev =
+            Number(data.income?.total?.prev || 0) -
+            Number(data.expenses?.total?.prev || 0);
+
+        return (
+            <div className="fin-preview-paper">
+                <div className="fin-preview-header">
+                    <h2 className="fin-preview-company-name-small">{companyName}</h2>
+                    <h3 className="fin-preview-sheet-title">งบกำไรขาดทุน</h3>
+                    <p className="fin-preview-date">{reportDate}</p>
+                </div>
+                <div className="fin-preview-unit-label">หน่วย : บาท</div>
+                <table className="fin-preview-table">
+                    <thead>
+                        <tr>
+                            <th style={{ textAlign: "left", width: "50%" }}></th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "15%",
+                                    textDecoration: "underline",
+                                }}
+                            >
+                                หมายเหตุ
+                            </th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "17.5%",
+                                    borderBottom: "1px solid #000",
+                                }}
+                            >
+                                {yearStr}
+                            </th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "17.5%",
+                                    borderBottom: "1px solid #000",
+                                }}
+                            >
+                                {prevYearStr}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr className="fin-preview-section-header">
+                            <td colSpan="4" className="fin-preview-text-bold">
+                                รายได้
+                            </td>
+                        </tr>
+                        {(data.income?.items ?? []).map((item, idx) => (
+                            <RenderItemComparative key={`inc-${idx}`} item={item} />
+                        ))}
+                        <tr className="fin-preview-row-total">
+                            <td className="fin-preview-indent-1 fin-preview-text-bold">
+                                รวมรายได้
+                            </td>
+                            <td></td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(data.income?.total?.curr)}
+                            </td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(data.income?.total?.prev)}
+                            </td>
+                        </tr>
+                        <tr className="fin-preview-spacer-lg">
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                        <tr className="fin-preview-section-header">
+                            <td colSpan="4" className="fin-preview-text-bold">
+                                ค่าใช้จ่าย
+                            </td>
+                        </tr>
+                        {(data.expenses?.items ?? []).map((item, idx) => (
+                            <RenderItemComparative key={`exp-${idx}`} item={item} />
+                        ))}
+                        <tr className="fin-preview-row-total">
+                            <td className="fin-preview-indent-1 fin-preview-text-bold">
+                                รวมค่าใช้จ่าย
+                            </td>
+                            <td></td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(data.expenses?.total?.curr)}
+                            </td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(data.expenses?.total?.prev)}
+                            </td>
+                        </tr>
+                        <tr className="fin-preview-spacer-lg">
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                        <tr className="fin-preview-row-total">
+                            <td className="fin-preview-indent-1 fin-preview-text-bold">
+                                กำไรก่อนต้นทุนทางการเงินและค่าใช้จ่ายภาษีเงินได้
+                            </td>
+                            <td></td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(profitBeforeFinTaxCurr)}
+                            </td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(profitBeforeFinTaxPrev)}
+                            </td>
+                        </tr>
+                        <tr className="fin-preview-row-total">
+                            <td className="fin-preview-indent-1 fin-preview-text-bold">
+                                กำไร(ขาดทุน)สุทธิ
+                            </td>
+                            <td></td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(profitBeforeFinTaxCurr)}
+                            </td>
+                            <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                                {fmt(profitBeforeFinTaxPrev)}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div
+                    className="fin-preview-sheet-footer"
+                    style={{ textAlign: "center", marginTop: "30px" }}
+                >
+                    <p>
+                        งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้น ครั้งที่{" "}
+                        {data.meta?.approval_meeting_no || "1/2568"} เมื่อวันที่{" "}
+                        {data.meta?.approval_date || "30 เมษายน 2568"}
+                    </p>
+                    <p style={{ marginTop: "30px", fontWeight: "bold" }}>
+                        ขอรับรองว่าถูกต้อง
+                    </p>
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "center",
+                            gap: "100px",
+                            marginTop: "30px",
+                        }}
+                    >
+                        <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
+                        <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                    </div>
+                    <p style={{ fontWeight: "bold" }}>กรรมการ</p>
+                    <p style={{ marginTop: "20px", textAlign: "left" }}>
+                        {REPORT_TEXT.FOOTER_NOTE_2}
+                    </p>
+                </div>
+            </div>
+        );
+    };
+
+    // ✅ เพิ่ม: Preview หน้า “งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น”
+    const ShareholdersEquityChangesPage = () => {
+        const yearBE = data.meta?.report_date
+            ? new Date(data.meta.report_date).getFullYear() + 543
+            : new Date().getFullYear() + 543;
+        const rows = buildSoCERows(data, yearBE);
+
+        return (
+            <div className="fin-preview-paper fin-preview-small">
+                <div className="fin-preview-header">
+                    <h2 className="fin-preview-company-name-small">{companyName}</h2>
+                    <h3 className="fin-preview-sheet-title">
+                        งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น
+                    </h3>
+                    <p className="fin-preview-date">
+                        {data?.meta?.year_end_text ||
+                            `สำหรับปีสิ้นสุดวันที่ 31 ธันวาคม ${yearBE}`}
+                    </p>
+                </div>
+                <div className="fin-preview-unit-label">หน่วย : บาท</div>
+                <table className="fin-preview-table">
+                    <thead>
+                        <tr>
+                            <th style={{ textAlign: "left", width: "50%" }}></th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "15%",
+                                    textDecoration: "underline",
+                                }}
+                            >
+                                หมายเหตุ
+                            </th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "17.5%",
+                                    borderBottom: "1px solid #000",
+                                }}
+                            >
+                                {yearBE}
+                            </th>
+                            <th
+                                style={{
+                                    textAlign: "center",
+                                    width: "17.5%",
+                                    borderBottom: "1px solid #000",
+                                }}
+                            >
+                                {yearBE - 1}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((r, idx) => {
+                            const boldStyle = r.bold ? { fontWeight: "bold" } : undefined;
+                            // เส้นใต้/เส้นคู่ให้คล้ายรูป: ทำที่คอลัมน์ตัวเลข
+                            const lineStyleSingle = r.bold
+                                ? { borderBottom: "1px solid #000" }
+                                : undefined;
+                            const lineStyleDouble = r.double
+                                ? { borderBottom: "3px double #000" }
+                                : undefined;
+                            return (
+                                <tr key={`soce-${idx}`}>
+                                    <td style={boldStyle}>{r.label}</td>
+                                    <td
+                                        className="fin-preview-amount"
+                                        style={{
+                                            ...(boldStyle || {}),
+                                            ...(r.double
+                                                ? lineStyleDouble
+                                                : lineStyleSingle || {}),
+                                        }}
+                                    >
+                                        {r.paid_up ? fmt(r.paid_up) : "-"}
+                                    </td>
+                                    <td
+                                        className="fin-preview-amount"
+                                        style={{
+                                            ...(boldStyle || {}),
+                                            ...(r.double
+                                                ? lineStyleDouble
+                                                : lineStyleSingle || {}),
+                                        }}
+                                    >
+                                        {r.retained ? fmt(r.retained) : "-"}
+                                    </td>
+                                    <td
+                                        className="fin-preview-amount"
+                                        style={{
+                                            ...(boldStyle || {}),
+                                            ...(r.double
+                                                ? lineStyleDouble
+                                                : lineStyleSingle || {}),
+                                        }}
+                                    >
+                                        {r.total ? fmt(r.total) : "-"}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+                {/* Footer for SoCE - signatures like image */}
+                <div
+                    className="fin-preview-sheet-footer"
+                    style={{ textAlign: "center", marginTop: "40px" }}
+                >
+                    <p style={{ fontWeight: "bold" }}>ขอรับรองว่าถูกต้อง</p>
+                    <div
+                        style={{
+                            display: "flex",
+                            justifyContent: "center",
+                            gap: "120px",
+                            marginTop: "30px",
+                        }}
+                    >
+                        <div style={{ textAlign: "center" }}>
+                            <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
+                        </div>
+                        <div style={{ textAlign: "center" }}>
+                            <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                        </div>
+                    </div>
+                    <p style={{ fontWeight: "bold", marginTop: "8px" }}>กรรมการ</p>
+                    <p style={{ marginTop: "16px", textAlign: "left" }}>
+                        {REPORT_TEXT.FOOTER_NOTE_2}
+                    </p>
+                </div>
+            </div>
+        );
+    };
 
     return (
         <div className="fin-preview-overlay">
             <div className="fin-preview-window">
                 <div className="fin-preview-control-bar">
                     <div className="fin-preview-title">🔍 ตัวอย่างเอกสาร (Preview)</div>
-
                     <div style={{ display: "flex", gap: "10px" }}>
                         <button className="fin-preview-btn-secondary" onClick={onClose}>
                             ปิด
                         </button>
-
-                        <button className="fin-preview-btn-secondary" onClick={handleOpenPdfInNewTab}>
+                        <button
+                            className="fin-preview-btn-secondary"
+                            onClick={handleOpenPdfInNewTab}
+                        >
                             เปิดดู PDF (แท็บใหม่)
                         </button>
-
-                        <button className="fin-preview-btn-primary" onClick={() => onConfirm(data)}>
+                        <button
+                            className="fin-preview-btn-primary"
+                            onClick={() => onConfirm(data)}
+                        >
                             ดาวน์โหลด PDF
                         </button>
                     </div>
                 </div>
 
-                {/* หน้า 1 */}
-                <CoverPage />
+                {/* หน้า 0: Comparative Balance Sheet */}
+                <ComparativeBalanceSheetPage />
 
-                {/* หน้า 2 */}
-                <AuditorReportPage />
-
-                {/* หน้า 3 */}
+                {/* หน้า 1: สินทรัพย์ */}
                 <BalanceSheetPage title="งบแสดงฐานะการเงิน" footer={true}>
                     <tr className="fin-preview-section-header">
-                        <td colSpan="3" className="fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-text-bold">
                             {data.assets?.title || "สินทรัพย์"}
                         </td>
                     </tr>
-
                     <tr className="fin-preview-sub-section-header">
-                        <td colSpan="3" className="fin-preview-indent-1 fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
                             {data.assets?.current?.title}
                         </td>
                     </tr>
-
                     {data.assets?.current?.items?.map((item, idx) => (
                         <RenderItem key={idx} item={item} />
                     ))}
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">รวม{data.assets?.current?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            รวม{data.assets?.current?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.assets?.current?.total_curr)}
                         </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.assets?.current?.total_prev)}
+                        </td>
                     </tr>
-
                     <tr className="fin-preview-spacer">
                         <td></td>
                         <td></td>
                         <td></td>
+                        <td></td>
                     </tr>
-
                     <tr className="fin-preview-sub-section-header">
-                        <td colSpan="3" className="fin-preview-indent-1 fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
                             {data.assets?.non_current?.title}
                         </td>
                     </tr>
-
                     {data.assets?.non_current?.items?.map((item, idx) => (
                         <RenderItem key={idx} item={item} />
                     ))}
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">รวม{data.assets?.non_current?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            รวม{data.assets?.non_current?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.assets?.non_current?.total_curr)}
                         </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.assets?.non_current?.total_prev)}
+                        </td>
                     </tr>
-
                     <tr className="fin-preview-spacer-lg">
                         <td></td>
                         <td></td>
                         <td></td>
+                        <td></td>
                     </tr>
-
                     <tr className="fin-preview-row-grand-total">
-                        <td className="fin-preview-text-bold">{data.assets?.grand_total?.title || "รวมสินทรัพย์"}</td>
+                        <td className="fin-preview-text-bold">
+                            {data.assets?.grand_total?.title || "รวมสินทรัพย์"}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-double-line">
                             {fmt(data.assets?.grand_total?.curr)}
                         </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-double-line">
+                            {fmt(data.assets?.grand_total?.prev)}
+                        </td>
                     </tr>
                 </BalanceSheetPage>
 
-                {/* หน้า 4 */}
+                {/* หน้า 2: หนี้สินและส่วนของผู้ถือหุ้น */}
                 <BalanceSheetPage title="งบแสดงฐานะการเงิน (ต่อ)" footer={true}>
                     <tr className="fin-preview-section-header">
-                        <td colSpan="3" className="fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-text-bold">
                             หนี้สินและส่วนของผู้ถือหุ้น
                         </td>
                     </tr>
-
                     <tr className="fin-preview-sub-section-header">
-                        <td colSpan="3" className="fin-preview-indent-1 fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
                             {data.liabilities?.current?.title}
                         </td>
                     </tr>
-
                     {data.liabilities?.current?.items?.map((item, idx) => (
                         <RenderItem key={idx} item={item} />
                     ))}
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">รวม{data.liabilities?.current?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            รวม{data.liabilities?.current?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.liabilities?.current?.total_curr)}
                         </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.current?.total_prev)}
+                        </td>
                     </tr>
-
                     <tr className="fin-preview-sub-section-header">
-                        <td colSpan="3" className="fin-preview-indent-1 fin-preview-text-bold">
+                        <td colSpan="4" className="fin-preview-indent-1 fin-preview-text-bold">
                             {data.liabilities?.non_current?.title}
                         </td>
                     </tr>
-
                     {data.liabilities?.non_current?.items?.map((item, idx) => (
                         <RenderItem key={idx} item={item} />
                     ))}
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">รวม{data.liabilities?.non_current?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            รวม{data.liabilities?.non_current?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.liabilities?.non_current?.total_curr)}
                         </td>
+                        <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
+                            {fmt(data.liabilities?.non_current?.total_prev)}
+                        </td>
                     </tr>
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">{data.liabilities?.grand_total?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.liabilities?.grand_total?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.liabilities?.grand_total?.curr)}
                         </td>
                     </tr>
-
                     <tr className="fin-preview-spacer">
                         <td></td>
                         <td></td>
                         <td></td>
                     </tr>
-
                     <tr className="fin-preview-sub-section-header">
                         <td colSpan="3" className="fin-preview-indent-1 fin-preview-text-bold">
                             {data.equity?.title}
                         </td>
                     </tr>
-
                     {data.equity?.items?.map((item, idx) => (
                         <RenderItem key={idx} item={item} />
                     ))}
-
                     <tr className="fin-preview-row-total">
-                        <td className="fin-preview-indent-1 fin-preview-text-bold">{data.equity?.total?.title}</td>
+                        <td className="fin-preview-indent-1 fin-preview-text-bold">
+                            {data.equity?.total?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-total-line">
                             {fmt(data.equity?.total?.curr)}
                         </td>
                     </tr>
-
                     <tr className="fin-preview-spacer-lg">
                         <td></td>
                         <td></td>
                         <td></td>
                     </tr>
-
                     <tr className="fin-preview-row-grand-total">
-                        <td className="fin-preview-text-bold">{data.total_liabilities_equity?.title}</td>
+                        <td className="fin-preview-text-bold">
+                            {data.total_liabilities_equity?.title}
+                        </td>
                         <td></td>
                         <td className="fin-preview-amount fin-preview-text-bold fin-preview-double-line">
                             {fmt(data.total_liabilities_equity?.curr)}
                         </td>
                     </tr>
                 </BalanceSheetPage>
+
+                {/* หน้า 3: งบกำไรขาดทุน */}
+                <ProfitLossPage />
+
+                {/* ✅ หน้า 4: งบการเปลี่ยนแปลงส่วนของผู้ถือหุ้น */}
+                <ShareholdersEquityChangesPage />
             </div>
         </div>
     );
