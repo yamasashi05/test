@@ -15,14 +15,14 @@ const API_BASE_URL = "http://localhost:3000/api";
 //   OTHER: "Other",
 // };
 
-// // ===== N8N WEBHOOKS =====
+// ===== N8N WEBHOOKS =====
 // const N8N_WEBHOOK_INPUT =
 //   "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
 // const N8N_WEBHOOK_LEAD =
 //   "http://localhost:5678/webhook/c6d10f99-23df-4878-8404-b5035268a411";
 
-// // เลือก webhook ตามชนิดชีท
+// เลือก webhook ตามชนิดชีท
 // const pickN8nUrlByKind = (kind) => {
 //   if (kind === SHEET_KIND.INPUT) return N8N_WEBHOOK_INPUT;
 //   if (kind === SHEET_KIND.LEAD) return N8N_WEBHOOK_LEAD;
@@ -36,21 +36,7 @@ const api = axios.create({
 
 const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
 
-// ✅ ปรับ regex ตามชื่อชีทจริงของคุณได้
-// เช่น "Input", "INPUT_DATA", "sheet-input" -> INPUT
-//     "Lead", "LEADS", "lead_data" -> LEAD
 
-// const detectSheetKind = (sheetName = "") => {
-//   const name = String(sheetName || "")
-//     .trim()
-//     .toLowerCase();
-//   if (!name) return SHEET_KIND.OTHER;
-
-//   if (/(^|[\s_-])(input|inputs)([\s_-]|$)/i.test(name)) return SHEET_KIND.INPUT;
-//   if (/(^|[\s_-])(lead|leads)([\s_-]|$)/i.test(name)) return SHEET_KIND.LEAD;
-
-//   return SHEET_KIND.OTHER;
-// };
 
 // const detectSheetKind = (sheetName = "") => {
 //   const name = String(sheetName || "")
@@ -90,450 +76,6 @@ const setLastSent = (excelFileId, payload) => {
   localStorage.setItem(getLastSentKey(excelFileId), JSON.stringify(payload));
 };
 
-// ===== PDF CONFIG & UTILS =====
-
-// ⚠️ สำคัญ: ต้องใส่ Base64 ของ Font ภาษาไทยตรงนี้ (เช่น THSarabunNew) ไม่งั้นภาษาไทยจะเป็นตัวสี่เหลี่ยม
-// คุณสามารถหาได้จากเว็บแปลงไฟล์ .ttf เป็น base64 หรือหาจาก Google "THSarabunNew base64 javascript"
-const TH_FONT_BASE64 = ""; // <-- วาง String ยาวๆ ตรงนี้
-
-// const getFontBase64 = async (url) => {
-//   try {
-//     const response = await fetch(url);
-
-//     // เช็คว่าหาไฟล์เจอไหม
-//     if (!response.ok) {
-//       console.warn(`❌ หาไฟล์ฟอนต์ไม่เจอ (Status: ${response.status})`);
-//       return null;
-//     }
-
-//     // 🔥 จุดสำคัญ: เช็คว่าเป็น HTML หรือไม่ (ถ้าใช่ แปลว่าวางไฟล์ผิดที่)
-//     const contentType = response.headers.get("content-type");
-//     if (contentType && contentType.includes("text/html")) {
-//       console.error("❌ Error: ระบบโหลดได้ไฟล์ HTML แทนที่จะเป็น Font (โปรดเช็คว่าไฟล์ THSarabunNew.ttf อยู่ในโฟลเดอร์ public หรือไม่)");
-//       return null;
-//     }
-
-//     const blob = await response.blob();
-//     return new Promise((resolve) => {
-//       const reader = new FileReader();
-//       reader.onload = () => resolve(reader.result.split(',')[1]);
-//       reader.readAsDataURL(blob);
-//     });
-//   } catch (e) {
-//     console.error("Load font error:", e);
-//     return null;
-//   }
-// };
-
-// ✅ 2. ฟังก์ชันสร้าง PDF
-// ✅ ฟังก์ชันช่วยโหลดไฟล์เป็น Base64
-// const getFontBase64 = async (url) => {
-//   try {
-//     const response = await fetch(url);
-//     if (!response.ok) throw new Error("HTTP error " + response.status);
-
-//     // เช็คว่าเป็นไฟล์ฟอนต์จริงไหม (กันได้ไฟล์ HTML กลับมา)
-//     const contentType = response.headers.get("content-type");
-//     if (contentType && contentType.includes("text/html")) {
-//       throw new Error("File is HTML, not Font");
-//     }
-
-//     const blob = await response.blob();
-//     return new Promise((resolve) => {
-//       const reader = new FileReader();
-//       reader.onload = () => resolve(reader.result.split(',')[1]);
-//       reader.readAsDataURL(blob);
-//     });
-//   } catch (error) {
-//     console.warn("⚠️ Font Load Failed:", error.message);
-//     return null;
-//   }
-// };
-
-// const loadFont = async (path) => {
-//   try {
-//     const response = await fetch(path);
-//     if (!response.ok) throw new Error(`หาไฟล์ไม่เจอ: ${path}`);
-//     const blob = await response.blob();
-//     return new Promise((resolve) => {
-//       const reader = new FileReader();
-//       reader.onloadend = () => resolve(reader.result.split(',')[1]); // ตัดหัว data:image/.. ออก เอาแต่เนื้อ
-//       reader.readAsDataURL(blob);
-//     });
-//   } catch (e) {
-//     console.error(e);
-//     return null;
-//   }
-// };
-
-// ✅ ฟังก์ชันสร้าง PDF ฉบับสมบูรณ์ (หน้าปก + รายงานผู้สอบ + งบดุลครบถ้วน)
-// const generateBalanceSheetPDF = async (data, companyName = "บริษัท ตัวอย่าง จำกัด") => {
-//   const doc = new jsPDF();
-//   let activeFont = "helvetica";
-
-//   // --- 1. โหลดฟอนต์ ---
-//   try {
-//     console.log("⏳ กำลังโหลดไฟล์ฟอนต์ .ttf ...");
-//     const [fontNormal, fontBold] = await Promise.all([
-//       loadFont('/fonts/THSarabun/THSarabunNew.ttf'),
-//       loadFont('/fonts/THSarabun/THSarabunNew Bold.ttf')
-//     ]);
-
-//     if (fontNormal) {
-//       doc.addFileToVFS("THSarabun.ttf", fontNormal);
-//       doc.addFont("THSarabun.ttf", "THSarabun", "normal");
-//       activeFont = "THSarabun";
-//     }
-//     if (fontBold) {
-//       doc.addFileToVFS("THSarabun-Bold.ttf", fontBold);
-//       doc.addFont("THSarabun-Bold.ttf", "THSarabun", "bold");
-//     }
-//     doc.setFont("THSarabun", "normal");
-//     console.log("✅ ตั้งค่าฟอนต์ไทยเรียบร้อย");
-//   } catch (err) {
-//     console.error("Font Error:", err);
-//     alert("เกิดข้อผิดพลาดในการโหลดฟอนต์");
-//   }
-
-//   // --- Helper Functions ---
-//   const dateObj = new Date(data.meta?.report_date || new Date());
-//   const dayNum = dateObj.getDate();
-//   const monthThai = dateObj.toLocaleDateString('th-TH', { month: 'long' });
-//   const yearBE = dateObj.getFullYear() + 543;
-//   const yearStr = String(yearBE);
-//   const reportDateText = `ณ วันที่ ${dayNum} ${monthThai} ${yearBE}`;
-
-//   const fmt = (n) => (n === undefined || n === null) ? "" : Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2 });
-//   // ฟังก์ชันป้องกัน [object Object]
-//   const safeText = (val, defaultText) => (typeof val === 'string' && val.trim() !== "" ? val : defaultText);
-
-//   // ✅ ฟังก์ชันวาดเส้นข้าง (Defined เพื่อไม่ให้ error)
-//   const drawBlueLine = () => {
-//     // สามารถเพิ่มเส้นขอบได้ที่นี่ถ้าต้องการ
-//   };
-
-//   // ==========================================
-//   // 🟢 หน้าที่ 1: หน้าปก (Cover Page)
-//   // ==========================================
-
-//   // วาดเส้นแนวตั้ง (vertical line) - หนา 6px = ~2.1mm
-//   doc.setDrawColor(0, 0, 0);
-//   doc.setLineWidth(2.1);
-//   doc.line(28, 15, 28, 130); // x=28mm, จาก y=15mm ถึง y=130mm (420px ≈ 115mm)
-
-//   // วาดเส้นแนวนอน (horizontal line) - บาง 2px = ~0.7mm  
-//   doc.setLineWidth(0.7);
-//   doc.line(28, 15, 180, 15); // จาก x=28mm ถึง x=180mm, y=15mm (575px ≈ 152mm)
-
-//   // ข้อความหน้าปก - จัดชิดซ้าย
-//   doc.setFont("THSarabun", "normal");
-//   doc.setFontSize(20);
-//   doc.text(companyName, 35, 50);
-//   doc.text("รายงานของผู้สอบบัญชีรับอนุญาต และงบการเงิน", 35, 62);
-//   doc.text(`สำหรับปีสิ้นสุดวันที่ ${dayNum} ${monthThai} ${yearBE}`, 35, 74);
-
-//   doc.addPage(); // จบหน้าปก ขึ้นหน้าใหม่
-
-//   // ==========================================
-//   // 🟢 หน้าที่ 2: รายงานผู้สอบบัญชี (Auditor's Report)
-//   // ==========================================
-//   let currentY = 25;
-
-//   doc.setFont("THSarabun", "bold");
-//   doc.setFontSize(20);
-//   doc.text("รายงานของผู้สอบบัญชีรับอนุญาต", 20, currentY);
-//   currentY += 12;
-
-//   doc.setFontSize(16);
-//   doc.text(`เสนอ ผู้ถือหุ้นของ ${companyName}`, 20, currentY);
-//   currentY += 18;
-
-//   // ส่วนเนื้อหา (ความเห็น)
-//   doc.setFont("THSarabun", "bold");
-//   doc.text("ความเห็น", 20, currentY);
-//   currentY += 8;
-//   doc.setFont("THSarabun", "normal");
-
-//   const textOpinion1 = `ข้าพเจ้าได้ตรวจสอบงบการเงินของ ${companyName} (บริษัท) ซึ่งประกอบด้วยงบแสดงฐานะการเงิน ${reportDateText} งบกำไรขาดทุนและงบการเปลี่ยนแปลงส่วนของผู้ถือหุ้นสำหรับปีสิ้นสุดวันเดียวกัน และหมายเหตุประกอบงบการเงิน รวมถึงสรุปนโยบายการบัญชีที่สำคัญ`;
-
-//   const textOpinion2 = `ข้าพเจ้าเห็นว่า งบการเงินข้างต้นนี้แสดงฐานะการเงินของ ${companyName} ${reportDateText} และผลการดำเนินงานสำหรับปีสิ้นสุดวันเดียวกันโดยถูกต้องตามที่ควรในสาระสำคัญตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ`;
-
-//   // คำนวณความสูงของข้อความ
-//   const lineHeight = 7;
-//   const maxWidth = 170;
-
-//   const lines1 = doc.splitTextToSize(textOpinion1, maxWidth);
-//   doc.text(lines1, 20, currentY);
-//   currentY += lines1.length * lineHeight + 5;
-
-//   const lines2 = doc.splitTextToSize(textOpinion2, maxWidth);
-//   doc.text(lines2, 20, currentY);
-//   currentY += lines2.length * lineHeight + 12;
-
-//   // ส่วนเนื้อหา (เกณฑ์)
-//   doc.setFont("THSarabun", "bold");
-//   doc.text("เกณฑ์ในการแสดงความเห็น", 20, currentY);
-//   currentY += 8;
-//   doc.setFont("THSarabun", "normal");
-
-//   const textBasis1 = `ข้าพเจ้าได้ปฏิบัติงานตรวจสอบตามมาตรฐานการสอบบัญชี ความรับผิดชอบของข้าพเจ้าได้กล่าวไว้ในวรรคความรับผิดชอบของผู้สอบบัญชีต่อการตรวจสอบงบการเงินในรายงานของข้าพเจ้า`;
-
-//   const textBasis2 = `ข้าพเจ้ามีความเป็นอิสระจากบริษัทตามประมวลจรรยาบรรณของผู้ประกอบวิชาชีพบัญชี ข้าพเจ้าเชื่อว่าหลักฐานการสอบบัญชีที่ข้าพเจ้าได้รับเพียงพอและเหมาะสมเพื่อใช้เป็นเกณฑ์ในการแสดงความเห็นของข้าพเจ้า`;
-
-//   const lines3 = doc.splitTextToSize(textBasis1, maxWidth);
-//   doc.text(lines3, 20, currentY);
-//   currentY += lines3.length * lineHeight + 5;
-
-//   const lines4 = doc.splitTextToSize(textBasis2, maxWidth);
-//   doc.text(lines4, 20, currentY);
-//   currentY += lines4.length * lineHeight + 40;
-
-//   // ลายเซ็นผู้สอบบัญชี
-//   const signY = Math.max(currentY, 220);
-//   doc.text("(นายชื่อจอง กรมสรรพากร)", 105, signY, { align: "center" });
-//   doc.text("ผู้สอบบัญชีรับอนุญาต", 105, signY + 8, { align: "center" });
-//   doc.text(`วันที่ ${dayNum} ${monthThai} ${yearBE}`, 105, signY + 16, { align: "center" });
-
-//   doc.addPage(); // จบหน้ารายงาน ขึ้นหน้าใหม่
-
-//   // ==========================================
-//   // 🟢 หน้าที่ 3: งบแสดงฐานะการเงิน - สินทรัพย์ (Assets Page)
-//   // ==========================================
-
-//   // Header
-//   doc.setFont("THSarabun", "bold");
-//   doc.setFontSize(18);
-//   doc.text(companyName, 20, 22);
-
-//   doc.setFontSize(16);
-//   doc.text("งบแสดงฐานะการเงิน", 20, 30);
-
-//   doc.setFont("THSarabun", "normal");
-//   doc.setFontSize(14);
-//   doc.text(reportDateText, 20, 38);
-//   doc.text("(หน่วย: บาท)", 195, 45, { align: "right" });
-
-//   // Table Header
-//   const startYTable = 55;
-//   doc.setFontSize(12);
-//   doc.setFont("THSarabun", "bold");
-//   doc.setTextColor(0, 0, 0);
-//   doc.text("หมายเหตุ", 140, startYTable, { align: "center" });
-//   doc.text(yearStr, 193, startYTable, { align: "right" });
-
-//   doc.setDrawColor(0, 0, 0);
-//   doc.setLineWidth(0.5);
-//   doc.line(136, startYTable + 2, 144, startYTable + 2);
-//   doc.line(187, startYTable + 2, 194, startYTable + 2);
-
-//   // Helper functions for table
-//   const addSectionHeader = (arr, text) => arr.push([{ content: text, styles: { fontStyle: 'bold', fontSize: 12 } }, "", ""]);
-//   const addSubSectionHeader = (arr, text) => arr.push([{ content: text, styles: { fontStyle: 'bold', fontSize: 11, cellPadding: { left: 5 } } }, "", ""]);
-//   const addItem = (arr, item) => arr.push([{ content: item.name || "", styles: { cellPadding: { left: 10 } } }, "", { content: fmt(item.amount_current), styles: { halign: 'right' } }]);
-//   const addTotalRow = (arr, text, value) => arr.push([{ content: text, styles: { fontStyle: 'bold', cellPadding: { left: 5 } } }, "", { content: fmt(value), styles: { halign: 'right', fontStyle: 'bold' } }]);
-//   const addEmptyRow = (arr) => arr.push([{ content: "", colSpan: 3, styles: { minCellHeight: 3 } }]);
-
-//   // ========== Page 3: Assets Table ==========
-//   const assetsTableBody = [];
-
-//   // --- 1. สินทรัพย์ ---
-//   addSectionHeader(assetsTableBody, safeText(data.assets?.title, "สินทรัพย์"));
-
-//   const currTitle = safeText(data.assets?.current?.title, "สินทรัพย์หมุนเวียน");
-//   addSubSectionHeader(assetsTableBody, currTitle);
-//   if (data.assets?.current?.items) data.assets.current.items.forEach(item => addItem(assetsTableBody, item));
-//   addTotalRow(assetsTableBody, "รวม" + currTitle, data.assets?.current?.total_curr);
-
-//   addEmptyRow(assetsTableBody);
-
-//   const nonCurrTitle = safeText(data.assets?.non_current?.title, "สินทรัพย์ไม่หมุนเวียน");
-//   addSubSectionHeader(assetsTableBody, nonCurrTitle);
-//   if (data.assets?.non_current?.items) data.assets.non_current.items.forEach(item => addItem(assetsTableBody, item));
-//   addTotalRow(assetsTableBody, "รวม" + nonCurrTitle, data.assets?.non_current?.total_curr);
-
-//   addEmptyRow(assetsTableBody);
-//   addEmptyRow(assetsTableBody);
-
-//   // รวมสินทรัพย์ (เส้นคู่)
-//   addTotalRow(assetsTableBody, safeText(data.assets?.grand_total?.title, "รวมสินทรัพย์"), data.assets?.grand_total?.curr);
-
-//   // --- Logic ขีดเส้นใต้สำหรับ Assets ---
-//   const assetsGrandTotalIndices = [];
-//   const assetsTotalIndices = [];
-
-//   assetsTableBody.forEach((row, idx) => {
-//     const text = row[0].content;
-//     if (typeof text === 'string') {
-//       if (text === safeText(data.assets?.grand_total?.title, "รวมสินทรัพย์")) {
-//         assetsGrandTotalIndices.push(idx);
-//       } else if (text.startsWith("รวม")) {
-//         assetsTotalIndices.push(idx);
-//       }
-//     }
-//   });
-
-//   // สร้างตาราง Assets
-//   autoTable(doc, {
-//     startY: startYTable + 6,
-//     body: assetsTableBody,
-//     styles: { font: activeFont, fontSize: 11, cellPadding: 1.5, textColor: [0, 0, 0], lineWidth: 0 },
-//     columnStyles: { 0: { cellWidth: 95 }, 1: { cellWidth: 40, halign: 'center' }, 2: { cellWidth: 50, halign: 'right' } },
-//     theme: 'plain',
-//     margin: { left: 20, right: 15 },
-//     didDrawPage: function (data) { drawBlueLine(); },
-//     didDrawCell: function (data) {
-//       if (data.column.index === 2) {
-//         doc.setDrawColor(0, 0, 0);
-//         doc.setLineWidth(0.5);
-//         const cellBottom = data.cell.y + data.cell.height;
-//         const lineEnd = data.cell.x + data.cell.width - 2;
-//         const lineStart = lineEnd - 18;
-
-//         if (assetsGrandTotalIndices.includes(data.row.index)) {
-//           doc.line(lineStart, cellBottom - 0.5, lineEnd, cellBottom - 0.5);
-//           doc.line(lineStart, cellBottom + 0.5, lineEnd, cellBottom + 0.5);
-//         } else if (assetsTotalIndices.includes(data.row.index)) {
-//           doc.line(lineStart, cellBottom, lineEnd, cellBottom);
-//         }
-//       }
-//     }
-//   });
-
-//   // Footer for Assets page
-//   let assetsFooterY = doc.lastAutoTable?.finalY + 15 || 200;
-
-//   doc.setFont("THSarabun", "normal");
-//   doc.setFontSize(11);
-//   doc.text("ข้อมูลในงบการเงินนี้ได้จัดทำขึ้นอย่างถูกต้องครบถ้วนตามความเป็นจริง และตามหลักมาตรฐานการบัญชี", 20, assetsFooterY);
-//   doc.text("และตามการวินิจฉัยจากที่ปรึกษาบัญชีผู้ถือหุ้นครั้งที่ ________________ เมื่อวันที่ ________________", 20, assetsFooterY + 8);
-
-//   assetsFooterY += 30;
-//   doc.text("ลงชื่อ.................................................................กรรมการ", 20, assetsFooterY);
-//   doc.text("(นายชื่อจอง กรมสรรพากร)", 50, assetsFooterY + 8);
-//   doc.text("หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้", 20, assetsFooterY + 22);
-
-//   // ==========================================
-//   // 🟢 หน้าที่ 4: งบแสดงฐานะการเงิน - หนี้สินและส่วนของผู้ถือหุ้น
-//   // ==========================================
-//   doc.addPage();
-
-//   // Header for Liabilities page
-//   doc.setFont("THSarabun", "bold");
-//   doc.setFontSize(18);
-//   doc.text(companyName, 20, 22);
-
-//   doc.setFontSize(16);
-//   doc.text("งบแสดงฐานะการเงิน (ต่อ)", 20, 30);
-
-//   doc.setFont("THSarabun", "normal");
-//   doc.setFontSize(14);
-//   doc.text(reportDateText, 20, 38);
-//   doc.text("(หน่วย: บาท)", 195, 45, { align: "right" });
-
-//   // Table Header for page 4
-//   const startYTable2 = 55;
-//   doc.setFontSize(12);
-//   doc.setFont("THSarabun", "bold");
-//   doc.setTextColor(0, 0, 0);
-//   doc.text("หมายเหตุ", 140, startYTable2, { align: "center" });
-//   doc.text(yearStr, 193, startYTable2, { align: "right" });
-
-//   doc.setDrawColor(0, 0, 0);
-//   doc.setLineWidth(0.5);
-//   doc.line(136, startYTable2 + 2, 144, startYTable2 + 2);
-//   doc.line(187, startYTable2 + 2, 194, startYTable2 + 2);
-
-//   // ========== Page 4: Liabilities & Equity Table ==========
-//   const liabTableBody = [];
-
-//   // --- 2. หนี้สินและส่วนของผู้ถือหุ้น ---
-//   addSectionHeader(liabTableBody, "หนี้สินและส่วนของผู้ถือหุ้น");
-
-//   const liabCurrTitle = safeText(data.liabilities?.current?.title, "หนี้สินหมุนเวียน");
-//   addSubSectionHeader(liabTableBody, liabCurrTitle);
-//   if (data.liabilities?.current?.items) data.liabilities.current.items.forEach(item => addItem(liabTableBody, item));
-//   addTotalRow(liabTableBody, "รวม" + liabCurrTitle, data.liabilities?.current?.total_curr);
-
-//   addEmptyRow(liabTableBody);
-
-//   const liabNonCurrTitle = safeText(data.liabilities?.non_current?.title, "หนี้สินไม่หมุนเวียน");
-//   addSubSectionHeader(liabTableBody, liabNonCurrTitle);
-//   if (data.liabilities?.non_current?.items) data.liabilities.non_current.items.forEach(item => addItem(liabTableBody, item));
-//   addTotalRow(liabTableBody, "รวม" + liabNonCurrTitle, data.liabilities?.non_current?.total_curr);
-
-//   // รวมหนี้สิน
-//   addTotalRow(liabTableBody, safeText(data.liabilities?.grand_total?.title, "รวมหนี้สิน"), data.liabilities?.grand_total?.curr);
-
-//   addEmptyRow(liabTableBody);
-
-//   // --- 3. ส่วนของผู้ถือหุ้น ---
-//   const equityTitle = safeText(data.equity?.title, "ส่วนของผู้ถือหุ้น");
-//   addSubSectionHeader(liabTableBody, equityTitle);
-//   if (data.equity?.items) data.equity.items.forEach(item => addItem(liabTableBody, item));
-//   addTotalRow(liabTableBody, safeText(data.equity?.total?.title, "รวมส่วนของผู้ถือหุ้น"), data.equity?.total?.curr);
-
-//   addEmptyRow(liabTableBody);
-
-//   // รวมหนี้สินและส่วนของผู้ถือหุ้น (เส้นคู่)
-//   addTotalRow(liabTableBody, safeText(data.total_liabilities_equity?.title, "รวมหนี้สินและส่วนของผู้ถือหุ้น"), data.total_liabilities_equity?.curr);
-
-//   // --- Logic ขีดเส้นใต้สำหรับ Liabilities ---
-//   const liabGrandTotalIndices = [];
-//   const liabTotalIndices = [];
-
-//   liabTableBody.forEach((row, idx) => {
-//     const text = row[0].content;
-//     if (typeof text === 'string') {
-//       if (text === safeText(data.total_liabilities_equity?.title, "รวมหนี้สินและส่วนของผู้ถือหุ้น")) {
-//         liabGrandTotalIndices.push(idx);
-//       } else if (text.startsWith("รวม")) {
-//         liabTotalIndices.push(idx);
-//       }
-//     }
-//   });
-
-//   // สร้างตาราง Liabilities & Equity
-//   autoTable(doc, {
-//     startY: startYTable2 + 6,
-//     body: liabTableBody,
-//     styles: { font: activeFont, fontSize: 11, cellPadding: 1.5, textColor: [0, 0, 0], lineWidth: 0 },
-//     columnStyles: { 0: { cellWidth: 95 }, 1: { cellWidth: 40, halign: 'center' }, 2: { cellWidth: 50, halign: 'right' } },
-//     theme: 'plain',
-//     margin: { left: 20, right: 15 },
-//     didDrawPage: function (data) { drawBlueLine(); },
-//     didDrawCell: function (data) {
-//       if (data.column.index === 2) {
-//         doc.setDrawColor(0, 0, 0);
-//         doc.setLineWidth(0.5);
-//         const cellBottom = data.cell.y + data.cell.height;
-//         const lineEnd = data.cell.x + data.cell.width - 2;
-//         const lineStart = lineEnd - 18;
-
-//         if (liabGrandTotalIndices.includes(data.row.index)) {
-//           doc.line(lineStart, cellBottom - 0.5, lineEnd, cellBottom - 0.5);
-//           doc.line(lineStart, cellBottom + 0.5, lineEnd, cellBottom + 0.5);
-//         } else if (liabTotalIndices.includes(data.row.index)) {
-//           doc.line(lineStart, cellBottom, lineEnd, cellBottom);
-//         }
-//       }
-//     }
-//   });
-
-//   // ===== Footer (ลายเซ็นท้ายงบ) =====
-//   let finalYLine = doc.lastAutoTable?.finalY + 15 || 200;
-//   if (finalYLine > 250) { doc.addPage(); finalYLine = 40; }
-
-//   doc.setFont("THSarabun", "normal");
-//   doc.setFontSize(11);
-//   doc.text("ข้อมูลในงบการเงินนี้ได้จัดทำขึ้นอย่างถูกต้องครบถ้วนตามความเป็นจริง และตามหลักมาตรฐานการบัญชี", 20, finalYLine);
-
-//   doc.text("ลงชื่อ.................................................................กรรมการ", 20, finalYLine + 20);
-//   doc.text("(นายชื่อจอง กรมสรรพากร)", 50, finalYLine + 28);
-//   doc.text("หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้", 20, finalYLine + 40);
-
-//   doc.save(`Financial_Report_${data.meta?.batch_id || 'final'}.pdf`);
-// };
-
 const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -549,6 +91,7 @@ const LeadGroupReviewPage = () => {
   const [queueLimit, setQueueLimit] = useState(10);
   const [queueHasMore, setQueueHasMore] = useState(true);
   const [queueTotalPages, setQueueTotalPages] = useState(1);
+const [report, setReport] = useState(null);
 
   // ===== FILES (excel_files) =====
   const [files, setFiles] = useState([]);
@@ -641,6 +184,8 @@ const LeadGroupReviewPage = () => {
   //   window.setTimeout(() => setSuccessOverlay(null), ms);
   // };
 
+  
+
   const handlePrintFinancialPDF = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
 
@@ -650,7 +195,6 @@ const LeadGroupReviewPage = () => {
       const res = await api.get(`ai-jobs/financial-statement/sheet/${activeSheetId}`, {
         headers: getAuthHeader()
       });
-
       if (!res.data) return alert("ไม่พบข้อมูลสำหรับสร้าง PDF");
 
       // ✅ สร้าง PDF เป็น Blob (preview mode)
@@ -718,6 +262,19 @@ const LeadGroupReviewPage = () => {
       setCreatingSheet(false);
     }
   };
+
+  const fetchFinancialStatementReport = async (sheetId) => {
+  if (!sheetId) throw new Error("missing sheetId");
+
+  // ใช้ path เดียวกับที่คุณใช้ตอน print PDF (สำคัญ)
+  const res = await api.get(`/ai-jobs/financial-statement/sheet/${sheetId}`, {
+    headers: getAuthHeader(),
+  });
+
+  if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
+  return res.data;
+};
+
 
   const deleteActiveSheet = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
@@ -949,134 +506,40 @@ const LeadGroupReviewPage = () => {
     return [];
   };
 
-  const handleLogData = () => {
-    // 1. เช็คว่ามีข้อมูลหน้าจอไหม
-    if (!sheetRows || sheetRows.length === 0) {
-      alert("⚠️ ไม่พบข้อมูลในตารางหน้าจอ\nกรุณาเลือกไฟล์และชีทที่มีข้อมูลก่อนกดปุ่ม");
+  const handleLogData = async () => {
+        if (!activeSheetId) {
+      alert("⚠️ กรุณาเลือกชีทก่อน");
       return;
     }
 
     console.clear();
-    console.group("📊 Debug Financial Statement Data");
+  console.group("📊 Debug Financial Statement Data (FROM API)");
 
-    // โครงสร้าง Report
-    const report = {
-      meta: { report_date: new Date().toISOString().split('T')[0], unit: "บาท" },
-      assets: {
-        current: { items: [], total_current: 0, total_prev: 0 },
-        non_current: { items: [], total_current: 0, total_prev: 0 },
-        grand_total_current: 0, grand_total_prev: 0
-      },
-      liabilities: {
-        current: { items: [], total_current: 0, total_prev: 0 },
-        non_current: { items: [], total_current: 0, total_prev: 0 },
-        grand_total_current: 0, grand_total_prev: 0
-      },
-      equity: {
-        items: [], total_current: 0, total_prev: 0
-      },
-      grand_total_liabilities_equity_current: 0,
-      grand_total_liabilities_equity_prev: 0
-    };
+  try {
+    setLoading(true);
+    setError("");
 
-    // Helper: ค้นหา Key แบบไม่สนตัวเล็ก/ใหญ่ และตัดช่องว่าง
-    const findValue = (obj, ...candidates) => {
-      const keys = Object.keys(obj);
-      for (const target of candidates) {
-        // หา key ที่ตรงกัน (ตัด space, แปลง lower case)
-        const foundKey = keys.find(k => k.trim().toLowerCase() === target.trim().toLowerCase());
-        if (foundKey) return obj[foundKey];
-      }
-      return null;
-    };
+    const data = await fetchFinancialStatementReport(activeSheetId);
 
-    const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-    let countProcessed = 0;
+    // เก็บไว้ใช้ render / preview / pdf ได้
+    setReport(data);
 
-    // 2. วนลูปข้อมูล
-    sheetRows.forEach((row, index) => {
-      let d = {};
-      try {
-        d = typeof row.row_data === 'string' ? JSON.parse(row.row_data) : (row.row_data || {});
-      } catch (e) { return; }
-
-      // 🔍 Debug: แถวแรก ให้ปริ้นชื่อคอลัมน์ทั้งหมดออกมาดูเลย
-      if (index === 0) {
-        console.log("🧐 Column Keys Found:", Object.keys(d));
-      }
-
-      // ✅ ใช้ตัวช่วยดึงค่า (รองรับหลายชื่อ)
-      const groupCode = String(findValue(d, "Group", "group", "รหัสกลุ่ม") || "").trim();
-      const groupName = findValue(d, "Group Name", "Account Name", "group_name", "ชื่อบัญชี") || "Unknown";
-
-      const amountCurr = parseFloat(findValue(d, "Sum of PY(Final)", "Sum of PY", "Amount", "จำนวนเงิน") || 0);
-      const amountPrev = parseFloat(findValue(d, "Sum of YP1", "YP1", "Prev Amount") || 0);
-
-      // ถ้าไม่มี Group Code ข้ามเลย
-      if (!groupCode) return;
-
-      const item = {
-        code: groupCode,
-        name: groupName,
-        amount_current: amountCurr,
-        amount_prev: amountPrev
-      };
-
-      countProcessed++;
-
-      // --- Logic จัดลงตะกร้า ---
-      if (groupCode.startsWith("A1")) {
-        report.assets.current.items.push(item);
-        report.assets.current.total_current += amountCurr;
-        report.assets.current.total_prev += amountPrev;
-      } else if (groupCode.startsWith("A2")) {
-        report.assets.non_current.items.push(item);
-        report.assets.non_current.total_current += amountCurr;
-        report.assets.non_current.total_prev += amountPrev;
-      } else if (groupCode.startsWith("L1")) {
-        report.liabilities.current.items.push(item);
-        report.liabilities.current.total_current += amountCurr;
-        report.liabilities.current.total_prev += amountPrev;
-      } else if (groupCode.startsWith("L2")) {
-        report.liabilities.non_current.items.push(item);
-        report.liabilities.non_current.total_current += amountCurr;
-        report.liabilities.non_current.total_prev += amountPrev;
-      } else if (groupCode.startsWith("O") || groupCode.startsWith("E") || groupCode.startsWith("R")) {
-        report.equity.items.push(item);
-        report.equity.total_current += amountCurr;
-        report.equity.total_prev += amountPrev;
-      }
-    });
-
-    // 3. รวมยอด (Aggregation)
-    // Assets
-    report.assets.grand_total_current = round(report.assets.current.total_current + report.assets.non_current.total_current);
-    report.assets.grand_total_prev = round(report.assets.current.total_prev + report.assets.non_current.total_prev);
-
-    // Liabilities
-    report.liabilities.grand_total_current = round(report.liabilities.current.total_current + report.liabilities.non_current.total_current);
-    report.liabilities.grand_total_prev = round(report.liabilities.current.total_prev + report.liabilities.non_current.total_prev);
-
-    // Liab + Equity
-    report.grand_total_liabilities_equity_current = round(report.liabilities.grand_total_current + report.equity.total_current);
-    report.grand_total_liabilities_equity_prev = round(report.liabilities.grand_total_prev + report.equity.total_prev);
-
-    // ปัดเศษ Sub-total
-    report.assets.current.total_current = round(report.assets.current.total_current);
-    report.assets.current.total_prev = round(report.assets.current.total_prev);
-    // ... (ปัดเศษตัวอื่นๆ ตามต้องการ)
-
-    // 4. แสดงผล
-    console.log(`✅ พบข้อมูลที่จัดกลุ่มได้: ${countProcessed} รายการ`);
-    console.log("📂 Result JSON:", [report]); // ครอบ Array เพื่อให้ Copy ไปใช้ได้เลย
+    console.log("✅ Report from API:", data);
+    console.log("📂 Result JSON (copy-ready):", [data]); // ครอบ array ให้ copy ง่าย
     console.groupEnd();
 
-    if (countProcessed === 0) {
-      alert("⚠️ ไม่พบข้อมูลที่มี Group Code (A1, A2, L1...)\nลองกด F12 ดูที่ Console ว่าชื่อคอลัมน์ตรงกันหรือไม่");
-    } else {
-      alert("✅ ดึงข้อมูลสำเร็จ! กด F12 ดู Console ได้เลย");
-    }
-  };
+    alert("✅ ดึงข้อมูลจาก API สำเร็จ! กด F12 ดู Console ได้เลย");
+  } catch (err) {
+    console.error(err);
+    console.groupEnd();
+    setError(err?.message || "ดึงข้อมูลไม่สำเร็จ");
+    alert("❌ ดึงข้อมูลไม่สำเร็จ: " + (err?.message || ""));
+    } finally {
+    setLoading(false);
+  }
+};
+
+
 
   useEffect(() => {
     (async () => {
@@ -1216,8 +679,8 @@ const LeadGroupReviewPage = () => {
       );
 
       // ✅ เลือก webhook ตาม kind (นี่แหละที่ต้องการ)
-      const n8nUrl =
-        "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
+// const n8nUrl =
+//   "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
       // console.log("[sendActiveSheetToProcess]", {
       //   excelFileId,
@@ -2118,7 +1581,11 @@ const LeadGroupReviewPage = () => {
               financialData,
               financialData?.meta?.company_name,
               { mode: "download" }
+<<<<<<< Updated upstream
             );
+=======
+);
+>>>>>>> Stashed changes
           }}
         />
       )} */}
