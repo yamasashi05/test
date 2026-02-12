@@ -4,10 +4,11 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./AiAnalyzyeExcel.css";
+import excelIcon from "./excel.jpg";
 import FinancialStatementPreview, { generateBalanceSheetPDF } from './FinancialStatementPreview';
 
 // ===== CONFIG =====
-const API_BASE_URL = "http://localhost:3000/api";
+const API_BASE_URL = `${process.env.REACT_APP_API_URL}/api`;
 
 
 // สร้าง axios instance แยก (ไม่แก้ defaults global)
@@ -55,7 +56,7 @@ const LeadGroupReviewPage = () => {
   const [queueLimit, setQueueLimit] = useState(10);
   const [queueHasMore, setQueueHasMore] = useState(true);
   const [queueTotalPages, setQueueTotalPages] = useState(1);
-const [report, setReport] = useState(null);
+  const [report, setReport] = useState(null);
 
   // ===== FILES (excel_files) =====
   const [files, setFiles] = useState([]);
@@ -148,7 +149,7 @@ const [report, setReport] = useState(null);
   //   window.setTimeout(() => setSuccessOverlay(null), ms);
   // };
 
-  
+
 
   const handlePrintFinancialPDF = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
@@ -228,16 +229,16 @@ const [report, setReport] = useState(null);
   };
 
   const fetchFinancialStatementReport = async (sheetId) => {
-  if (!sheetId) throw new Error("missing sheetId");
+    if (!sheetId) throw new Error("missing sheetId");
 
-  // ใช้ path เดียวกับที่คุณใช้ตอน print PDF (สำคัญ)
-  const res = await api.get(`/ai-jobs/financial-statement/sheet/${sheetId}`, {
-    headers: getAuthHeader(),
-  });
+    // ใช้ path เดียวกับที่คุณใช้ตอน print PDF (สำคัญ)
+    const res = await api.get(`/ai-jobs/financial-statement/sheet/${sheetId}`, {
+      headers: getAuthHeader(),
+    });
 
-  if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
-  return res.data;
-};
+    if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
+    return res.data;
+  };
 
 
   const deleteActiveSheet = async () => {
@@ -471,37 +472,37 @@ const [report, setReport] = useState(null);
   };
 
   const handleLogData = async () => {
-        if (!activeSheetId) {
+    if (!activeSheetId) {
       alert("⚠️ กรุณาเลือกชีทก่อน");
       return;
     }
 
     console.clear();
-  console.group("📊 Debug Financial Statement Data (FROM API)");
+    console.group("📊 Debug Financial Statement Data (FROM API)");
 
-  try {
-    setLoading(true);
-    setError("");
+    try {
+      setLoading(true);
+      setError("");
 
-    const data = await fetchFinancialStatementReport(activeSheetId);
+      const data = await fetchFinancialStatementReport(activeSheetId);
 
-    // เก็บไว้ใช้ render / preview / pdf ได้
-    setReport(data);
+      // เก็บไว้ใช้ render / preview / pdf ได้
+      setReport(data);
 
-    console.log("✅ Report from API:", data);
-    console.log("📂 Result JSON (copy-ready):", [data]); // ครอบ array ให้ copy ง่าย
-    console.groupEnd();
+      console.log("✅ Report from API:", data);
+      console.log("📂 Result JSON (copy-ready):", [data]); // ครอบ array ให้ copy ง่าย
+      console.groupEnd();
 
-    alert("✅ ดึงข้อมูลจาก API สำเร็จ! กด F12 ดู Console ได้เลย");
-  } catch (err) {
-    console.error(err);
-    console.groupEnd();
-    setError(err?.message || "ดึงข้อมูลไม่สำเร็จ");
-    alert("❌ ดึงข้อมูลไม่สำเร็จ: " + (err?.message || ""));
+      alert("✅ ดึงข้อมูลจาก API สำเร็จ! กด F12 ดู Console ได้เลย");
+    } catch (err) {
+      console.error(err);
+      console.groupEnd();
+      setError(err?.message || "ดึงข้อมูลไม่สำเร็จ");
+      alert("❌ ดึงข้อมูลไม่สำเร็จ: " + (err?.message || ""));
     } finally {
-    setLoading(false);
-  }
-};
+      setLoading(false);
+    }
+  };
 
 
 
@@ -622,8 +623,8 @@ const [report, setReport] = useState(null);
       );
 
       // ✅ เลือก webhook ตาม kind (นี่แหละที่ต้องการ)
-// const n8nUrl =
-//   "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
+      // const n8nUrl =
+      //   "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
       // console.log("[sendActiveSheetToProcess]", {
       //   excelFileId,
@@ -1489,7 +1490,13 @@ const [report, setReport] = useState(null);
 
   return (
     <div
-      style={{ padding: 20, fontFamily: "sans-serif", background: "#fafafa" }}
+      style={{
+        padding: "24px 28px",
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        background: "#f5f6f8",
+        minHeight: "100vh",
+        color: "#1a1d23",
+      }}
     >
       {(uploading || sendingSheet) && (
         <CuteLoadingOverlay
@@ -1510,21 +1517,83 @@ const [report, setReport] = useState(null);
         />
       )}
 
-      <h1 style={{ marginTop: 0 }}>Lead Group Review</h1>
+      {/* Page Header */}
+      <div style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginBottom: 24,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <img
+            src={excelIcon}
+            alt="Excel"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              objectFit: "cover",
+              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.10)",
+            }}
+          />
+          <div>
+            <h1 style={{
+              margin: 0,
+              fontSize: 22,
+              fontWeight: 800,
+              color: "#1a1d23",
+              letterSpacing: "-0.3px",
+            }}>Lead Group Review</h1>
+            <div style={{
+              fontSize: 13,
+              color: "#6b7280",
+              marginTop: 2,
+              fontWeight: 500,
+            }}>
+              AI-Powered Excel Analysis & Financial Processing
+            </div>
+          </div>
+        </div>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 12,
+          color: "#9ca3af",
+          fontWeight: 500,
+        }}>
+          <span style={{
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            background: "#059669",
+            display: "inline-block",
+          }} />
+          System Active
+        </div>
+      </div>
 
       {/* ===== UPLOAD + FILE PICKER ===== */}
       <div style={panelStyle}>
         <div style={panelHeaderStyle}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>Excel Manager</div>
-            <div style={{ color: "#666", fontSize: 12 }}>
-              เลือกไฟล์ → เลือกชีท → แสดงข้อมูลทันที (คลิก cell เพื่อแก้)
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{
+              width: 34, height: 34, borderRadius: 8,
+              background: "rgba(37, 99, 235, 0.08)",
+              display: "grid", placeItems: "center",
+              fontSize: 16,
+            }}>📁</div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1d23" }}>Excel Manager</div>
+              <div style={{ color: "#9ca3af", fontSize: 12, fontWeight: 500 }}>
+                เลือกไฟล์ → เลือกชีท → แสดงข้อมูลทันที
+              </div>
             </div>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {selectedFileId && (
               <button
-                style={btnPrimary}
+                style={{ ...btnPrimary, background: "#2563eb", borderColor: "#2563eb" }}
                 onClick={() =>
                   downloadExportFile(
                     selectedFileId,
@@ -1532,14 +1601,14 @@ const [report, setReport] = useState(null);
                   )
                 }
               >
-                Export
+                ⬇ Export
               </button>
             )}
           </div>
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "0.5fr 1fr", gap: 12 }}
+          style={{ display: "grid", gridTemplateColumns: "0.5fr 1fr", gap: 16 }}
         >
           <div style={cardStyle}>
             <div style={cardTitle}>อัปโหลดไฟล์</div>
@@ -1561,7 +1630,7 @@ const [report, setReport] = useState(null);
             </form>
 
             {error && (
-              <div style={{ marginTop: 8, color: "crimson" }}>{error}</div>
+              <div style={{ marginTop: 8, color: "#dc2626" }}>{error}</div>
             )}
           </div>
 
@@ -1569,7 +1638,7 @@ const [report, setReport] = useState(null);
             <div style={cardTitle}>เลือกไฟล์</div>
 
             {error && (
-              <div style={{ marginTop: 8, color: "crimson" }}>
+              <div style={{ marginTop: 8, color: "#dc2626" }}>
                 {renderCell(error)}
               </div>
             )}
@@ -1619,7 +1688,7 @@ const [report, setReport] = useState(null);
             </div>
 
             {selectedFile && (
-              <div style={{ marginTop: 8, fontSize: 12, color: "#666" }}>
+              <div style={{ marginTop: 8, fontSize: 12, color: "#6b7280" }}>
                 <div>Selected: {selectedFile.original_name}</div>
                 <div>
                   Created:{" "}
@@ -1635,7 +1704,7 @@ const [report, setReport] = useState(null);
         {/* ===== SHEET TABS ===== */}
         <div style={{ ...panelStyle, marginTop: 16 }}>
           {!canShowQueue ? (
-            <div style={{ color: "#666", padding: "8px 10px" }}>
+            <div style={{ color: "#6b7280", padding: "8px 10px" }}>
               กรุณาเลือกไฟล์ก่อน แล้วคิวจะแสดงที่นี่
             </div>
           ) : (
@@ -1665,14 +1734,14 @@ const [report, setReport] = useState(null);
                     <div style={{ fontWeight: 700, fontSize: 16 }}>
                       Lead Group Review Queue
                     </div>
-                    <div style={{ color: "#666", fontSize: 12 }}>
+                    <div style={{ color: "#6b7280", fontSize: 12 }}>
                       แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <label style={{ fontSize: 12, color: "#666" }}>
+                  <label style={{ fontSize: 12, color: "#6b7280" }}>
                     Status:&nbsp;
                     <select
                       value={statusFilter}
@@ -1689,7 +1758,7 @@ const [report, setReport] = useState(null);
                     </select>
                   </label>
 
-                  <label style={{ fontSize: 12, color: "#666" }}>
+                  <label style={{ fontSize: 12, color: "#6b7280" }}>
                     Limit:&nbsp;
                     <select
                       value={queueLimit}
@@ -1720,11 +1789,11 @@ const [report, setReport] = useState(null);
                 </div>
               </div>
 
-              {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
+              {error && <p style={{ color: "#dc2626" }}>{renderCell(error)}</p>}
 
-              {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
+              {loading && <p style={{ color: "#6b7280" }}>กำลังโหลด...</p>}
               {rows.length === 0 && !loading && (
-                <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
+                <p style={{ color: "#6b7280" }}>ยังไม่มีข้อมูล</p>
               )}
 
               {!queueCollapsed && rows.length > 0 && (
@@ -1801,7 +1870,7 @@ const [report, setReport] = useState(null);
                                     <div style={{ fontWeight: 600 }}>
                                       {row.suggested_group_code}
                                     </div>
-                                    <small style={{ color: "#666" }}>
+                                    <small style={{ color: "#6b7280" }}>
                                       {row.suggested_group_name}
                                     </small>
                                   </>
@@ -1894,7 +1963,7 @@ const [report, setReport] = useState(null);
                       ◀ ก่อนหน้า
                     </button>
 
-                    <span style={{ color: "#666", fontSize: 12 }}>
+                    <span style={{ color: "#6b7280", fontSize: 12 }}>
                       หน้า {queuePage}
                     </span>
 
@@ -1916,7 +1985,7 @@ const [report, setReport] = useState(null);
         {/* ===== SHEETS ===== */}
         <div style={{ marginTop: 12 }}>
           {!canShowSheets ? (
-            <div style={{ color: "#666", padding: "8px 10px" }}>
+            <div style={{ color: "#6b7280", padding: "8px 10px" }}>
               กรุณาเลือกไฟล์ก่อน แล้วค่อยเลือกชีทเพื่อแสดงตาราง
             </div>
           ) : (
@@ -1941,7 +2010,7 @@ const [report, setReport] = useState(null);
 
                   <button
                     type="button"
-                    style={{ ...btn, borderColor: "#007bff", color: "#007bff" }}
+                    style={{ ...btn, borderColor: "#2563eb", color: "#2563eb" }}
                     disabled={!activeSheetId || rowsLoading || sheetRows.length === 0}
                     onClick={handleLogData}
                   >
@@ -1949,7 +2018,7 @@ const [report, setReport] = useState(null);
                   </button>
                   <button
                     type="button"
-                    style={btnPrimary}
+                    style={{ ...btnPrimary, background: "#1a1d23", borderColor: "#1a1d23" }}
                     disabled={!activeSheetId || sendingSheet}
                     onClick={sendActiveSheetToProcess}
                   >
@@ -1958,9 +2027,9 @@ const [report, setReport] = useState(null);
 
                   <button
                     type="button"
-                    style={{ ...btnPrimary, background: "#27ae60", borderColor: "#27ae60" }}
+                    style={{ ...btnPrimary, background: "#059669", borderColor: "#059669" }}
                     disabled={!selectedFileId || loading}
-                    onClick={handlePrintFinancialPDF} // เรียกฟังก์ชันใหม่
+                    onClick={handlePrintFinancialPDF}
                   >
                     📄 Print Official Balance Sheet
                   </button>
@@ -1997,7 +2066,7 @@ const [report, setReport] = useState(null);
               </div>
 
               {sheetsError && (
-                <div style={{ color: "crimson", marginTop: 6 }}>
+                <div style={{ color: "#dc2626", marginTop: 6 }}>
                   {sheetsError}
                 </div>
               )}
@@ -2005,7 +2074,7 @@ const [report, setReport] = useState(null);
               {/* tabs */}
               <div style={tabsBarStyle}>
                 {sheets.length === 0 && !sheetsLoading && (
-                  <div style={{ color: "#666", padding: "8px 10px" }}>
+                  <div style={{ color: "#6b7280", padding: "8px 10px" }}>
                     ยังไม่มีชีท (หรือ parse ยังไม่เสร็จ)
                   </div>
                 )}
@@ -2075,7 +2144,7 @@ const [report, setReport] = useState(null);
                       {activeSheet?.sheet_name || "เลือกชีท"}
                     </div>
                     {activeSheet && (
-                      <div style={{ fontSize: 12, color: "#666" }}>
+                      <div style={{ fontSize: 12, color: "#6b7280" }}>
                         sheetId: {activeSheet.id} | rows:{" "}
                         {activeSheet.row_count ?? "-"} | cols:{" "}
                         {activeSheet.col_count ?? "-"}
@@ -2091,7 +2160,7 @@ const [report, setReport] = useState(null);
                       flexWrap: "wrap",
                     }}
                   >
-                    <label style={{ fontSize: 12, color: "#666" }}>
+                    <label style={{ fontSize: 12, color: "#6b7280" }}>
                       Limit:&nbsp;
                       <select
                         value={rowsLimit}
@@ -2131,12 +2200,12 @@ const [report, setReport] = useState(null);
                 </div>
 
                 {columnsError && (
-                  <div style={{ color: "crimson", marginTop: 8 }}>
+                  <div style={{ color: "#dc2626", marginTop: 8 }}>
                     {columnsError}
                   </div>
                 )}
                 {rowsError && (
-                  <div style={{ color: "crimson", marginTop: 8 }}>
+                  <div style={{ color: "#dc2626", marginTop: 8 }}>
                     {rowsError}
                   </div>
                 )}
@@ -2225,7 +2294,7 @@ const [report, setReport] = useState(null);
                       </div>
 
                       <div
-                        style={{ fontSize: 12, color: "#666", marginTop: 6 }}
+                        style={{ fontSize: 12, color: "#6b7280", marginTop: 6 }}
                       >
                         ใช้ API: PUT /api/sheets/:sheetId
                       </div>
@@ -2392,7 +2461,7 @@ const [report, setReport] = useState(null);
                       </div>
 
                       <div
-                        style={{ fontSize: 12, color: "#666", marginTop: 6 }}
+                        style={{ fontSize: 12, color: "#6b7280", marginTop: 6 }}
                       >
                         ใช้ API: POST /columns, PATCH /columns/:colId, DELETE
                         /columns/:colId
@@ -2403,18 +2472,18 @@ const [report, setReport] = useState(null);
 
                 {/* ✅ SHEET TABLE (ซ่อน/แสดงได้) */}
                 {sheetCollapsed ? (
-                  <div style={{ color: "#666", padding: "10px 6px" }}>
+                  <div style={{ color: "#6b7280", padding: "10px 6px" }}>
                     ตารางถูกซ่อนอยู่ (กด “แสดงตาราง” เพื่อเปิด)
                   </div>
                 ) : (
                   <>
                     <div style={{ marginTop: 10, overflowX: "auto" }}>
                       {columnsLoading || rowsLoading ? (
-                        <div style={{ padding: 10, color: "#666" }}>
+                        <div style={{ padding: 10, color: "#6b7280" }}>
                           กำลังโหลดข้อมูล...
                         </div>
                       ) : tableHeaders.length === 0 ? (
-                        <div style={{ padding: 10, color: "#666" }}>
+                        <div style={{ padding: 10, color: "#6b7280" }}>
                           ไม่มีคอลัมน์
                         </div>
                       ) : (
@@ -2558,7 +2627,7 @@ const [report, setReport] = useState(null);
                         ◀ ก่อนหน้า
                       </button>
 
-                      <span style={{ color: "#666", fontSize: 12 }}>
+                      <span style={{ color: "#6b7280", fontSize: 12 }}>
                         หน้า {page} (limit {rowsLimit})
                       </span>
 
@@ -2586,45 +2655,53 @@ const [report, setReport] = useState(null);
   );
 };
 
-// ===== STYLES =====
+// ===== STYLES — Modern Professional Redesign =====
 
 const btn = {
-  border: "1px solid #ddd",
+  border: "1px solid #e5e7eb",
   background: "#fff",
-  padding: "7px 10px",
-  borderRadius: 10,
+  padding: "8px 14px",
+  borderRadius: 8,
   cursor: "pointer",
+  fontSize: 13,
+  fontWeight: 500,
+  color: "#374151",
+  transition: "all 180ms ease",
+  fontFamily: "inherit",
+  lineHeight: "20px",
 };
 
 const btnPrimary = {
   ...btn,
-  border: "1px solid #111",
-  background: "#111",
+  border: "1px solid #1a1d23",
+  background: "#1a1d23",
   color: "#fff",
 };
 
 const btnDanger = {
   ...btn,
-  border: "1px solid #b42318",
-  background: "#b42318",
+  border: "1px solid #dc2626",
+  background: "#dc2626",
   color: "#fff",
 };
 
-// ✅ ปุ่ม action ใน Sheet Editor ให้เท่ากันทั้งหมด
+// ✅ ปุ่ม action ใน Sheet Editor
 const sheetActionBtnBase = {
-  height: 40,
-  padding: "0 14px",
-  borderRadius: 12,
-  fontSize: 12,
-  fontWeight: 450,
+  height: 38,
+  padding: "0 16px",
+  borderRadius: 8,
+  fontSize: 13,
+  fontWeight: 500,
   display: "inline-flex",
   alignItems: "center",
   justifyContent: "center",
-  gap: 8,
-  lineHeight: "40px",
+  gap: 6,
+  lineHeight: "38px",
   whiteSpace: "nowrap",
-  minWidth: 120, // ✅ ทำให้ปุ่มกว้างใกล้เคียงกัน
+  minWidth: 120,
   cursor: "pointer",
+  fontFamily: "inherit",
+  transition: "all 180ms ease",
 };
 
 const sheetBtn = {
@@ -2643,45 +2720,51 @@ const sheetBtnDanger = {
 };
 
 const triBtn = {
-  border: "1px solid #ddd",
+  border: "1px solid #e5e7eb",
   background: "#fff",
-  borderRadius: 10,
-  padding: "6px 10px",
+  borderRadius: 8,
+  padding: "6px 12px",
   cursor: "pointer",
   fontSize: 13,
+  fontWeight: 500,
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
+  color: "#374151",
+  transition: "all 180ms ease",
+  fontFamily: "inherit",
 };
 
 const triIcon = {
   display: "inline-block",
-  transition: "transform 160ms ease",
-  fontSize: 14,
-  lineHeight: "14px",
+  transition: "transform 180ms cubic-bezier(0.4, 0, 0.2, 1)",
+  fontSize: 12,
+  lineHeight: "12px",
+  color: "#9ca3af",
 };
 
 const loadingOverlay = {
   position: "fixed",
   inset: 0,
-  background: "rgba(250,250,250,0.72)",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
+  background: "rgba(15, 17, 23, 0.4)",
+  backdropFilter: "blur(8px)",
+  WebkitBackdropFilter: "blur(8px)",
   zIndex: 9999,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   padding: 16,
+  animation: "fadeIn 200ms ease-out",
 };
 
 const loadingCard = {
-  width: "min(420px, 92vw)",
-  borderRadius: 18,
+  width: "min(400px, 92vw)",
+  borderRadius: 16,
   background: "#fff",
-  border: "1px solid rgba(0,0,0,0.08)",
-  boxShadow: "0 12px 40px rgba(0,0,0,0.10)",
-  padding: "18px 18px 16px",
-  animation: "popIn 160ms ease-out",
+  border: "1px solid #e5e7eb",
+  boxShadow: "0 20px 60px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06)",
+  padding: "24px 24px 20px",
+  animation: "slideUp 250ms ease-out",
   textAlign: "center",
 };
 
@@ -2689,38 +2772,39 @@ const loadingIconWrap = {
   position: "relative",
   width: 72,
   height: 72,
-  margin: "4px auto 10px",
+  margin: "4px auto 12px",
   display: "grid",
   placeItems: "center",
 };
 
 const loadingSpinner = {
-  width: 56,
-  height: 56,
+  width: 52,
+  height: 52,
   borderRadius: "50%",
-  border: "4px solid rgba(0,0,0,0.10)",
-  borderTopColor: "rgba(0,0,0,0.85)",
+  border: "3px solid #e5e7eb",
+  borderTopColor: "#2563eb",
   animation: "spin 0.9s linear infinite",
 };
 
 const loadingSparkle = {
   position: "absolute",
-  right: 2,
-  top: 2,
-  fontSize: 18,
+  right: 4,
+  top: 4,
+  fontSize: 16,
   animation: "floaty 1.2s ease-in-out infinite",
 };
 
 const loadingTitle = {
-  fontWeight: 800,
+  fontWeight: 700,
   fontSize: 16,
-  color: "#111",
+  color: "#1a1d23",
   marginTop: 4,
+  letterSpacing: "-0.2px",
 };
 
 const loadingSub = {
   fontSize: 13,
-  color: "#666",
+  color: "#6b7280",
   marginTop: 6,
   display: "flex",
   alignItems: "center",
@@ -2730,8 +2814,8 @@ const loadingSub = {
 
 const loadingHint = {
   fontSize: 12,
-  color: "#888",
-  marginTop: 8,
+  color: "#9ca3af",
+  marginTop: 10,
 };
 
 const dotBounceWrap = {
@@ -2746,11 +2830,11 @@ const dotBounce = {
 };
 
 const panelStyle = {
-  border: "1px solid #e6e6e6",
+  border: "1px solid #e5e7eb",
   background: "#fff",
-  borderRadius: 12,
-  padding: 14,
-  boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
+  borderRadius: 14,
+  padding: 20,
+  boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02)",
 };
 
 const panelHeaderStyle = {
@@ -2758,51 +2842,62 @@ const panelHeaderStyle = {
   justifyContent: "space-between",
   gap: 12,
   alignItems: "center",
-  marginBottom: 10,
+  marginBottom: 16,
+  paddingBottom: 14,
+  borderBottom: "1px solid #f0f1f3",
 };
 
 const cardStyle = {
-  border: "1px solid #eee",
+  border: "1px solid #e5e7eb",
   borderRadius: 12,
-  padding: 12,
+  padding: 16,
   background: "#fff",
 };
 
 const cardTitle = {
   fontWeight: 700,
-  marginBottom: 8,
+  fontSize: 14,
+  color: "#1a1d23",
+  marginBottom: 10,
+  letterSpacing: "-0.1px",
 };
 
 const tabsBarStyle = {
   display: "flex",
-  gap: 6,
-  padding: 6,
-  border: "1px solid #eee",
-  borderRadius: 12,
-  background: "#fff",
+  gap: 4,
+  padding: 4,
+  border: "1px solid #e5e7eb",
+  borderRadius: 10,
+  background: "#f5f6f8",
   overflowX: "auto",
   marginTop: 8,
 };
 
 const tabStyle = {
-  border: "1px solid #ddd",
-  background: "#f8f8f8",
-  borderRadius: 10,
-  padding: "6px 10px",
+  border: "1px solid transparent",
+  background: "transparent",
+  borderRadius: 8,
+  padding: "7px 14px",
   cursor: "pointer",
   whiteSpace: "nowrap",
   fontSize: 13,
+  fontWeight: 500,
+  color: "#6b7280",
+  transition: "all 180ms ease",
+  fontFamily: "inherit",
 };
 
 const tabActiveStyle = {
   background: "#fff",
-  borderColor: "#999",
-  fontWeight: 700,
+  borderColor: "#e5e7eb",
+  color: "#1a1d23",
+  fontWeight: 600,
+  boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
 };
 
 const excelTable = {
   width: "100%",
-  tableLayout: "auto", // ❗ เปลี่ยนจาก fixed → auto
+  tableLayout: "auto",
   borderCollapse: "collapse",
   fontSize: 13,
 };
@@ -2810,61 +2905,79 @@ const excelTable = {
 const excelTh = {
   position: "sticky",
   top: 0,
-  background: "#f3f3f3",
-  border: "1px solid #e1e1e1",
-  padding: "8px 10px",
+  background: "#f5f6f8",
+  border: "1px solid #e5e7eb",
+  padding: "10px 12px",
   textAlign: "left",
+  fontWeight: 600,
+  fontSize: 12,
+  color: "#000",
+  textTransform: "uppercase",
+  letterSpacing: "0.4px",
 };
 
 const excelTd = {
-  border: "1px solid #eaeaea",
-  padding: "8px 10px",
+  border: "1px solid #e5e7eb",
+  padding: "10px 12px",
   verticalAlign: "top",
   wordBreak: "break-word",
   cursor: "text",
+  fontSize: 13,
+  color: "#000",
+  transition: "background 120ms ease",
 };
 
 const excelTdEditing = {
-  outline: "2px solid rgba(11,95,255,0.35)",
+  outline: "2px solid rgba(37, 99, 235, 0.4)",
   outlineOffset: "-2px",
+  background: "rgba(37, 99, 235, 0.02)",
 };
 
 const excelTdDirty = {
-  background: "rgba(255, 229, 100, 0.20)",
+  background: "rgba(217, 119, 6, 0.06)",
 };
 
 const cellInputStyle = {
   width: "100%",
   minWidth: 120,
-  height: 40, // ✅ ใส่ตรงนี้ได้เลยแทนใส่เฉพาะจุด
-  border: "1px solid #ddd",
-  borderRadius: 12,
+  height: 38,
+  border: "1px solid #e5e7eb",
+  borderRadius: 8,
   padding: "0 12px",
   fontSize: 13,
   outline: "none",
   background: "#fff",
+  color: "#1a1d23",
+  fontFamily: "inherit",
+  transition: "border-color 180ms ease, box-shadow 180ms ease",
 };
 
 const selectStyle = {
   width: "100%",
-  border: "1px solid #ddd",
-  borderRadius: 10,
-  padding: "8px 10px",
+  border: "1px solid #e5e7eb",
+  borderRadius: 8,
+  padding: "8px 12px",
   background: "#fff",
+  fontSize: 13,
+  color: "#1a1d23",
+  fontFamily: "inherit",
 };
 
 const selectSmall = {
-  border: "1px solid #ddd",
-  borderRadius: 10,
-  padding: "6px 8px",
+  border: "1px solid #e5e7eb",
+  borderRadius: 8,
+  padding: "6px 10px",
   background: "#fff",
+  fontSize: 13,
+  color: "#374151",
+  fontFamily: "inherit",
 };
 
 const successIconWrap = {
   position: "relative",
   width: 72,
   height: 72,
-  margin: "4px auto 10px",
+  margin: "4px auto 12px",
   display: "grid",
   placeItems: "center",
 };
@@ -2873,10 +2986,10 @@ const successCircle = {
   width: 56,
   height: 56,
   borderRadius: "50%",
-  border: "3px solid rgba(0,0,0,0.10)",
+  border: "3px solid rgba(5, 150, 105, 0.15)",
   display: "grid",
   placeItems: "center",
-  background: "rgba(0,0,0,0.02)",
+  background: "rgba(5, 150, 105, 0.05)",
   animation: "popIn 160ms ease-out",
 };
 
@@ -2884,6 +2997,7 @@ const successCheck = {
   fontSize: 28,
   fontWeight: 900,
   lineHeight: "28px",
+  color: "#059669",
   animation: "checkPop 420ms cubic-bezier(.2,1.4,.3,1) forwards",
   transform: "scale(0.6)",
   opacity: 0,
@@ -2932,13 +3046,13 @@ const CuteSuccessOverlay = ({
             display: "flex",
             alignItems: "center",
             gap: 10,
-            padding: "10px 12px",
-            borderRadius: 14,
-            background: "rgba(255,255,255,0.92)",
-            border: "1px solid rgba(0,0,0,0.10)",
-            boxShadow: "0 10px 28px rgba(0,0,0,0.12)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: "rgba(255,255,255,0.95)",
+            border: "1px solid #e5e7eb",
+            boxShadow: "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
           }}
         >
           <div
@@ -2946,16 +3060,19 @@ const CuteSuccessOverlay = ({
               width: 22,
               height: 22,
               borderRadius: 999,
-              border: "2px solid rgba(0,0,0,0.10)",
+              background: "rgba(5,150,105,0.1)",
+              border: "1.5px solid rgba(5,150,105,0.25)",
               display: "grid",
               placeItems: "center",
-              fontWeight: 900,
+              fontWeight: 800,
+              fontSize: 12,
+              color: "#059669",
             }}
           >
             ✓
           </div>
 
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#111" }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d23" }}>
             {text}
           </div>
 
@@ -2964,12 +3081,15 @@ const CuteSuccessOverlay = ({
             onClick={() => onClose?.()}
             style={{
               marginLeft: 6,
-              border: "1px solid #ddd",
+              border: "1px solid #e5e7eb",
               background: "#fff",
-              borderRadius: 10,
-              padding: "6px 10px",
+              borderRadius: 8,
+              padding: "5px 10px",
               cursor: "pointer",
               fontSize: 12,
+              fontWeight: 500,
+              color: "#374151",
+              fontFamily: "inherit",
             }}
           >
             ปิด
@@ -3026,16 +3146,24 @@ const CuteSuccessOverlay = ({
 const statusPill = (status) => {
   const base = {
     display: "inline-block",
-    padding: "3px 8px",
+    padding: "3px 10px",
     borderRadius: 999,
-    fontSize: 12,
-    border: "1px solid #ddd",
-    background: "#fff",
+    fontSize: 11,
+    fontWeight: 600,
+    letterSpacing: "0.3px",
+    textTransform: "uppercase",
+    border: "1px solid #e5e7eb",
+    background: "#f9fafb",
+    color: "#6b7280",
   };
-  if (status === "approved") return { ...base, borderColor: "#1a7f37" };
-  if (status === "rejected") return { ...base, borderColor: "#b42318" };
-  if (status === "edited") return { ...base, borderColor: "#0b5fff" };
-  if (status === "pending") return { ...base, borderColor: "#999" };
+  if (status === "approved")
+    return { ...base, borderColor: "rgba(5,150,105,0.2)", background: "rgba(5,150,105,0.08)", color: "#059669" };
+  if (status === "rejected")
+    return { ...base, borderColor: "rgba(220,38,38,0.2)", background: "rgba(220,38,38,0.06)", color: "#dc2626" };
+  if (status === "edited")
+    return { ...base, borderColor: "rgba(37,99,235,0.2)", background: "rgba(37,99,235,0.06)", color: "#2563eb" };
+  if (status === "pending")
+    return { ...base, borderColor: "rgba(156,163,175,0.3)", background: "rgba(156,163,175,0.08)", color: "#6b7280" };
   return base;
 };
 
@@ -3043,12 +3171,16 @@ const excelHeaderTh = {
   position: "sticky",
   top: 0,
   zIndex: 2,
-  background: "#eaeaea",
+  background: "#f5f6f8",
   color: "#000",
-  border: "1px solid #ddd",
-  padding: "6px 10px",
+  border: "1px solid #e5e7eb",
+  padding: "8px 12px",
   textAlign: "left",
   whiteSpace: "nowrap",
+  fontWeight: 600,
+  fontSize: 12,
+  textTransform: "uppercase",
+  letterSpacing: "0.4px",
 };
 
 const excelHeaderCell = {
@@ -3064,11 +3196,12 @@ const excelFilterIcon = {
   height: 18,
   alignItems: "center",
   justifyContent: "center",
-  border: "1px solid rgba(0,0,0,0.25)",
+  border: "1px solid #ccc",
   borderRadius: 4,
   background: "#fff",
-  fontSize: 12,
-  lineHeight: "12px",
+  fontSize: 10,
+  lineHeight: "10px",
+  color: "#000",
 };
 
 const CuteLoadingOverlay = ({
@@ -3093,26 +3226,26 @@ const CuteLoadingOverlay = ({
             display: "flex",
             alignItems: "center",
             gap: 10,
-            padding: "14px 18px",
-            borderRadius: 14,
-            background: "rgba(255,255,255,0.92)",
-            border: "1px solid rgba(0,0,0,0.10)",
-            boxShadow: "0 10px 28px rgba(0,0,0,0.12)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
+            padding: "12px 16px",
+            borderRadius: 12,
+            background: "rgba(255,255,255,0.95)",
+            border: "1px solid #e5e7eb",
+            boxShadow: "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
           }}
         >
           <div
             style={{
-              width: 32,
-              height: 32,
+              width: 28,
+              height: 28,
               borderRadius: "50%",
-              border: "3px solid rgba(0,0,0,0.12)",
-              borderTopColor: "rgba(0,0,0,0.85)",
+              border: "2.5px solid #e5e7eb",
+              borderTopColor: "#2563eb",
               animation: "spin 0.9s linear infinite",
             }}
           />
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#111" }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d23" }}>
             {text}
           </div>
 
