@@ -1390,4 +1390,106 @@ router.get("/:sheetId/export", async (req, res) => {
   }
 });
 
+// POST /api/sheets/:adjSheetId/adj/add
+router.post("/:adjSheetId/adj/add", async (req, res) => {
+  const adjSheetId = Number(req.params.adjSheetId);
+  const {
+    account_code,
+    account_name,
+    wp_ref,
+    bs_debit = 0,
+    bs_credit = 0,
+    is_debit = 0,
+    is_credit = 0,
+    note,
+    entry_group,
+    lead_sheet_id
+  } = req.body;
+
+  if (!adjSheetId || !lead_sheet_id)
+    return res.status(400).json({ message: "adjSheetId & lead_sheet_id required" });
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    // 1️⃣ Insert ADJ row
+    const [[mx]] = await conn.query(
+      `SELECT COALESCE(MAX(row_index), -1) AS max_idx
+       FROM excel_rows
+       WHERE sheet_id=?`,
+      [adjSheetId]
+    );
+    const row_index = (mx?.max_idx ?? -1) + 1;
+
+    const rowData = {
+      "Account code": account_code,
+      "Account name": account_name,
+      "W/P ref.": wp_ref || "",
+      "BS Debit": Number(bs_debit),
+      "BS Credit": Number(bs_credit),
+      "IS Debit": Number(is_debit),
+      "IS Credit": Number(is_credit),
+      "Note/Description": note || "",
+      "Entry Group": entry_group || ""
+    };
+
+    await conn.query(
+      `INSERT INTO excel_rows (sheet_id, row_index, row_data)
+       VALUES (?, ?, ?)`,
+      [adjSheetId, row_index, JSON.stringify(rowData)]
+    );
+
+    // 2️⃣ Calculate total ADJ for that account
+    const [rows] = await conn.query(
+      `
+      SELECT
+        SUM(
+          (IFNULL(JSON_EXTRACT(row_data,'$."BS Debit"'),0) -
+           IFNULL(JSON_EXTRACT(row_data,'$."BS Credit"'),0))
+          +
+          (IFNULL(JSON_EXTRACT(row_data,'$."IS Debit"'),0) -
+           IFNULL(JSON_EXTRACT(row_data,'$."IS Credit"'),0))
+        ) AS total_adj
+      FROM excel_rows
+      WHERE sheet_id=? 
+      AND JSON_UNQUOTE(JSON_EXTRACT(row_data,'$."Account code"'))=?
+      `,
+      [adjSheetId, account_code]
+    );
+
+    const totalAdj = Number(rows[0]?.total_adj || 0);
+
+    // 3️⃣ Update Lead sheet
+    await conn.query(
+      `
+      UPDATE excel_rows
+      SET row_data = JSON_SET(
+          row_data,
+          '$."ADJ"', ?,
+          '$."PY(Final)"',
+          (IFNULL(JSON_EXTRACT(row_data,'$."PY"'),0) + ?)
+      )
+      WHERE sheet_id=?
+      AND JSON_UNQUOTE(JSON_EXTRACT(row_data,'$."Account code"'))=?
+      `,
+      [totalAdj, totalAdj, lead_sheet_id, account_code]
+    );
+
+    await conn.commit();
+    return res.json({
+      message: "ADJ added & Lead recalculated",
+      account_code,
+      total_adj: totalAdj
+    });
+
+  } catch (err) {
+    await conn.rollback();
+    return res.status(500).json({ message: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+
 module.exports = router;
