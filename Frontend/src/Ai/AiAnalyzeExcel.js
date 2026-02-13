@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef, memo } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
@@ -10,13 +10,296 @@ import FinancialStatementPreview, { generateBalanceSheetPDF } from './FinancialS
 // ===== CONFIG =====
 const API_BASE_URL = `${process.env.REACT_APP_API_URL}/api`;
 
-
 // สร้าง axios instance แยก (ไม่แก้ defaults global)
 const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
 const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
+
+const AdjRowModal = ({
+  open,
+  onClose,
+  adjAccountsLoading,
+  adjAccountsError,
+  adjAccountSearch,
+  setAdjAccountSearch,
+  adjAccounts,
+  selectedAdjAccount,
+  setSelectedAdjAccount,
+  onAddRow,
+  rowsLoading,
+  btn,
+  btnPrimary,
+  cellInputStyle,
+}) => {
+  const [openList, setOpenList] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState(-1);
+
+  const boxRef = useRef(null);   // กล่อง input+dropdown
+  const modalRef = useRef(null); // กล่อง modal ทั้งก้อน
+
+  // ✅ คลิกนอก "dropdown" ให้ปิด dropdown
+  useEffect(() => {
+    const onDown = (e) => {
+      if (!boxRef.current) return;
+      if (!boxRef.current.contains(e.target)) {
+        setOpenList(false);
+        setHighlightIndex(-1);
+      }
+    };
+
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  // ✅ คลิกนอก "modal" ให้ปิด modal (ใช้ capture กัน stopPropagation)
+  useEffect(() => {
+    if (!open) return;
+
+    const onDownOutsideModal = (e) => {
+      if (!modalRef.current) return;
+      if (!modalRef.current.contains(e.target)) {
+        onClose?.();
+      }
+    };
+
+    document.addEventListener("mousedown", onDownOutsideModal, true);
+    return () => document.removeEventListener("mousedown", onDownOutsideModal, true);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const q = adjAccountSearch.trim().toLowerCase();
+
+  const filtered = (Array.isArray(adjAccounts) ? adjAccounts : [])
+    .filter((a) => {
+      if (!q) return true;
+
+      const code = String(a.account_code || "").toLowerCase();
+      const name = String(a.account_name || "").toLowerCase();
+
+      // ✅ match แบบ “ขึ้นต้นด้วย”
+      return code.startsWith(q) || name.startsWith(q);
+    })
+    .slice(0, 500);
+
+  const pick = (a) => {
+    setSelectedAdjAccount({ account_code: a.account_code, account_name: a.account_name });
+    setAdjAccountSearch(`${a.account_code} - ${a.account_name}`);
+    setOpenList(false);
+    setHighlightIndex(-1);
+  };
+
+  const clearPick = () => {
+    setSelectedAdjAccount(null);
+    setHighlightIndex(-1);
+  };
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.45)",
+        zIndex: 100000,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+      }}
+    >
+      <div
+        ref={modalRef}   // ✅ สำคัญ: ผูก ref ที่กรอบ modal
+        style={{
+          width: "min(860px, 96vw)",
+          height: 500,
+          background: "#fff",
+          borderRadius: 14,
+          border: "1px solid #e5e7eb",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            padding: "14px 16px",
+            borderBottom: "1px solid #eee",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <div style={{ fontWeight: 800 }}>➕ เพิ่มแถว ADJ (เลือกจากชีท Input)</div>
+          <button type="button" style={btn} onClick={onClose}>
+            ปิด
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{
+          padding: 16,
+          flex: 1,
+          overflowY: "auto",
+        }}>
+          <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 10 }}>
+            พิมพ์ค้นหา code / name แล้วเลือกจากรายการ จากนั้นกด “เพิ่มแถว”
+          </div>
+
+          <div ref={boxRef} style={{ position: "relative" }}>
+            <input
+              value={adjAccountSearch}
+              onChange={(e) => {
+                setAdjAccountSearch(e.target.value);
+                clearPick();
+                setOpenList(true);
+              }}
+              onFocus={() => setOpenList(true)}
+              onClick={() => setOpenList(true)}
+              onKeyDown={(e) => {
+                if (!openList) return;
+
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setHighlightIndex((i) => Math.min(i + 1, filtered.length - 1));
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setHighlightIndex((i) => Math.max(i - 1, 0));
+                }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const idx = highlightIndex >= 0 ? highlightIndex : 0;
+                  if (filtered[idx]) pick(filtered[idx]);
+                }
+                if (e.key === "Escape") {
+                  setOpenList(false);
+                }
+              }}
+              placeholder={adjAccountsLoading ? "กำลังโหลด Account..." : "ค้นหา code / name แล้วเลือกจากรายการ"}
+              style={{ ...cellInputStyle, height: 40 }}
+              disabled={adjAccountsLoading}
+            />
+
+            {openList && !adjAccountsLoading && (
+              <div
+                style={{
+                  position: "absolute",
+                  zIndex: 30000,
+                  left: 0,
+                  right: 0,
+                  background: "#fff",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: 10,
+                  maxHeight: 300,
+                  overflowY: "auto",
+                  marginTop: 6,
+                  boxShadow: "0 14px 30px rgba(0,0,0,0.10)",
+                }}
+              >
+                {filtered.length === 0 ? (
+                  <div style={{ padding: 10, fontSize: 12, color: "#6b7280" }}>ไม่พบรายการ</div>
+                ) : (
+                  filtered.map((a, idx) => (
+                    <div
+                      key={`${a.account_code}-${idx}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(a)}
+                      style={{
+                        padding: "10px 12px",
+                        cursor: "pointer",
+                        background: idx === highlightIndex ? "rgba(37,99,235,0.08)" : "#fff",
+                        borderBottom: "1px solid #f3f4f6",
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>
+                        {a.account_code}{" "}
+                        <span style={{ fontWeight: 500, color: "#6b7280" }}>- {a.account_name}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {selectedAdjAccount && (
+            <div style={{ marginTop: 10, fontSize: 12, color: "#374151" }}>
+              เลือกแล้ว: <b>{selectedAdjAccount.account_code}</b> - {selectedAdjAccount.account_name}
+            </div>
+          )}
+
+          {adjAccountsError && (
+            <div style={{ color: "#dc2626", fontSize: 12, marginTop: 10 }}>
+              {adjAccountsError}
+            </div>
+          )}
+
+          {/* <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              style={btnPrimary}
+              disabled={!selectedAdjAccount || rowsLoading || adjAccountsLoading}
+              onClick={onAddRow}
+            >
+              {rowsLoading ? "กำลังเพิ่ม..." : "เพิ่มแถว"}
+            </button>
+
+            <button
+              type="button"
+              style={btn}
+              onClick={() => {
+                setAdjAccountSearch("");
+                setSelectedAdjAccount(null);
+                setOpenList(true);
+                setHighlightIndex(-1);
+              }}
+            >
+              ล้าง
+            </button>
+          </div> */}
+        </div>
+        <div
+          style={{
+            padding: "14px 16px",
+            borderTop: "1px solid #eee",
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
+        >
+          <button
+            type="button"
+            style={btn}
+            onClick={() => {
+              setAdjAccountSearch("");
+              setSelectedAdjAccount(null);
+              setOpenList(false);
+              setHighlightIndex(-1);
+            }}
+          >
+            ล้าง
+          </button>
+
+          <button
+            type="button"
+            style={btnPrimary}
+            disabled={!selectedAdjAccount || rowsLoading || adjAccountsLoading}
+            onClick={onAddRow}
+          >
+            {rowsLoading ? "กำลังเพิ่ม..." : "เพิ่มแถว"}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
 
 const sheetSummaryText = (sheet) => {
   if (!sheet) return "ไม่พบชีท";
@@ -98,9 +381,6 @@ const LeadGroupReviewPage = () => {
 
   const minimizedDuringWorkRef = useRef(false);
 
-  // const [isPreviewMode, setIsPreviewMode] = useState(false);
-  // const [financialData, setFinancialData] = useState(null);
-
   // ===== QUEUE COLLAPSE =====
   const [queueCollapsed, setQueueCollapsed] = useState(false);
 
@@ -142,13 +422,156 @@ const LeadGroupReviewPage = () => {
 
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
 
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
 
-  // const showSuccess = (text, ms = 1200) => {
-  //   setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
-  //   window.setTimeout(() => setSuccessOverlay(null), ms);
-  // };
+  // ===== ADJ (dropdown accounts from Input sheet) =====
+  const [adjAccounts, setAdjAccounts] = useState([]);
+  const [adjAccountsLoading, setAdjAccountsLoading] = useState(false);
+  const [adjAccountsError, setAdjAccountsError] = useState("");
+  const [adjAccountSearch, setAdjAccountSearch] = useState("");
+  const [selectedAdjAccount, setSelectedAdjAccount] = useState(null);
+  // selectedAdjAccount: { account_code, account_name }
 
+  // ===== ADJ MODAL =====
+  const [showAdjModal, setShowAdjModal] = useState(false);
+
+  const activeSheet = useMemo(() => {
+    if (!activeSheetId) return null;
+    return sheets.find((s) => Number(s.id) === Number(activeSheetId)) || null;
+  }, [sheets, activeSheetId]);
+
+  const isAdjSheet = useMemo(() => {
+    return String(activeSheet?.sheet_name || "").toUpperCase() === "ADJ";
+  }, [activeSheet]);
+
+  const groupOptions = useMemo(() => {
+    return (groups || []).map(g => ({
+      value: g.group_code,           // หรือ g.id ก็ได้ แต่แนะนำใช้ code เป็น value
+      code: g.group_code,
+      name: g.group_name,
+      label: `${g.group_code} - ${g.group_name}`, // ใช้ช่วย search
+    }));
+  }, [groups]);
+
+  const groupByCode = useMemo(() => {
+    const m = new Map();
+    (groups || []).forEach(g => m.set(String(g.group_code || "").trim(), g));
+    return m;
+  }, [groups]);
+
+  const groupByName = useMemo(() => {
+    const m = new Map();
+    (groups || []).forEach(g => m.set(String(g.group_name || "").trim(), g));
+    return m;
+  }, [groups]);
+
+  const isLeadSheet = useMemo(() => {
+    const s = sheets?.find(x => x.id === activeSheetId);
+    const name = (s?.sheet_name || "").toLowerCase();
+    return name === "lead" || name.includes("lead");  // ปรับได้ตามจริง
+  }, [sheets, activeSheetId]);
+
+
+  const fetchInputAccountsForAdj = async (fileId) => {
+    if (!fileId) return;
+
+    try {
+      setAdjAccountsLoading(true);
+      setAdjAccountsError("");
+
+      const res = await api.get(`/adj/files/${fileId}/input/accounts`, {
+        headers: getAuthHeader(),
+      });
+
+      console.log("Fetched ADJ input accounts:", res.data);
+
+      // ✅ ต้องดึงจาก res.data.accounts
+      const list = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
+
+      const normalized = list
+        .map((it) => ({
+          account_code: (it.account_code ?? it["Account code"] ?? "").toString().trim(),
+          account_name: (it.account_name ?? it["Account name"] ?? "").toString().trim(),
+        }))
+        .filter((x) => x.account_code); // แนะนำให้ต้องมี code
+
+      setAdjAccounts(normalized);
+    } catch (e) {
+      console.error(e);
+      setAdjAccountsError("โหลด Account จากชีท Input ไม่สำเร็จ");
+      setAdjAccounts([]);
+    } finally {
+      setAdjAccountsLoading(false);
+    }
+  };
+  useEffect(() => {
+    (async () => {
+      try {
+        const g = await fetchGroups();
+        setGroups(g);
+      } catch (err) {
+        console.error("fetchGroups error:", err);
+        setGroups([]);
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    // ถ้าเปลี่ยนไปชีทอื่น ให้ปิด modal อัตโนมัติ
+    if (!isAdjSheet) setShowAdjModal(false);
+  }, [isAdjSheet]);
+
+  useEffect(() => {
+    // ...ของเดิม
+    if (selectedFileId) fetchInputAccountsForAdj(selectedFileId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFileId]);
+
+  useEffect(() => {
+    if (!selectedFileId) return;
+    if ((activeSheet?.sheet_name || "").toUpperCase() === "ADJ") {
+      fetchInputAccountsForAdj(selectedFileId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSheetId]);
+
+  const addAdjRowFromDropdown = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    if ((activeSheet?.sheet_name || "").toUpperCase() !== "ADJ") return;
+
+    if (!selectedAdjAccount?.account_code && !selectedAdjAccount?.account_name) {
+      return alert("กรุณาเลือก Account ก่อน");
+    }
+
+    try {
+      setRowsLoading(true);
+      setError("");
+
+      const payload = {
+        row_data: {
+          "Account code": selectedAdjAccount.account_code,
+          "Account name": selectedAdjAccount.account_name,
+          // คุณจะใส่ field เพิ่มของ ADJ ได้ทีหลัง เช่น "ADJ", "Note", ฯลฯ
+        },
+      };
+
+      await api.post(`/sheets/${activeSheetId}/rows`, payload, {
+        headers: getAuthHeader(),
+      });
+
+      // refresh ตาราง + meta
+      await fetchSheetRows(activeSheetId, 1, rowsLimit);
+      await fetchSheets(selectedFileId);
+
+      // reset selection
+      setSelectedAdjAccount(null);
+      setAdjAccountSearch("");
+    } catch (e) {
+      console.error(e);
+      setError("เพิ่มแถว ADJ ไม่สำเร็จ");
+    } finally {
+      setRowsLoading(false);
+    }
+  };
 
 
   const handlePrintFinancialPDF = async () => {
@@ -193,14 +616,7 @@ const LeadGroupReviewPage = () => {
 
   const closeSuccess = () => setSuccessOverlay(null);
 
-  // const [expandedReasons, setExpandedReasons] = useState({});
 
-  // const toggleReason = (id) => {
-  //   setExpandedReasons((prev) => ({
-  //     ...prev,
-  //     [id]: !prev[id],
-  //   }));
-  // };
 
   const createSheet = async () => {
     if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
@@ -503,8 +919,6 @@ const LeadGroupReviewPage = () => {
       setLoading(false);
     }
   };
-
-
 
   useEffect(() => {
     (async () => {
@@ -917,11 +1331,6 @@ const LeadGroupReviewPage = () => {
     }
   };
 
-  const activeSheet = useMemo(() => {
-    if (!activeSheetId) return null;
-    return sheets.find((s) => Number(s.id) === Number(activeSheetId)) || null;
-  }, [sheets, activeSheetId]);
-
   // ===== COLUMNS =====
   const fetchColumns = async (sheetId) => {
     if (!sheetId) return;
@@ -1193,6 +1602,44 @@ const LeadGroupReviewPage = () => {
       setError("บันทึก cell ไม่สำเร็จ");
     } finally {
       cancelEditCell();
+    }
+  };
+
+  const patchRowCells = async (sheetId, rowIndex, updates) => {
+    await api.patch(
+      `/sheets/${sheetId}/rows/${rowIndex}/cells`,
+      { updates },
+      { headers: getAuthHeader() }
+    );
+  };
+
+  // อัปเดต GROUP + GROUP NAME พร้อมกัน
+  const applyGroupPairToRow = async (rowIndex, pickedGroup) => {
+    if (!activeSheetId || !pickedGroup) return;
+
+    const updates = {
+      GROUP: pickedGroup.group_code,
+      "GROUP NAME": pickedGroup.group_name,
+    };
+
+    // 1) optimistic update บนหน้า (เร็ว)
+    setSheetRows(prev =>
+      prev.map(r => {
+        if (r.row_index !== rowIndex) return r;
+        return {
+          ...r,
+          row_data: { ...(r.row_data || {}), ...updates },
+        };
+      })
+    );
+
+    // 2) ยิง backend
+    try {
+      await patchRowCells(activeSheetId, rowIndex, updates);
+    } catch (e) {
+      console.error(e);
+      // ถ้าจะชัวร์: reload rows กลับมาก็ได้
+      // await fetchSheetRows(activeSheetId, page, rowsLimit);
     }
   };
 
@@ -1488,6 +1935,7 @@ const LeadGroupReviewPage = () => {
     );
   };
 
+
   return (
     <div
       style={{
@@ -1677,6 +2125,68 @@ const LeadGroupReviewPage = () => {
                 {filesLoading ? "กำลังรีเฟรช..." : "รีเฟรช"}
               </button>
 
+              {/* {(activeSheet?.sheet_name || "").toUpperCase() === "ADJ" && (
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <input
+                    value={adjAccountSearch}
+                    onChange={(e) => setAdjAccountSearch(e.target.value)}
+                    placeholder={adjAccountsLoading ? "กำลังโหลด Account..." : "ค้นหา Account code/name"}
+                    style={{ ...cellInputStyle, minWidth: 220 }}
+                    disabled={adjAccountsLoading}
+                  />
+
+                  <select
+                    value={
+                      selectedAdjAccount
+                        ? `${selectedAdjAccount.account_code}||${selectedAdjAccount.account_name}`
+                        : ""
+                    }
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (!v) return setSelectedAdjAccount(null);
+                      const [account_code, account_name] = v.split("||");
+                      setSelectedAdjAccount({ account_code, account_name });
+                    }}
+                    style={{ ...selectSmall, minWidth: 320 }}
+                    disabled={adjAccountsLoading}
+                  >
+                    <option value="">-- เลือก Account จากชีท Input --</option>
+                    {adjAccounts
+                      .filter((a) => {
+                        const q = adjAccountSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          String(a.account_code || "").toLowerCase().includes(q) ||
+                          String(a.account_name || "").toLowerCase().includes(q)
+                        );
+                      })
+                      .slice(0, 500) // กันหนักเกิน
+                      .map((a, idx) => (
+                        <option
+                          key={`${a.account_code}-${idx}`}
+                          value={`${a.account_code}||${a.account_name}`}
+                        >
+                          {a.account_code} - {a.account_name}
+                        </option>
+                      ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    style={btnPrimary}
+                    disabled={rowsLoading || adjAccountsLoading}
+                    onClick={addAdjRowFromDropdown}
+                    title="เพิ่มแถวลงชีท ADJ โดยดึง Account code/name จากชีท Input"
+                  >
+                    + เพิ่มแถว ADJ
+                  </button>
+
+                  {adjAccountsError && (
+                    <div style={{ color: "#dc2626", fontSize: 12 }}>{adjAccountsError}</div>
+                  )}
+                </div>
+              )} */}
+
               <button
                 style={btnDanger}
                 onClick={deleteSelectedFile}
@@ -1700,6 +2210,24 @@ const LeadGroupReviewPage = () => {
             )}
           </div>
         </div>
+
+        <AdjRowModal
+          open={showAdjModal && isAdjSheet}
+          onClose={() => setShowAdjModal(false)}
+          adjAccountsLoading={adjAccountsLoading}
+          adjAccountsError={adjAccountsError}
+          adjAccountSearch={adjAccountSearch}
+          setAdjAccountSearch={setAdjAccountSearch}
+          adjAccounts={adjAccounts}
+          selectedAdjAccount={selectedAdjAccount}
+          setSelectedAdjAccount={setSelectedAdjAccount}
+          rowsLoading={rowsLoading}
+          onAddRow={addAdjRowFromDropdown}
+          btn={btn}
+          btnPrimary={btnPrimary}
+          cellInputStyle={cellInputStyle}
+        />
+
 
         {/* ===== SHEET TABS ===== */}
         <div style={{ ...panelStyle, marginTop: 16 }}>
@@ -2024,6 +2552,18 @@ const LeadGroupReviewPage = () => {
                   >
                     {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
                   </button>
+
+                  {isAdjSheet && (
+                    <button
+                      type="button"
+                      style={btnPrimary}
+                      disabled={!activeSheetId || adjAccountsLoading}
+                      onClick={() => setShowAdjModal(true)}
+                      title="เปิดหน้าต่างเพิ่มแถว ADJ"
+                    >
+                      ➕ เพิ่ม Row (ADJ)
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -2889,10 +3429,10 @@ const tabStyle = {
 
 const tabActiveStyle = {
   background: "#fff",
-  borderColor: "#e5e7eb",
+  // borderColor: "#e5e7eb",
   color: "#1a1d23",
   fontWeight: 600,
-  boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+  boxShadow: "0 1.5px 1px rgb(3, 239, 74)",
 };
 
 const excelTable = {

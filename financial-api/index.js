@@ -345,6 +345,12 @@ const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
 const regisItemsRoutes = require("./routes/regisItems");
 
+
+//ADJ
+const adjRouter = require('./routes/financialStatementAdj');
+
+app.use('/api/adj', adjRouter);
+
 //AILeadreviewqueue
 const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
 

@@ -4,6 +4,205 @@ const pool = require("../db");
 const ExcelJS = require("exceljs");
 const db = pool.promise();
 
+// adj helper //
+
+async function recomputeSumLeadFromLead(conn, fileId) {
+  // ✅ Sum Lead อาจยังไม่มี
+  const leadSheetId = await getSheetId(conn, fileId, "Lead");
+  const sumLeadSheetId = await getSheetId(conn, fileId, "Sum Lead");
+  if (!leadSheetId || !sumLeadSheetId) {
+    return { ok: false, skipped: true, reason: "missing_lead_or_sumlead", leadSheetId, sumLeadSheetId };
+  }
+
+  // 1) อ่าน Lead ทั้งหมด
+  const [leadRows] = await conn.query(
+    `SELECT row_data FROM excel_rows WHERE sheet_id=?`,
+    [leadSheetId]
+  );
+
+  // 2) group + sum
+  const map = new Map();
+  for (const r of leadRows) {
+    const d = safeParse(r.row_data) || {};
+    const group = String(d?.["Group"] ?? "").trim();
+    if (!group) continue;
+
+    const groupName = String(d?.["Group Name"] ?? "").trim();
+
+    const yp1 = n(d?.["YP1"]);
+    const yp2 = n(d?.["YP2"]);
+    const py = n(d?.["PY"]);
+    const adj = n(d?.["ADJ"]);
+
+    // ถ้าไม่มี PY(Final) ให้คำนวณจาก PY + ADJ
+    const pyFinal = (d?.["PY(Final)"] !== undefined && d?.["PY(Final)"] !== null)
+      ? n(d?.["PY(Final)"])
+      : (py + adj);
+
+    if (!map.has(group)) {
+      map.set(group, {
+        "Group": group,
+        "Group Name": groupName,
+        "Sum of YP1": 0,
+        "Sum of YP2": 0,
+        "Sum of PY": 0,
+        "Sum of ADJ": 0,
+        "Sum of PY(Final)": 0,
+      });
+    }
+
+    const agg = map.get(group);
+
+    // เก็บชื่อกลุ่ม ถ้ามีอันใหม่มาแล้วเดิมว่าง
+    if (!agg["Group Name"] && groupName) agg["Group Name"] = groupName;
+
+    agg["Sum of YP1"] += yp1;
+    agg["Sum of YP2"] += yp2;
+    agg["Sum of PY"] += py;
+    agg["Sum of ADJ"] += adj;
+    agg["Sum of PY(Final)"] += pyFinal;
+  }
+
+  // 3) replace rows ใน Sum Lead (ง่ายสุด = ลบแล้ว insert ใหม่)
+  const items = Array.from(map.values()).sort((a, b) => String(a["Group"]).localeCompare(String(b["Group"])));
+
+  await conn.query(`DELETE FROM excel_rows WHERE sheet_id=?`, [sumLeadSheetId]);
+
+  for (let i = 0; i < items.length; i++) {
+    // ปัดทศนิยมให้เรียบร้อย
+    const rowObj = {
+      ...items[i],
+      "Sum of YP1": Number(items[i]["Sum of YP1"].toFixed(2)),
+      "Sum of YP2": Number(items[i]["Sum of YP2"].toFixed(2)),
+      "Sum of PY": Number(items[i]["Sum of PY"].toFixed(2)),
+      "Sum of ADJ": Number(items[i]["Sum of ADJ"].toFixed(2)),
+      "Sum of PY(Final)": Number(items[i]["Sum of PY(Final)"].toFixed(2)),
+    };
+
+    await conn.query(
+      `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES (?, ?, ?)`,
+      [sumLeadSheetId, i, JSON.stringify(rowObj)]
+    );
+  }
+
+  await conn.query(`UPDATE excel_sheets SET row_count=? WHERE id=?`, [items.length, sumLeadSheetId]);
+
+  return { ok: true, skipped: false, leadSheetId, sumLeadSheetId, groups: items.length };
+}
+
+
+function n(v) {
+  if (v === null || v === undefined) return 0;
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  const s = String(v).replace(/,/g, "").trim();
+  if (!s || s === "-" || s === "–") return 0;
+  const num = Number(s);
+  return Number.isFinite(num) ? num : 0;
+}
+
+
+async function getSheetId(conn, fileId, sheetName) {
+  const [rows] = await conn.query(
+    `SELECT id FROM excel_sheets WHERE file_id=? AND sheet_name=? LIMIT 1`,
+    [fileId, sheetName]
+  );
+  return rows?.[0]?.id || null;
+}
+
+
+function safeParse(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "object") return v; // ถ้าเป็น object อยู่แล้ว
+  try {
+    return JSON.parse(v);
+  } catch {
+    return null;
+  }
+}
+
+async function syncLeadForAccount(conn, fileId, accountCode) {
+  accountCode = String(accountCode || "").trim();
+  if (!accountCode) return { ok: false, reason: "empty_account_code" };
+
+  const leadSheetId = await getSheetId(conn, fileId, "Lead");
+  const adjSheetId  = await getSheetId(conn, fileId, "ADJ");
+  if (!leadSheetId || !adjSheetId) return { ok: false, reason: "missing_lead_or_adj" };
+
+  const [adjRows] = await conn.query(
+    `SELECT row_data FROM excel_rows WHERE sheet_id=?`,
+    [adjSheetId]
+  );
+
+  let sumAdj = 0;
+  for (const r of adjRows) {
+    const d = safeParse(r.row_data);
+    if (!d) continue;
+    const code = String(d?.["Account code"] ?? "").trim();
+    if (code !== accountCode) continue;
+
+    const bsDr = n(d?.["BS Debit"]);
+    const bsCr = n(d?.["BS Credit"]);
+    const isDr = n(d?.["IS Debit"]);
+    const isCr = n(d?.["IS Credit"]);
+
+    sumAdj += (bsDr + isDr) - (bsCr + isCr);
+  }
+
+  // หา row ใน Lead ที่ Account code ตรงกัน
+  const [leadRows] = await conn.query(
+    `SELECT id, row_data
+     FROM excel_rows
+     WHERE sheet_id=?
+       AND JSON_UNQUOTE(JSON_EXTRACT(row_data,'$."Account code"')) = ?
+     LIMIT 1`,
+    [leadSheetId, accountCode]
+  );
+  if (!leadRows.length) return { ok: false, reason: "lead_row_not_found", sumAdj };
+
+  const leadRowId = leadRows[0].id;
+  const ld = safeParse(leadRows[0].row_data) || {};
+  const py = n(ld?.["PY"]);
+  const pyFinal = py + sumAdj;
+
+  await conn.query(
+    `UPDATE excel_rows
+     SET row_data = JSON_SET(
+       row_data,
+       '$.ADJ', CAST(? AS DECIMAL(18,2)),
+       '$."PY(Final)"', CAST(? AS DECIMAL(18,2))
+     )
+     WHERE id=?`,
+    [sumAdj, pyFinal, leadRowId]
+  );
+
+  return { ok: true, leadSheetId, adjSheetId, accountCode, sumAdj, pyFinal, leadRowId };
+}
+
+async function syncLeadRowFinal(conn, sheetId, rowIndex) {
+  // ใช้ตอน sheet_name='Lead' แล้วแก้ PY หรือ ADJ
+  const [rows] = await conn.query(
+    `SELECT id, row_data FROM excel_rows WHERE sheet_id=? AND row_index=? LIMIT 1`,
+    [sheetId, rowIndex]
+  );
+  if (!rows.length) return { ok: false, reason: "lead_row_not_found" };
+
+  const rowId = rows[0].id;
+  const d = safeParse(rows[0].row_data) || {};
+  const py = n(d?.["PY"]);
+  const adj = n(d?.["ADJ"]);
+  const pyFinal = py + adj;
+
+  await conn.query(
+    `UPDATE excel_rows
+     SET row_data = JSON_SET(row_data, '$."PY(Final)"', CAST(? AS DECIMAL(18,2)))
+     WHERE id=?`,
+    [pyFinal, rowId]
+  );
+
+  return { ok: true, sheetId, rowIndex, rowId, pyFinal };
+}
+
+
 /** ===== pagination helpers ===== */
 const clampInt = (v, { min = 1, max = 500, fallback = 50 } = {}) => {
   const n = parseInt(v, 10);
@@ -1201,26 +1400,54 @@ router.put("/:sheetId/rows/:rowIndex", async (req, res) => {
  * }
  */
 router.patch("/:sheetId/rows/:rowIndex/cells", async (req, res) => {
+  const sheetId = Number(req.params.sheetId);
+  const rowIndex = Number(req.params.rowIndex);
+
+  if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+  if (!Number.isFinite(rowIndex)) return res.status(400).json({ message: "Invalid rowIndex" });
+
+  const updates = req.body?.updates;
+  const formulas = req.body?.formulas;
+
+  if (!updates || typeof updates !== "object") {
+    return res.status(400).json({ message: "updates (object) is required" });
+  }
+  if (formulas && typeof formulas !== "object") {
+    return res.status(400).json({ message: "formulas must be an object" });
+  }
+
+  const keys = Object.keys(updates).filter((k) => k && k !== "__formulas");
+  if (!keys.length) return res.status(400).json({ message: "updates is empty" });
+
+  const conn = await db.getConnection();
   try {
-    const sheetId = Number(req.params.sheetId);
-    const rowIndex = Number(req.params.rowIndex);
+    await conn.beginTransaction();
 
-    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
-    if (!Number.isFinite(rowIndex)) return res.status(400).json({ message: "Invalid rowIndex" });
-
-    const updates = req.body?.updates;
-    const formulas = req.body?.formulas;
-
-    if (!updates || typeof updates !== "object") {
-      return res.status(400).json({ message: "updates (object) is required" });
+    // 0) meta: sheet_name + file_id
+    const [metaRows] = await conn.query(
+      `SELECT s.sheet_name, s.file_id
+       FROM excel_sheets s
+       WHERE s.id=? LIMIT 1`,
+      [sheetId]
+    );
+    if (!metaRows.length) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Sheet not found" });
     }
-    if (formulas && typeof formulas !== "object") {
-      return res.status(400).json({ message: "formulas must be an object" });
+    const sheetName = metaRows[0].sheet_name;
+    const fileId = metaRows[0].file_id;
+
+    // 1) ก่อน patch: อ่าน row เดิม (ใช้กรณี ADJ เปลี่ยน Account code)
+    let beforeRow = null;
+    if (sheetName === "ADJ") {
+      const [b] = await conn.query(
+        `SELECT row_data FROM excel_rows WHERE sheet_id=? AND row_index=? LIMIT 1`,
+        [sheetId, rowIndex]
+      );
+      beforeRow = b.length ? (safeParse(b[0].row_data) || {}) : null;
     }
 
-    const keys = Object.keys(updates).filter((k) => k && k !== "__formulas");
-    if (!keys.length) return res.status(400).json({ message: "updates is empty" });
-
+    // 2) ทำ patch JSON_SET แบบเดิมของคุณ
     const setParts = [];
     const params = [];
 
@@ -1233,7 +1460,6 @@ router.patch("/:sheetId/rows/:rowIndex/cells", async (req, res) => {
       for (const k of Object.keys(formulas)) {
         const f = formulas[k];
         if (!k || typeof f !== "string" || !f.trim()) continue;
-
         setParts.push(`'$."__formulas"."${escapeJsonKey(k)}"', CAST(? AS JSON)`);
         params.push(JSON.stringify(f));
       }
@@ -1244,27 +1470,76 @@ router.patch("/:sheetId/rows/:rowIndex/cells", async (req, res) => {
       SET row_data = JSON_SET(row_data, ${setParts.join(", ")})
       WHERE sheet_id = ? AND row_index = ?
     `;
-
-    const [result] = await db.query(sql, [...params, sheetId, rowIndex]);
+    const [result] = await conn.query(sql, [...params, sheetId, rowIndex]);
 
     if (result.affectedRows === 0) {
+      await conn.rollback();
       return res.status(404).json({ message: "Row not found" });
     }
+
+    // 3) เงื่อนไขพิเศษหลัง patch
+    let linkage = null;
+
+    if (sheetName === "ADJ") {
+      // อ่าน row หลัง patch เพื่อเอา Account code ล่าสุด
+      const [a] = await conn.query(
+        `SELECT row_data FROM excel_rows WHERE sheet_id=? AND row_index=? LIMIT 1`,
+        [sheetId, rowIndex]
+      );
+      const afterRow = a.length ? (safeParse(a[0].row_data) || {}) : {};
+
+      const oldCode = String(beforeRow?.["Account code"] ?? "").trim();
+      const newCode = String(afterRow?.["Account code"] ?? "").trim();
+
+      // ✅ sync ทั้ง old และ new ถ้าเปลี่ยน code
+      const tasks = [];
+      if (oldCode) tasks.push(syncLeadForAccount(conn, fileId, oldCode));
+      if (newCode && newCode !== oldCode) tasks.push(syncLeadForAccount(conn, fileId, newCode));
+
+
+
+      linkage = await Promise.all(tasks);
+
+    } else if (sheetName === "Lead") {
+      // ถ้าแก้ PY หรือ ADJ ให้คำนวณ PY(Final) ใหม่
+      const touched = new Set(keys);
+      if (touched.has("PY") || touched.has("ADJ")) {
+        linkage = await syncLeadRowFinal(conn, sheetId, rowIndex);
+      }
+    }
+
+    let sumLead = null;
+
+// ✅ แค่ตอน patch ใน ADJ หรือ Lead เท่านั้น
+const SN = String(sheetName || "").trim().toUpperCase();
+if (SN === "ADJ" || SN === "LEAD") {
+  sumLead = await recomputeSumLeadFromLead(conn, fileId);
+}
+
+    await conn.commit();
 
     return res.json({
       message: "cells patched",
       sheetId,
+      sheet_name: sheetName,
       row_index: rowIndex,
       updated_keys: keys,
       formula_keys: formulas ? Object.keys(formulas) : [],
       affected_rows: result.affectedRows ?? 0,
       changed_rows: result.changedRows ?? 0,
+      linkage, // ✅ บอกผลการ sync
+      sumLead
     });
+
   } catch (err) {
+    await conn.rollback();
     console.error("PATCH /api/sheets/:sheetId/rows/:rowIndex/cells error:", err);
-    return res.status(500).json({ message: "Cannot patch cells" });
+    return res.status(500).json({ message: "Cannot patch cells", error: err.message });
+  } finally {
+    conn.release();
   }
 });
+
 
 /**
  * DELETE /api/sheets/:sheetId/rows/:rowIndex
