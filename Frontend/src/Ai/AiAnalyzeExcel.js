@@ -443,34 +443,6 @@ const LeadGroupReviewPage = () => {
     return String(activeSheet?.sheet_name || "").toUpperCase() === "ADJ";
   }, [activeSheet]);
 
-  const groupOptions = useMemo(() => {
-    return (groups || []).map(g => ({
-      value: g.group_code,           // หรือ g.id ก็ได้ แต่แนะนำใช้ code เป็น value
-      code: g.group_code,
-      name: g.group_name,
-      label: `${g.group_code} - ${g.group_name}`, // ใช้ช่วย search
-    }));
-  }, [groups]);
-
-  const groupByCode = useMemo(() => {
-    const m = new Map();
-    (groups || []).forEach(g => m.set(String(g.group_code || "").trim(), g));
-    return m;
-  }, [groups]);
-
-  const groupByName = useMemo(() => {
-    const m = new Map();
-    (groups || []).forEach(g => m.set(String(g.group_name || "").trim(), g));
-    return m;
-  }, [groups]);
-
-  const isLeadSheet = useMemo(() => {
-    const s = sheets?.find(x => x.id === activeSheetId);
-    const name = (s?.sheet_name || "").toLowerCase();
-    return name === "lead" || name.includes("lead");  // ปรับได้ตามจริง
-  }, [sheets, activeSheetId]);
-
-
   const fetchInputAccountsForAdj = async (fileId) => {
     if (!fileId) return;
 
@@ -615,7 +587,6 @@ const LeadGroupReviewPage = () => {
   };
 
   const closeSuccess = () => setSuccessOverlay(null);
-
 
 
   const createSheet = async () => {
@@ -1614,32 +1585,58 @@ const LeadGroupReviewPage = () => {
   };
 
   // อัปเดต GROUP + GROUP NAME พร้อมกัน
+ // อัปเดต GROUP + GROUP NAME พร้อมกัน (แก้ไขเรื่องตัวพิมพ์เล็ก/ใหญ่)
   const applyGroupPairToRow = async (rowIndex, pickedGroup) => {
+    // 1. เช็คความพร้อม
     if (!activeSheetId || !pickedGroup) return;
 
-    const updates = {
-      GROUP: pickedGroup.group_code,
-      "GROUP NAME": pickedGroup.group_name,
+    // 2. ดึงชื่อคอลัมน์จริงจาก Headers (เพื่อกันเรื่อง Case Sensitive)
+    // tableHeaders คือ state ที่เก็บชื่อคอลัมน์ทั้งหมดอยู่แล้ว
+    const findRealKey = (keyword) => {
+      return tableHeaders.find(h => String(h).toUpperCase().trim() === keyword) || keyword;
     };
 
-    // 1) optimistic update บนหน้า (เร็ว)
-    setSheetRows(prev =>
-      prev.map(r => {
+    const groupKey = findRealKey("GROUP");          // เช่นจะได้ "Group" หรือ "GROUP"
+    const groupNameKey = findRealKey("GROUP NAME"); // เช่นจะได้ "Group Name"
+
+    const updates = {
+      [groupKey]: pickedGroup.group_code,
+      [groupNameKey]: pickedGroup.group_name,
+    };
+
+    console.log(`Applying to row ${rowIndex}:`, updates); 
+
+    // 3. อัปเดตหน้าจอทันที (Optimistic Update)
+    setSheetRows((prev) =>
+      prev.map((r) => {
         if (r.row_index !== rowIndex) return r;
+
+        // แปลง row_data จาก Text เป็น Object ก่อน
+        let currentData = r.row_data || {};
+        if (typeof currentData === "string") {
+          try {
+            currentData = JSON.parse(currentData);
+          } catch (e) {
+            currentData = {};
+          }
+        }
+
+        // Return Object ใหม่ โดย Merge updates เข้าไป
         return {
           ...r,
-          row_data: { ...(r.row_data || {}), ...updates },
+          row_data: { ...currentData, ...updates },
         };
       })
     );
 
-    // 2) ยิง backend
+    // 4. ส่งไปบันทึกที่ Backend
     try {
       await patchRowCells(activeSheetId, rowIndex, updates);
     } catch (e) {
-      console.error(e);
-      // ถ้าจะชัวร์: reload rows กลับมาก็ได้
-      // await fetchSheetRows(activeSheetId, page, rowsLimit);
+      console.error("Save failed:", e);
+      alert("บันทึกไม่สำเร็จ");
+      // ถ้า Error ควรโหลดข้อมูลใหม่
+      fetchSheetRows(activeSheetId, page, rowsLimit);
     }
   };
 
@@ -3041,106 +3038,109 @@ const LeadGroupReviewPage = () => {
                             </tr>
                           </thead>
 
-                          <tbody>
-                            {sheetRows.length === 0 ? (
-                              <tr>
-                                <td
-                                  colSpan={tableHeaders.length}
-                                  style={excelTd}
-                                >
-                                  ไม่มีข้อมูล
-                                </td>
-                              </tr>
-                            ) : (
-                              sheetRows.map((r) => {
-                                const obj = getRowObj(r);
+                         <tbody>
+  {sheetRows.length === 0 ? (
+    <tr>
+      <td colSpan={tableHeaders.length} style={excelTd}>ไม่มีข้อมูล</td>
+    </tr>
+  ) : (
+    sheetRows.map((r) => {
+      const obj = getRowObj(r); // แปลงข้อมูลแถวเป็น Object
 
-                                return (
-                                  <tr key={r.row_index}>
-                                    {tableHeaders.map((h) => {
-                                      const isEditing =
-                                        editingCell?.row_index ===
-                                        r.row_index &&
-                                        editingCell?.col_name === h;
+      return (
+        <tr key={r.row_index}>
+          {tableHeaders.map((h) => {
+            // --- เริ่มส่วนตรวจสอบเงื่อนไข ---
+            
+            // 1. กำลังแก้ช่องนี้อยู่ไหม?
+            const isEditing = editingCell?.row_index === r.row_index && editingCell?.col_name === h;
 
-                                      const cellKey = getCellKey(
-                                        r.row_index,
-                                        h
-                                      );
-                                      const isDirty = Boolean(
-                                        dirtyCells[cellKey]
-                                      );
+            // 2. เป็นชีท Lead หรือไม่? (แปลงเป็นตัวพิมพ์ใหญ่หมด เพื่อกันพลาด)
+            const sheetName = String(activeSheet?.sheet_name || "").toUpperCase();
+            const isLeadSheet = sheetName.includes("LEAD");
 
-                                      const displayValue = getCellDisplayValue(
-                                        r.row_index,
-                                        h,
-                                        obj?.[h]
-                                      );
+            // 3. เป็นคอลัมน์ Group หรือ Group Name หรือไม่?
+            const colName = String(h || "").toUpperCase().trim();
+            const isTargetCol = (colName === "GROUP" || colName === "GROUP NAME");
 
-                                      const tdStyle = {
-                                        ...excelTd,
-                                        ...(isEditing ? excelTdEditing : {}),
-                                        ...(isDirty ? excelTdDirty : {}),
-                                      };
+            // สรุป: ต้องโชว์ Dropdown ไหม?
+            const showDropdown = isEditing && isLeadSheet && isTargetCol;
+            
+            // --- จบส่วนตรวจสอบ ---
 
-                                      return (
-                                        <td
-                                          key={`${r.row_index}-${h}`}
-                                          style={tdStyle}
-                                          onClick={() => {
-                                            if (!isEditing) {
-                                              startEditCell(
-                                                r.row_index,
-                                                h,
-                                                obj?.[h]
-                                              );
-                                            }
-                                          }}
-                                          title="คลิ๊กเพื่อแก้"
-                                        >
-                                          {isEditing ? (
-                                            <input
-                                              autoFocus
-                                              value={cellDraft}
-                                              onChange={(e) =>
-                                                setCellDraft(e.target.value)
-                                              }
-                                              style={cellInputStyle}
-                                              onClick={(e) =>
-                                                e.stopPropagation()
-                                              }
-                                              onBlur={() =>
-                                                commitCellDraft({
-                                                  sheetId:
-                                                    Number(activeSheetId),
-                                                  row_index: r.row_index,
-                                                  col_name: h,
-                                                })
-                                              }
-                                              onKeyDown={(e) => {
-                                                if (e.key === "Enter") {
-                                                  commitCellDraft({
-                                                    sheetId:
-                                                      Number(activeSheetId),
-                                                    row_index: r.row_index,
-                                                    col_name: h,
-                                                  });
-                                                }
-                                                if (e.key === "Escape")
-                                                  cancelEditCell();
-                                              }}
-                                            />
-                                          ) : (
-                                            displayValue
-                                          )}
-                                        </td>
-                                      );
-                                    })}
-                                  </tr>
-                                );
-                              })
-                            )}
-                          </tbody>
+            return (
+              <td
+                key={`${r.row_index}-${h}`}
+                style={{
+                    ...excelTd,
+                    ...(isEditing ? excelTdEditing : {}),
+                    ...(dirtyCells[getCellKey(r.row_index, h)] ? excelTdDirty : {})
+                }}
+                onClick={() => {
+                  if (!isEditing) startEditCell(r.row_index, h, obj?.[h]);
+                }}
+              >
+                {isEditing ? (
+                  showDropdown ? (
+                    // ✅ แสดง Dropdown (Select)
+                    <select
+                      autoFocus
+                      style={{ 
+                          width: "100%", border: "none", background: "transparent", 
+                          height: "38px", cursor: "pointer", fontWeight: "bold", color: "#2563eb"
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      // หาค่าเริ่มต้น
+                      defaultValue={(() => {
+                         const val = String(obj?.[h] || "").trim();
+                         const found = groups.find(g => 
+                            colName === "GROUP" ? g.group_code == val : g.group_name == val
+                         );
+                         return found ? found.id : "";
+                      })()}
+                      onChange={(e) => {
+                        const gId = e.target.value;
+                        const picked = groups.find(x => String(x.id) === String(gId));
+                        if (picked) {
+                           applyGroupPairToRow(r.row_index, picked); // เรียกฟังก์ชันอัปเดต
+                           cancelEditCell(); // ปิดโหมดแก้ไข
+                        }
+                      }}
+                      onBlur={() => setTimeout(cancelEditCell, 200)} // หน่วงเวลาเล็กน้อยกันปิดก่อนเลือก
+                    >
+                      <option value="">-- เลือก Group --</option>
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.group_code} - {g.group_name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    // ❌ แสดง Input ปกติ
+                    <input
+                      autoFocus
+                      value={cellDraft}
+                      onChange={(e) => setCellDraft(e.target.value)}
+                      style={cellInputStyle}
+                      onBlur={() => commitCellDraft({ sheetId: Number(activeSheetId), row_index: r.row_index, col_name: h })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") commitCellDraft({ sheetId: Number(activeSheetId), row_index: r.row_index, col_name: h });
+                        if (e.key === "Escape") cancelEditCell();
+                      }}
+                    />
+                  )
+                ) : (
+                  // แสดงค่าปกติ (Text)
+                  getCellDisplayValue(r.row_index, h, obj?.[h])
+                )}
+              </td>
+            );
+          })}
+        </tr>
+      );
+    })
+  )}
+</tbody>
                         </table>
                       )}
                     </div>
