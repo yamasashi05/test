@@ -5,7 +5,9 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./AiAnalyzyeExcel.css";
 import excelIcon from "./excel.jpg";
-import FinancialStatementPreview, { generateBalanceSheetPDF } from './FinancialStatementPreview';
+import FinancialStatementPreview, {
+  generateBalanceSheetPDF,
+} from "./FinancialStatementPreview";
 
 // ===== CONFIG =====
 const API_BASE_URL = `${process.env.REACT_APP_API_URL}/api`;
@@ -36,7 +38,7 @@ const AdjRowModal = ({
   const [openList, setOpenList] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
 
-  const boxRef = useRef(null);   // กล่อง input+dropdown
+  const boxRef = useRef(null); // กล่อง input+dropdown
   const modalRef = useRef(null); // กล่อง modal ทั้งก้อน
 
   // ✅ คลิกนอก "dropdown" ให้ปิด dropdown
@@ -65,7 +67,8 @@ const AdjRowModal = ({
     };
 
     document.addEventListener("mousedown", onDownOutsideModal, true);
-    return () => document.removeEventListener("mousedown", onDownOutsideModal, true);
+    return () =>
+      document.removeEventListener("mousedown", onDownOutsideModal, true);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -85,7 +88,10 @@ const AdjRowModal = ({
     .slice(0, 500);
 
   const pick = (a) => {
-    setSelectedAdjAccount({ account_code: a.account_code, account_name: a.account_name });
+    setSelectedAdjAccount({
+      account_code: a.account_code,
+      account_name: a.account_name,
+    });
     setAdjAccountSearch(`${a.account_code} - ${a.account_name}`);
     setOpenList(false);
     setHighlightIndex(-1);
@@ -110,7 +116,7 @@ const AdjRowModal = ({
       }}
     >
       <div
-        ref={modalRef}   // ✅ สำคัญ: ผูก ref ที่กรอบ modal
+        ref={modalRef} // ✅ สำคัญ: ผูก ref ที่กรอบ modal
         style={{
           width: "min(860px, 96vw)",
           height: 500,
@@ -134,18 +140,22 @@ const AdjRowModal = ({
             gap: 12,
           }}
         >
-          <div style={{ fontWeight: 800 }}>➕ เพิ่มแถว ADJ (เลือกจากชีท Input)</div>
+          <div style={{ fontWeight: 800 }}>
+            ➕ เพิ่มแถว ADJ (เลือกจากชีท Input)
+          </div>
           <button type="button" style={btn} onClick={onClose}>
             ปิด
           </button>
         </div>
 
         {/* Body */}
-        <div style={{
-          padding: 16,
-          flex: 1,
-          overflowY: "auto",
-        }}>
+        <div
+          style={{
+            padding: 16,
+            flex: 1,
+            overflowY: "auto",
+          }}
+        >
           <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 10 }}>
             พิมพ์ค้นหา code / name แล้วเลือกจากรายการ จากนั้นกด “เพิ่มแถว”
           </div>
@@ -165,7 +175,9 @@ const AdjRowModal = ({
 
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
-                  setHighlightIndex((i) => Math.min(i + 1, filtered.length - 1));
+                  setHighlightIndex((i) =>
+                    Math.min(i + 1, filtered.length - 1),
+                  );
                 }
                 if (e.key === "ArrowUp") {
                   e.preventDefault();
@@ -180,7 +192,11 @@ const AdjRowModal = ({
                   setOpenList(false);
                 }
               }}
-              placeholder={adjAccountsLoading ? "กำลังโหลด Account..." : "ค้นหา code / name แล้วเลือกจากรายการ"}
+              placeholder={
+                adjAccountsLoading
+                  ? "กำลังโหลด Account..."
+                  : "ค้นหา code / name แล้วเลือกจากรายการ"
+              }
               style={{ ...cellInputStyle, height: 40 }}
               disabled={adjAccountsLoading}
             />
@@ -202,7 +218,9 @@ const AdjRowModal = ({
                 }}
               >
                 {filtered.length === 0 ? (
-                  <div style={{ padding: 10, fontSize: 12, color: "#6b7280" }}>ไม่พบรายการ</div>
+                  <div style={{ padding: 10, fontSize: 12, color: "#6b7280" }}>
+                    ไม่พบรายการ
+                  </div>
                 ) : (
                   filtered.map((a, idx) => (
                     <div
@@ -212,13 +230,18 @@ const AdjRowModal = ({
                       style={{
                         padding: "10px 12px",
                         cursor: "pointer",
-                        background: idx === highlightIndex ? "rgba(37,99,235,0.08)" : "#fff",
+                        background:
+                          idx === highlightIndex
+                            ? "rgba(37,99,235,0.08)"
+                            : "#fff",
                         borderBottom: "1px solid #f3f4f6",
                       }}
                     >
                       <div style={{ fontWeight: 700, fontSize: 13 }}>
                         {a.account_code}{" "}
-                        <span style={{ fontWeight: 500, color: "#6b7280" }}>- {a.account_name}</span>
+                        <span style={{ fontWeight: 500, color: "#6b7280" }}>
+                          - {a.account_name}
+                        </span>
                       </div>
                     </div>
                   ))
@@ -229,7 +252,8 @@ const AdjRowModal = ({
 
           {selectedAdjAccount && (
             <div style={{ marginTop: 10, fontSize: 12, color: "#374151" }}>
-              เลือกแล้ว: <b>{selectedAdjAccount.account_code}</b> - {selectedAdjAccount.account_name}
+              เลือกแล้ว: <b>{selectedAdjAccount.account_code}</b> -{" "}
+              {selectedAdjAccount.account_name}
             </div>
           )}
 
@@ -238,30 +262,6 @@ const AdjRowModal = ({
               {adjAccountsError}
             </div>
           )}
-
-          {/* <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              style={btnPrimary}
-              disabled={!selectedAdjAccount || rowsLoading || adjAccountsLoading}
-              onClick={onAddRow}
-            >
-              {rowsLoading ? "กำลังเพิ่ม..." : "เพิ่มแถว"}
-            </button>
-
-            <button
-              type="button"
-              style={btn}
-              onClick={() => {
-                setAdjAccountSearch("");
-                setSelectedAdjAccount(null);
-                setOpenList(true);
-                setHighlightIndex(-1);
-              }}
-            >
-              ล้าง
-            </button>
-          </div> */}
         </div>
         <div
           style={{
@@ -294,12 +294,10 @@ const AdjRowModal = ({
             {rowsLoading ? "กำลังเพิ่ม..." : "เพิ่มแถว"}
           </button>
         </div>
-
       </div>
     </div>
   );
 };
-
 
 const sheetSummaryText = (sheet) => {
   if (!sheet) return "ไม่พบชีท";
@@ -313,7 +311,7 @@ const getLastSentKey = (excelFileId) => `last_sent_sheet::file_${excelFileId}`;
 const getLastSent = (excelFileId) => {
   try {
     return JSON.parse(
-      localStorage.getItem(getLastSentKey(excelFileId)) || "null"
+      localStorage.getItem(getLastSentKey(excelFileId)) || "null",
     );
   } catch {
     return null;
@@ -422,14 +420,12 @@ const LeadGroupReviewPage = () => {
 
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
 
-
   // ===== ADJ (dropdown accounts from Input sheet) =====
   const [adjAccounts, setAdjAccounts] = useState([]);
   const [adjAccountsLoading, setAdjAccountsLoading] = useState(false);
   const [adjAccountsError, setAdjAccountsError] = useState("");
   const [adjAccountSearch, setAdjAccountSearch] = useState("");
   const [selectedAdjAccount, setSelectedAdjAccount] = useState(null);
-  // selectedAdjAccount: { account_code, account_name }
 
   // ===== ADJ MODAL =====
   const [showAdjModal, setShowAdjModal] = useState(false);
@@ -461,8 +457,12 @@ const LeadGroupReviewPage = () => {
 
       const normalized = list
         .map((it) => ({
-          account_code: (it.account_code ?? it["Account code"] ?? "").toString().trim(),
-          account_name: (it.account_name ?? it["Account name"] ?? "").toString().trim(),
+          account_code: (it.account_code ?? it["Account code"] ?? "")
+            .toString()
+            .trim(),
+          account_name: (it.account_name ?? it["Account name"] ?? "")
+            .toString()
+            .trim(),
         }))
         .filter((x) => x.account_code); // แนะนำให้ต้องมี code
 
@@ -510,7 +510,10 @@ const LeadGroupReviewPage = () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
     if ((activeSheet?.sheet_name || "").toUpperCase() !== "ADJ") return;
 
-    if (!selectedAdjAccount?.account_code && !selectedAdjAccount?.account_name) {
+    if (
+      !selectedAdjAccount?.account_code &&
+      !selectedAdjAccount?.account_name
+    ) {
       return alert("กรุณาเลือก Account ก่อน");
     }
 
@@ -545,23 +548,25 @@ const LeadGroupReviewPage = () => {
     }
   };
 
-
   const handlePrintFinancialPDF = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
 
     try {
       setLoading(true);
 
-      const res = await api.get(`ai-jobs/financial-statement/sheet/${activeSheetId}`, {
-        headers: getAuthHeader()
-      });
+      const res = await api.get(
+        `ai-jobs/financial-statement/sheet/${activeSheetId}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       if (!res.data) return alert("ไม่พบข้อมูลสำหรับสร้าง PDF");
 
       // ✅ สร้าง PDF เป็น Blob (preview mode)
       const blob = await generateBalanceSheetPDF(
         res.data,
         res.data?.meta?.company_name,
-        { mode: "preview" }
+        { mode: "preview" },
       );
 
       const url = URL.createObjectURL(blob);
@@ -571,7 +576,6 @@ const LeadGroupReviewPage = () => {
 
       // ✅ กัน memory leak: ค่อย revoke ทีหลัง
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-
     } catch (err) {
       alert("ไม่สามารถดึงข้อมูลได้: " + err.message);
     } finally {
@@ -588,7 +592,6 @@ const LeadGroupReviewPage = () => {
 
   const closeSuccess = () => setSuccessOverlay(null);
 
-
   const createSheet = async () => {
     if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
     const name = prompt("ชื่อชีทใหม่", "New Sheet");
@@ -601,7 +604,7 @@ const LeadGroupReviewPage = () => {
       await api.post(
         `/sheets/files/${selectedFileId}/sheets`,
         { sheet_name: name },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       await fetchSheets(selectedFileId);
@@ -626,7 +629,6 @@ const LeadGroupReviewPage = () => {
     if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
     return res.data;
   };
-
 
   const deleteActiveSheet = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
@@ -661,7 +663,7 @@ const LeadGroupReviewPage = () => {
 
     const ok = window.confirm(
       `ยืนยันลบชีททั้งหมด ${sheets.length} ชีท?\n` +
-      `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`
+        `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`,
     );
     if (!ok) return;
 
@@ -719,7 +721,7 @@ const LeadGroupReviewPage = () => {
       await api.put(
         `/sheets/${activeSheetId}`,
         { sheet_name: name },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       // refresh sheets meta + keep active
@@ -745,7 +747,7 @@ const LeadGroupReviewPage = () => {
       await api.post(
         `/sheets/${activeSheetId}/columns`,
         { column_name: name, data_type: newColType || null },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       setNewColName("");
@@ -785,7 +787,7 @@ const LeadGroupReviewPage = () => {
           data_type: renameColType || undefined,
           rename_in_rows: true, // ✅ migrate key ใน row_data + __formulas
         },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       setRenameColId("");
@@ -943,7 +945,7 @@ const LeadGroupReviewPage = () => {
 
       const sheetName = activeSheet?.sheet_name || "";
       const ok = window.confirm(
-        `ยืนยันส่งชีท "${sheetName || activeSheetId}" ไปประมวลผล?`
+        `ยืนยันส่งชีท "${sheetName || activeSheetId}" ไปประมวลผล?`,
       );
       if (!ok) return;
 
@@ -968,10 +970,10 @@ const LeadGroupReviewPage = () => {
       if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
         const ok = window.confirm(
           `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
-          `ล่าสุดส่ง: "${last.sheet_name}" (${String(
-            last.kind || ""
-          ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
-          `ยืนยันส่งซ้ำหรือไม่?`
+            `ล่าสุดส่ง: "${last.sheet_name}" (${String(
+              last.kind || "",
+            ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
+            `ยืนยันส่งซ้ำหรือไม่?`,
         );
         if (!ok) return;
       }
@@ -1004,20 +1006,8 @@ const LeadGroupReviewPage = () => {
           // sheet_kind: kind,
           last_sent: last || null,
           token: tokenNow,
-        })
+        }),
       );
-
-      // ✅ เลือก webhook ตาม kind (นี่แหละที่ต้องการ)
-      // const n8nUrl =
-      //   "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
-
-      // console.log("[sendActiveSheetToProcess]", {
-      //   excelFileId,
-      //   excelSheetId,
-      //   sheetName,
-      //   // kind,
-      //   n8nUrl,
-      // });
 
       const resp = await fetch(
         "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
@@ -1029,7 +1019,7 @@ const LeadGroupReviewPage = () => {
             "x-user-id": String(userId),
           },
           body: n8nForm,
-        }
+        },
       );
 
       if (!resp.ok) {
@@ -1053,12 +1043,6 @@ const LeadGroupReviewPage = () => {
 
       // ✅ apply หลังส่ง n8n สำเร็จ (เหมือนเดิม)
       await applyGroupsToSheet(excelSheetId);
-
-      // alert(
-      //   `ส่งชีท "${
-      //     sheetName || activeSheetId
-      //   }" (${kind.toUpperCase()}) ไปประมวลผลแล้ว`
-      // );
       showSuccess(`ส่งชีท "${sheetName || activeSheetId}" ไปประมวลผลแล้ว ✅`);
 
       setQueuePage(1);
@@ -1099,7 +1083,7 @@ const LeadGroupReviewPage = () => {
         atob(base64)
           .split("")
           .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-          .join("")
+          .join(""),
       );
       return JSON.parse(jsonPayload);
     } catch (e) {
@@ -1134,7 +1118,7 @@ const LeadGroupReviewPage = () => {
   const fetchQueue = async (
     pageNo = queuePage,
     limitNo = queueLimit,
-    fileId = selectedFileId
+    fileId = selectedFileId,
   ) => {
     if (!fileId) return;
 
@@ -1286,7 +1270,7 @@ const LeadGroupReviewPage = () => {
       setSheets(list);
 
       const stillExists = list.some(
-        (s) => Number(s.id) === Number(prevActiveId)
+        (s) => Number(s.id) === Number(prevActiveId),
       );
       if (prevActiveId && stillExists) {
         return;
@@ -1336,20 +1320,10 @@ const LeadGroupReviewPage = () => {
       setRowsLoading(true);
       setRowsError("");
 
-      // console.log("[fetchSheetRows] request", {
-      //   sheetId,
-      //   pageNo,
-      //   limitNo,
-      //   url: `/sheets/${sheetId}/rows`,
-      // });
-
       const res = await api.get(`/sheets/${sheetId}/rows`, {
         params: { page: pageNo, limit: limitNo },
         headers: getAuthHeader(),
       });
-
-      // console.log("[fetchSheetRows] response status", res.status);
-      // console.log("[fetchSheetRows] response data", res.data);
 
       const data = res.data || {};
       const list = Array.isArray(data?.rows)
@@ -1357,14 +1331,6 @@ const LeadGroupReviewPage = () => {
         : Array.isArray(data)
           ? data
           : [];
-
-      // console.log("[fetchSheetRows] parsed", {
-      //   page: data?.page,
-      //   limit: data?.limit,
-      //   total: data?.total,
-      //   rowsLength: list.length,
-      //   firstRow: list[0],
-      // });
 
       setSheetRows(list);
       setPage(data?.page ?? pageNo);
@@ -1375,18 +1341,8 @@ const LeadGroupReviewPage = () => {
           : list.length === limitNo;
 
       setRowsHasMore(hasMore);
-
-      // console.log("[fetchSheetRows] state set", {
-      //   setPage: data?.page ?? pageNo,
-      //   setRowsHasMore: hasMore,
-      // });
     } catch (err) {
       console.error("[fetchSheetRows] error", err);
-      // console.log(
-      //   "[fetchSheetRows] error response",
-      //   err?.response?.status,
-      //   err?.response?.data
-      // );
 
       setRowsError("โหลดข้อมูลแถวไม่สำเร็จ");
       setSheetRows([]);
@@ -1436,7 +1392,7 @@ const LeadGroupReviewPage = () => {
       await api.post(
         "/lead-group-review-queue/apply-to-sheet",
         { excel_sheet_id: sheetId },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
     } catch (err) {
       console.error(err);
@@ -1456,7 +1412,7 @@ const LeadGroupReviewPage = () => {
   // รอจน sheets ถูกสร้าง (กันกรณี backend parse async)
   const waitForSheets = async (
     fileId,
-    { retries = 10, delayMs = 800 } = {}
+    { retries = 10, delayMs = 800 } = {},
   ) => {
     for (let i = 0; i < retries; i++) {
       const list = await fetchSheetsForFile(fileId);
@@ -1558,7 +1514,7 @@ const LeadGroupReviewPage = () => {
       await api.patch(
         `/sheets/${sheetId}/rows/${row_index}/cells`,
         { updates: { [col_name]: valueParsed } },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       setDirtyCells((prev) => {
@@ -1580,7 +1536,7 @@ const LeadGroupReviewPage = () => {
     await api.patch(
       `/sheets/${sheetId}/rows/${rowIndex}/cells`,
       { updates },
-      { headers: getAuthHeader() }
+      { headers: getAuthHeader() },
     );
   };
 
@@ -1593,10 +1549,13 @@ const LeadGroupReviewPage = () => {
     // 2. ดึงชื่อคอลัมน์จริงจาก Headers (เพื่อกันเรื่อง Case Sensitive)
     // tableHeaders คือ state ที่เก็บชื่อคอลัมน์ทั้งหมดอยู่แล้ว
     const findRealKey = (keyword) => {
-      return tableHeaders.find(h => String(h).toUpperCase().trim() === keyword) || keyword;
+      return (
+        tableHeaders.find((h) => String(h).toUpperCase().trim() === keyword) ||
+        keyword
+      );
     };
 
-    const groupKey = findRealKey("GROUP");          // เช่นจะได้ "Group" หรือ "GROUP"
+    const groupKey = findRealKey("GROUP"); // เช่นจะได้ "Group" หรือ "GROUP"
     const groupNameKey = findRealKey("GROUP NAME"); // เช่นจะได้ "Group Name"
 
     const updates = {
@@ -1626,7 +1585,7 @@ const LeadGroupReviewPage = () => {
           ...r,
           row_data: { ...currentData, ...updates },
         };
-      })
+      }),
     );
 
     // 4. ส่งไปบันทึกที่ Backend
@@ -1661,7 +1620,7 @@ const LeadGroupReviewPage = () => {
         await api.patch(
           `/sheets/${sheetId}/rows/${row_index}/cells`,
           { updates },
-          { headers: getAuthHeader() }
+          { headers: getAuthHeader() },
         );
       }
 
@@ -1785,7 +1744,7 @@ const LeadGroupReviewPage = () => {
           note: `created by ${username || "someone"}`,
           originalFileName: file?.name,
           uploadedAt: new Date().toISOString(),
-        })
+        }),
       );
 
       const saveRes = await api.post("/files", dbForm, {
@@ -1858,7 +1817,7 @@ const LeadGroupReviewPage = () => {
           suggested_group_code: editForm.suggested_group_code || null,
           suggested_group_name: editForm.suggested_group_name || null,
         },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       fetchQueue(queuePage, queueLimit);
@@ -1880,7 +1839,7 @@ const LeadGroupReviewPage = () => {
       await api.put(
         `/lead-group-review-queue/${queueId}/status`,
         { status, username },
-        { headers: getAuthHeader() }
+        { headers: getAuthHeader() },
       );
 
       fetchQueue(queuePage, queueLimit);
@@ -1907,18 +1866,37 @@ const LeadGroupReviewPage = () => {
     if (!url) return null;
 
     return (
-      <div style={{
-        position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)",
-        zIndex: 99999, display: "flex", alignItems: "center", justifyContent: "center"
-      }}>
-        <div style={{
-          width: "min(980px, 96vw)", height: "90vh", background: "#fff",
-          borderRadius: 12, overflow: "hidden", display: "flex", flexDirection: "column"
-        }}>
-          <div style={{
-            padding: 10, borderBottom: "1px solid #eee",
-            display: "flex", justifyContent: "space-between", alignItems: "center"
-          }}>
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(0,0,0,0.4)",
+          zIndex: 99999,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div
+          style={{
+            width: "min(980px, 96vw)",
+            height: "90vh",
+            background: "#fff",
+            borderRadius: 12,
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <div
+            style={{
+              padding: 10,
+              borderBottom: "1px solid #eee",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
             <div style={{ fontWeight: 700 }}>🔍 PDF Preview</div>
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={onClose}>ปิด</button>
@@ -1926,18 +1904,23 @@ const LeadGroupReviewPage = () => {
             </div>
           </div>
 
-          <iframe title="pdf-preview" src={url} style={{ width: "100%", height: "100%", border: "none" }} />
+          <iframe
+            title="pdf-preview"
+            src={url}
+            style={{ width: "100%", height: "100%", border: "none" }}
+          />
         </div>
       </div>
     );
   };
 
-
+/////////////////////////// return LeadGroupReview main /////////////////////////////////
   return (
     <div
       style={{
         padding: "24px 28px",
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        fontFamily:
+          "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         background: "#f5f6f8",
         minHeight: "100vh",
         color: "#1a1d23",
@@ -1963,12 +1946,14 @@ const LeadGroupReviewPage = () => {
       )}
 
       {/* Page Header */}
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 24,
-      }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 24,
+        }}
+      >
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <img
             src={excelIcon}
@@ -1982,38 +1967,48 @@ const LeadGroupReviewPage = () => {
             }}
           />
           <div>
-            <h1 style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 800,
-              color: "#1a1d23",
-              letterSpacing: "-0.3px",
-            }}>Lead Group Review</h1>
-            <div style={{
-              fontSize: 13,
-              color: "#6b7280",
-              marginTop: 2,
-              fontWeight: 500,
-            }}>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: 22,
+                fontWeight: 800,
+                color: "#1a1d23",
+                letterSpacing: "-0.3px",
+              }}
+            >
+              Lead Group Review
+            </h1>
+            <div
+              style={{
+                fontSize: 13,
+                color: "#6b7280",
+                marginTop: 2,
+                fontWeight: 500,
+              }}
+            >
               AI-Powered Excel Analysis & Financial Processing
             </div>
           </div>
         </div>
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          fontSize: 12,
-          color: "#9ca3af",
-          fontWeight: 500,
-        }}>
-          <span style={{
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            background: "#059669",
-            display: "inline-block",
-          }} />
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 12,
+            color: "#9ca3af",
+            fontWeight: 500,
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: "#059669",
+              display: "inline-block",
+            }}
+          />
           System Active
         </div>
       </div>
@@ -2022,14 +2017,23 @@ const LeadGroupReviewPage = () => {
       <div style={panelStyle}>
         <div style={panelHeaderStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: 8,
-              background: "rgba(37, 99, 235, 0.08)",
-              display: "grid", placeItems: "center",
-              fontSize: 16,
-            }}>📁</div>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                background: "rgba(37, 99, 235, 0.08)",
+                display: "grid",
+                placeItems: "center",
+                fontSize: 16,
+              }}
+            >
+              📁
+            </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1d23" }}>Excel Manager</div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1d23" }}>
+                Excel Manager
+              </div>
               <div style={{ color: "#9ca3af", fontSize: 12, fontWeight: 500 }}>
                 เลือกไฟล์ → เลือกชีท → แสดงข้อมูลทันที
               </div>
@@ -2038,11 +2042,15 @@ const LeadGroupReviewPage = () => {
           <div style={{ display: "flex", gap: 8 }}>
             {selectedFileId && (
               <button
-                style={{ ...btnPrimary, background: "#2563eb", borderColor: "#2563eb" }}
+                style={{
+                  ...btnPrimary,
+                  background: "#2563eb",
+                  borderColor: "#2563eb",
+                }}
                 onClick={() =>
                   downloadExportFile(
                     selectedFileId,
-                    selectedFile?.original_name
+                    selectedFile?.original_name,
                   )
                 }
               >
@@ -2122,68 +2130,6 @@ const LeadGroupReviewPage = () => {
                 {filesLoading ? "กำลังรีเฟรช..." : "รีเฟรช"}
               </button>
 
-              {/* {(activeSheet?.sheet_name || "").toUpperCase() === "ADJ" && (
-                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <input
-                    value={adjAccountSearch}
-                    onChange={(e) => setAdjAccountSearch(e.target.value)}
-                    placeholder={adjAccountsLoading ? "กำลังโหลด Account..." : "ค้นหา Account code/name"}
-                    style={{ ...cellInputStyle, minWidth: 220 }}
-                    disabled={adjAccountsLoading}
-                  />
-
-                  <select
-                    value={
-                      selectedAdjAccount
-                        ? `${selectedAdjAccount.account_code}||${selectedAdjAccount.account_name}`
-                        : ""
-                    }
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (!v) return setSelectedAdjAccount(null);
-                      const [account_code, account_name] = v.split("||");
-                      setSelectedAdjAccount({ account_code, account_name });
-                    }}
-                    style={{ ...selectSmall, minWidth: 320 }}
-                    disabled={adjAccountsLoading}
-                  >
-                    <option value="">-- เลือก Account จากชีท Input --</option>
-                    {adjAccounts
-                      .filter((a) => {
-                        const q = adjAccountSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          String(a.account_code || "").toLowerCase().includes(q) ||
-                          String(a.account_name || "").toLowerCase().includes(q)
-                        );
-                      })
-                      .slice(0, 500) // กันหนักเกิน
-                      .map((a, idx) => (
-                        <option
-                          key={`${a.account_code}-${idx}`}
-                          value={`${a.account_code}||${a.account_name}`}
-                        >
-                          {a.account_code} - {a.account_name}
-                        </option>
-                      ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    style={btnPrimary}
-                    disabled={rowsLoading || adjAccountsLoading}
-                    onClick={addAdjRowFromDropdown}
-                    title="เพิ่มแถวลงชีท ADJ โดยดึง Account code/name จากชีท Input"
-                  >
-                    + เพิ่มแถว ADJ
-                  </button>
-
-                  {adjAccountsError && (
-                    <div style={{ color: "#dc2626", fontSize: 12 }}>{adjAccountsError}</div>
-                  )}
-                </div>
-              )} */}
-
               <button
                 style={btnDanger}
                 onClick={deleteSelectedFile}
@@ -2224,7 +2170,6 @@ const LeadGroupReviewPage = () => {
           btnPrimary={btnPrimary}
           cellInputStyle={cellInputStyle}
         />
-
 
         {/* ===== SHEET TABS ===== */}
         <div style={{ ...panelStyle, marginTop: 16 }}>
@@ -2378,7 +2323,7 @@ const LeadGroupReviewPage = () => {
                                 {isEditing ? (
                                   <select
                                     value={String(
-                                      editForm.suggested_group_id || ""
+                                      editForm.suggested_group_id || "",
                                     )}
                                     onChange={handleGroupSelect}
                                     style={selectStyle}
@@ -2443,7 +2388,7 @@ const LeadGroupReviewPage = () => {
                                       updateStatus(
                                         row.queue_id,
                                         "approved",
-                                        userId
+                                        userId,
                                       )
                                     }
                                   >
@@ -2455,7 +2400,7 @@ const LeadGroupReviewPage = () => {
                                       updateStatus(
                                         row.queue_id,
                                         "rejected",
-                                        userId
+                                        userId,
                                       )
                                     }
                                   >
@@ -2532,18 +2477,23 @@ const LeadGroupReviewPage = () => {
                     flexWrap: "wrap",
                   }}
                 >
-
                   <button
                     type="button"
                     style={{ ...btn, borderColor: "#2563eb", color: "#2563eb" }}
-                    disabled={!activeSheetId || rowsLoading || sheetRows.length === 0}
+                    disabled={
+                      !activeSheetId || rowsLoading || sheetRows.length === 0
+                    }
                     onClick={handleLogData}
                   >
                     🔍 Console Log Data
                   </button>
                   <button
                     type="button"
-                    style={{ ...btnPrimary, background: "#1a1d23", borderColor: "#1a1d23" }}
+                    style={{
+                      ...btnPrimary,
+                      background: "#1a1d23",
+                      borderColor: "#1a1d23",
+                    }}
                     disabled={!activeSheetId || sendingSheet}
                     onClick={sendActiveSheetToProcess}
                   >
@@ -2564,7 +2514,11 @@ const LeadGroupReviewPage = () => {
 
                   <button
                     type="button"
-                    style={{ ...btnPrimary, background: "#059669", borderColor: "#059669" }}
+                    style={{
+                      ...btnPrimary,
+                      background: "#059669",
+                      borderColor: "#059669",
+                    }}
                     disabled={!selectedFileId || loading}
                     onClick={handlePrintFinancialPDF}
                   >
@@ -2624,8 +2578,9 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
-                        }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${
+                        sh.col_count ?? "-"
+                      }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
@@ -2858,12 +2813,6 @@ const LeadGroupReviewPage = () => {
                           placeholder="ชื่อคอลัมน์ใหม่"
                           style={{ ...cellInputStyle, minWidth: 160 }}
                         />
-                        {/* <input
-        value={newColType}
-        onChange={(e) => setNewColType(e.target.value)}
-        placeholder="data_type (optional)"
-        style={{ ...cellInputStyle, minWidth: 140 }}
-      /> */}
                         <button
                           type="button"
                           style={btnPrimary}
@@ -2897,7 +2846,7 @@ const LeadGroupReviewPage = () => {
                             const v = e.target.value;
                             setRenameColId(v);
                             const c = columns.find(
-                              (x) => String(x.id) === String(v)
+                              (x) => String(x.id) === String(v),
                             );
                             setRenameColNewName(c?.column_name || "");
                             setRenameColType(c?.data_type || "");
@@ -2911,7 +2860,7 @@ const LeadGroupReviewPage = () => {
                             .slice()
                             .sort(
                               (a, b) =>
-                                (a.column_index ?? 0) - (b.column_index ?? 0)
+                                (a.column_index ?? 0) - (b.column_index ?? 0),
                             )
                             .map((c) => (
                               <option key={c.id} value={String(c.id)}>
@@ -2926,13 +2875,6 @@ const LeadGroupReviewPage = () => {
                           placeholder="ชื่อใหม่"
                           style={{ ...cellInputStyle, minWidth: 160 }}
                         />
-
-                        {/* <input
-        value={renameColType}
-        onChange={(e) => setRenameColType(e.target.value)}
-        placeholder="data_type (optional)"
-        style={{ ...cellInputStyle, minWidth: 140 }}
-      /> */}
 
                         <button
                           type="button"
@@ -2976,7 +2918,7 @@ const LeadGroupReviewPage = () => {
                             .slice()
                             .sort(
                               (a, b) =>
-                                (a.column_index ?? 0) - (b.column_index ?? 0)
+                                (a.column_index ?? 0) - (b.column_index ?? 0),
                             )
                             .map((c) => (
                               <option key={c.id} value={String(c.id)}>
@@ -3041,7 +2983,12 @@ const LeadGroupReviewPage = () => {
                           <tbody>
                             {sheetRows.length === 0 ? (
                               <tr>
-                                <td colSpan={tableHeaders.length} style={excelTd}>ไม่มีข้อมูล</td>
+                                <td
+                                  colSpan={tableHeaders.length}
+                                  style={excelTd}
+                                >
+                                  ไม่มีข้อมูล
+                                </td>
                               </tr>
                             ) : (
                               sheetRows.map((r) => {
@@ -3053,18 +3000,29 @@ const LeadGroupReviewPage = () => {
                                       // --- เริ่มส่วนตรวจสอบเงื่อนไข ---
 
                                       // 1. กำลังแก้ช่องนี้อยู่ไหม?
-                                      const isEditing = editingCell?.row_index === r.row_index && editingCell?.col_name === h;
+                                      const isEditing =
+                                        editingCell?.row_index ===
+                                          r.row_index &&
+                                        editingCell?.col_name === h;
 
                                       // 2. เป็นชีท Lead หรือไม่? (แปลงเป็นตัวพิมพ์ใหญ่หมด เพื่อกันพลาด)
-                                      const sheetName = String(activeSheet?.sheet_name || "").toUpperCase();
-                                      const isLeadSheet = sheetName.includes("LEAD");
+                                      const sheetName = String(
+                                        activeSheet?.sheet_name || "",
+                                      ).toUpperCase();
+                                      const isLeadSheet =
+                                        sheetName.includes("LEAD");
 
                                       // 3. เป็นคอลัมน์ Group หรือ Group Name หรือไม่?
-                                      const colName = String(h || "").toUpperCase().trim();
-                                      const isTargetCol = (colName === "GROUP" || colName === "GROUP NAME");
+                                      const colName = String(h || "")
+                                        .toUpperCase()
+                                        .trim();
+                                      const isTargetCol =
+                                        colName === "GROUP" ||
+                                        colName === "GROUP NAME";
 
                                       // สรุป: ต้องโชว์ Dropdown ไหม?
-                                      const showDropdown = isEditing && isLeadSheet && isTargetCol;
+                                      const showDropdown =
+                                        isEditing && isLeadSheet && isTargetCol;
 
                                       // --- จบส่วนตรวจสอบ ---
 
@@ -3073,11 +3031,22 @@ const LeadGroupReviewPage = () => {
                                           key={`${r.row_index}-${h}`}
                                           style={{
                                             ...excelTd,
-                                            ...(isEditing ? excelTdEditing : {}),
-                                            ...(dirtyCells[getCellKey(r.row_index, h)] ? excelTdDirty : {})
+                                            ...(isEditing
+                                              ? excelTdEditing
+                                              : {}),
+                                            ...(dirtyCells[
+                                              getCellKey(r.row_index, h)
+                                            ]
+                                              ? excelTdDirty
+                                              : {}),
                                           }}
                                           onClick={() => {
-                                            if (!isEditing) startEditCell(r.row_index, h, obj?.[h]);
+                                            if (!isEditing)
+                                              startEditCell(
+                                                r.row_index,
+                                                h,
+                                                obj?.[h],
+                                              );
                                           }}
                                         >
                                           {isEditing ? (
@@ -3086,32 +3055,62 @@ const LeadGroupReviewPage = () => {
                                               <select
                                                 autoFocus
                                                 style={{
-                                                  width: "100%", border: "none", background: "transparent",
-                                                  height: "38px", cursor: "pointer", fontWeight: "bold", color: "#2563eb"
+                                                  width: "100%",
+                                                  border: "none",
+                                                  background: "transparent",
+                                                  height: "38px",
+                                                  cursor: "pointer",
+                                                  fontWeight: "bold",
+                                                  color: "#2563eb",
                                                 }}
-                                                onClick={(e) => e.stopPropagation()}
+                                                onClick={(e) =>
+                                                  e.stopPropagation()
+                                                }
                                                 // หาค่าเริ่มต้น
                                                 defaultValue={(() => {
-                                                  const val = String(obj?.[h] || "").trim();
-                                                  const found = groups.find(g =>
-                                                    colName === "GROUP" ? g.group_code == val : g.group_name == val
+                                                  const val = String(
+                                                    obj?.[h] || "",
+                                                  ).trim();
+                                                  const found = groups.find(
+                                                    (g) =>
+                                                      colName === "GROUP"
+                                                        ? g.group_code == val
+                                                        : g.group_name == val,
                                                   );
                                                   return found ? found.id : "";
                                                 })()}
                                                 onChange={(e) => {
                                                   const gId = e.target.value;
-                                                  const picked = groups.find(x => String(x.id) === String(gId));
+                                                  const picked = groups.find(
+                                                    (x) =>
+                                                      String(x.id) ===
+                                                      String(gId),
+                                                  );
                                                   if (picked) {
-                                                    applyGroupPairToRow(r.row_index, picked); // เรียกฟังก์ชันอัปเดต
+                                                    applyGroupPairToRow(
+                                                      r.row_index,
+                                                      picked,
+                                                    ); // เรียกฟังก์ชันอัปเดต
                                                     cancelEditCell(); // ปิดโหมดแก้ไข
                                                   }
                                                 }}
-                                                onBlur={() => setTimeout(cancelEditCell, 200)} // หน่วงเวลาเล็กน้อยกันปิดก่อนเลือก
+                                                onBlur={() =>
+                                                  setTimeout(
+                                                    cancelEditCell,
+                                                    200,
+                                                  )
+                                                } // หน่วงเวลาเล็กน้อยกันปิดก่อนเลือก
                                               >
-                                                <option value="">-- เลือก Group --</option>
+                                                <option value="">
+                                                  -- เลือก Group --
+                                                </option>
                                                 {groups.map((g) => (
-                                                  <option key={g.id} value={g.id}>
-                                                    {g.group_code} - {g.group_name}
+                                                  <option
+                                                    key={g.id}
+                                                    value={g.id}
+                                                  >
+                                                    {g.group_code} -{" "}
+                                                    {g.group_name}
                                                   </option>
                                                 ))}
                                               </select>
@@ -3120,18 +3119,38 @@ const LeadGroupReviewPage = () => {
                                               <input
                                                 autoFocus
                                                 value={cellDraft}
-                                                onChange={(e) => setCellDraft(e.target.value)}
+                                                onChange={(e) =>
+                                                  setCellDraft(e.target.value)
+                                                }
                                                 style={cellInputStyle}
-                                                onBlur={() => commitCellDraft({ sheetId: Number(activeSheetId), row_index: r.row_index, col_name: h })}
+                                                onBlur={() =>
+                                                  commitCellDraft({
+                                                    sheetId:
+                                                      Number(activeSheetId),
+                                                    row_index: r.row_index,
+                                                    col_name: h,
+                                                  })
+                                                }
                                                 onKeyDown={(e) => {
-                                                  if (e.key === "Enter") commitCellDraft({ sheetId: Number(activeSheetId), row_index: r.row_index, col_name: h });
-                                                  if (e.key === "Escape") cancelEditCell();
+                                                  if (e.key === "Enter")
+                                                    commitCellDraft({
+                                                      sheetId:
+                                                        Number(activeSheetId),
+                                                      row_index: r.row_index,
+                                                      col_name: h,
+                                                    });
+                                                  if (e.key === "Escape")
+                                                    cancelEditCell();
                                                 }}
                                               />
                                             )
                                           ) : (
                                             // แสดงค่าปกติ (Text)
-                                            getCellDisplayValue(r.row_index, h, obj?.[h])
+                                            getCellDisplayValue(
+                                              r.row_index,
+                                              h,
+                                              obj?.[h],
+                                            )
                                           )}
                                         </td>
                                       );
@@ -3590,7 +3609,8 @@ const CuteSuccessOverlay = ({
             borderRadius: 12,
             background: "rgba(255,255,255,0.95)",
             border: "1px solid #e5e7eb",
-            boxShadow: "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
+            boxShadow:
+              "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
             backdropFilter: "blur(10px)",
             WebkitBackdropFilter: "blur(10px)",
           }}
@@ -3697,13 +3717,33 @@ const statusPill = (status) => {
     color: "#6b7280",
   };
   if (status === "approved")
-    return { ...base, borderColor: "rgba(5,150,105,0.2)", background: "rgba(5,150,105,0.08)", color: "#059669" };
+    return {
+      ...base,
+      borderColor: "rgba(5,150,105,0.2)",
+      background: "rgba(5,150,105,0.08)",
+      color: "#059669",
+    };
   if (status === "rejected")
-    return { ...base, borderColor: "rgba(220,38,38,0.2)", background: "rgba(220,38,38,0.06)", color: "#dc2626" };
+    return {
+      ...base,
+      borderColor: "rgba(220,38,38,0.2)",
+      background: "rgba(220,38,38,0.06)",
+      color: "#dc2626",
+    };
   if (status === "edited")
-    return { ...base, borderColor: "rgba(37,99,235,0.2)", background: "rgba(37,99,235,0.06)", color: "#2563eb" };
+    return {
+      ...base,
+      borderColor: "rgba(37,99,235,0.2)",
+      background: "rgba(37,99,235,0.06)",
+      color: "#2563eb",
+    };
   if (status === "pending")
-    return { ...base, borderColor: "rgba(156,163,175,0.3)", background: "rgba(156,163,175,0.08)", color: "#6b7280" };
+    return {
+      ...base,
+      borderColor: "rgba(156,163,175,0.3)",
+      background: "rgba(156,163,175,0.08)",
+      color: "#6b7280",
+    };
   return base;
 };
 
@@ -3770,7 +3810,8 @@ const CuteLoadingOverlay = ({
             borderRadius: 12,
             background: "rgba(255,255,255,0.95)",
             border: "1px solid #e5e7eb",
-            boxShadow: "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
+            boxShadow:
+              "0 12px 40px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
             backdropFilter: "blur(10px)",
             WebkitBackdropFilter: "blur(10px)",
           }}
