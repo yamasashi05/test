@@ -548,6 +548,45 @@ router.put('/:queueId/status', async (req, res) => {
 });
 
 /* =========================================================
+ * PUT: Update Review Note
+ * ======================================================= */
+
+/**
+ * PUT /lead-group-review-queue/:queueId/note
+ * เพิ่มหรือแก้ไข review_note
+ */
+router.put('/:queueId/note', async (req, res) => {
+  const { queueId } = req.params;
+  // รับค่า review_note จาก body (ถ้าไม่มีส่งมาจะถือว่าเป็น null หรือค่าว่าง)
+  const { review_note } = req.body;
+
+  try {
+    const [result] = await pool.query(
+      `
+      UPDATE lead_group_review_queue
+      SET review_note = ?
+      WHERE queue_id = ?
+      `,
+      [review_note || null, queueId]
+    );
+
+    // เช็คว่ามี queue_id นี้ในระบบหรือไม่
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Review queue not found' });
+    }
+
+    res.json({ 
+      message: 'Review note updated successfully',
+      queue_id: queueId,
+      review_note: review_note || null
+    });
+  } catch (err) {
+    console.error('PUT /lead-group-review-queue/:queueId/note error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/* =========================================================
  * POST: Apply Result to Excel Sheet
  * ======================================================= */
 

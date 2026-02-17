@@ -5,6 +5,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import "./AiAnalyzyeExcel.css";
 import excelIcon from "./excel.jpg";
+import Swal from "sweetalert2";
 import FinancialStatementPreview, {
   generateBalanceSheetPDF,
 } from "./FinancialStatementPreview";
@@ -388,6 +389,7 @@ const LeadGroupReviewPage = () => {
     suggested_group_id: "",
     suggested_group_code: "",
     suggested_group_name: "",
+    review_note: "",
   });
 
   // ===== EDIT STATE (SHEET GRID) =====
@@ -429,6 +431,8 @@ const LeadGroupReviewPage = () => {
 
   // ===== ADJ MODAL =====
   const [showAdjModal, setShowAdjModal] = useState(false);
+
+  
 
   const activeSheet = useMemo(() => {
     if (!activeSheetId) return null;
@@ -931,139 +935,106 @@ const LeadGroupReviewPage = () => {
   };
 
   const sendActiveSheetToProcess = async () => {
-    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
-    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+  if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+  if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
 
-    try {
-      setLoadingMinimized(false);
+  const excelFileId = Number(selectedFileId);
+  const excelSheetId = Number(activeSheetId);
+  const sheetName = activeSheet?.sheet_name || "";
 
-      setSendingSheet(true);
-      setError("");
+  // ✅ 1) ถามก่อน
+  const result = await Swal.fire({
+    title: "ยืนยันการส่งชีท",
+    text: `ยืนยันส่งชีท "${sheetName || activeSheetId}" ไปประมวลผล?`,
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "ยืนยัน",
+    cancelButtonText: "ยกเลิก",
+  });
 
-      const excelFileId = Number(selectedFileId);
-      const excelSheetId = Number(activeSheetId);
+  if (!result.isConfirmed) return;
 
-      const sheetName = activeSheet?.sheet_name || "";
-      const ok = window.confirm(
-        `ยืนยันส่งชีท "${sheetName || activeSheetId}" ไปประมวลผล?`,
-      );
-      if (!ok) return;
+  try {
+    // ✅ 2) ค่อยเริ่ม loading หลังยืนยัน
+    setLoadingMinimized(false);
+    setSendingSheet(true);
+    setError("");
 
-      // ✅ token ล่าสุด
-      const tokenNow = localStorage.getItem("token");
-      if (!tokenNow) return alert("ไม่พบ token กรุณา login ใหม่");
+    // ---- โค้ดเดิมของคุณต่อจากนี้ได้เลย ----
+    const tokenNow = localStorage.getItem("token");
+    if (!tokenNow) return alert("ไม่พบ token กรุณา login ใหม่");
 
-      // ✅ ต้องมีไฟล์จริง (ไว้ส่งไป n8n)
-      if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+    if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
 
-      // ✅ สร้างไฟล์ .xlsx จาก export API
-      const blob = await fetchFileAsBlob(excelFileId);
-      const filename =
-        selectedFile?.original_name || `export_${excelFileId}.xlsx`;
+    const blob = await fetchFileAsBlob(excelFileId);
+    const filename = selectedFile?.original_name || `export_${excelFileId}.xlsx`;
 
-      const realFile = new File([blob], filename, {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
+    const realFile = new File([blob], filename, {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
 
-      // ✅ (optional) กันส่งซ้ำ: ถ้าชีทเดิม -> confirm
-      const last = getLastSent(excelFileId);
-      if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
-        const ok = window.confirm(
-          `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
-            `ล่าสุดส่ง: "${last.sheet_name}" (${String(
-              last.kind || "",
-            ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
-            `ยืนยันส่งซ้ำหรือไม่?`,
-        );
-        if (!ok) return;
+    const last = getLastSent(excelFileId);
+
+    const n8nForm = new FormData();
+    n8nForm.append("userId", String(userId));
+    n8nForm.append("excel_file_id", String(excelFileId));
+    n8nForm.append("excel_sheet_id", String(excelSheetId));
+    n8nForm.append("file", realFile);
+    n8nForm.append("sheet_name", sheetName);
+    n8nForm.append("last_sent", JSON.stringify(last || null));
+    n8nForm.append("token", tokenNow);
+
+    n8nForm.append("meta", JSON.stringify({ userId, username, uploadedBy: username }));
+
+    const resp = await fetch("http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${tokenNow}`,
+        "x-auth-token": tokenNow,
+        "x-user-id": String(userId),
+      },
+      body: n8nForm,
+    });
+
+    if (!resp.ok) {
+      let msg = "";
+      try {
+        const j = await resp.json();
+        msg = j?.message || JSON.stringify(j);
+      } catch {
+        msg = await resp.text().catch(() => "");
       }
-
-      // ✅ ฟอร์มส่งไป n8n
-      const n8nForm = new FormData();
-      n8nForm.append("userId", String(userId));
-      n8nForm.append("excel_file_id", String(excelFileId));
-      n8nForm.append("excel_sheet_id", String(excelSheetId));
-      n8nForm.append("file", realFile);
-      n8nForm.append("sheet_name", sheetName);
-
-      // ส่งข้อมูลช่วย debug/route
-      // n8nForm.append("sheet_kind", kind);
-      n8nForm.append("last_sent", JSON.stringify(last || null));
-      n8nForm.append("token", tokenNow);
-
-      n8nForm.append(
-        "meta",
-        JSON.stringify({
-          userId,
-          username,
-          uploadedBy: username,
-          note: "upload from React",
-          originalFileName: selectedFile?.name,
-          uploadedAt: new Date().toISOString(),
-          excel_file_id: excelFileId,
-          excel_sheet_id: excelSheetId,
-          sheet_name: sheetName,
-          // sheet_kind: kind,
-          last_sent: last || null,
-          token: tokenNow,
-        }),
-      );
-
-      const resp = await fetch(
-        "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenNow}`,
-            "x-auth-token": tokenNow,
-            "x-user-id": String(userId),
-          },
-          body: n8nForm,
-        },
-      );
-
-      if (!resp.ok) {
-        let msg = "";
-        try {
-          const j = await resp.json();
-          msg = j?.message || JSON.stringify(j);
-        } catch {
-          msg = await resp.text().catch(() => "");
-        }
-        throw new Error(`n8n error ${resp.status}: ${msg}`);
-      }
-
-      // ✅ เก็บ last_sent (ไว้กันส่งซ้ำ / debug เฉย ๆ)
-      setLastSent(excelFileId, {
-        excel_sheet_id: excelSheetId,
-        sheet_name: sheetName,
-        // kind,
-        sent_at: new Date().toISOString(),
-      });
-
-      // ✅ apply หลังส่ง n8n สำเร็จ (เหมือนเดิม)
-      await applyGroupsToSheet(excelSheetId);
-      showSuccess(`ส่งชีท "${sheetName || activeSheetId}" ไปประมวลผลแล้ว ✅`);
-
-      setQueuePage(1);
-      fetchQueue(1, queueLimit);
-
-      setPage(1);
-      fetchSheetRows(excelSheetId, 1, rowsLimit);
-
-      if (activeSheetId) {
-        fetchColumns(activeSheetId);
-        fetchSheetRows(activeSheetId, 1, rowsLimit);
-        fetchSheets(selectedFileId);
-      }
-    } catch (err) {
-      console.error(err);
-      setError(err?.message || "ส่งชีทไม่เสร็จ");
-    } finally {
-      setSendingSheet(false);
-      setLoadingMinimized(false);
+      throw new Error(`n8n error ${resp.status}: ${msg}`);
     }
-  };
+
+    setLastSent(excelFileId, {
+      excel_sheet_id: excelSheetId,
+      sheet_name: sheetName,
+      sent_at: new Date().toISOString(),
+    });
+
+    await applyGroupsToSheet(excelSheetId);
+    showSuccess(`ส่งชีท "${sheetName || activeSheetId}" ไปประมวลผลแล้ว ✅`);
+
+    setQueuePage(1);
+    fetchQueue(1, queueLimit);
+
+    setPage(1);
+    fetchSheetRows(excelSheetId, 1, rowsLimit);
+
+    if (activeSheetId) {
+      fetchColumns(activeSheetId);
+      fetchSheetRows(activeSheetId, 1, rowsLimit);
+      fetchSheets(selectedFileId);
+    }
+  } catch (err) {
+    console.error(err);
+    setError(err?.message || "ส่งชีทไม่เสร็จ");
+  } finally {
+    setSendingSheet(false);
+    setLoadingMinimized(false);
+  }
+};
 
   const handlePrintPDF = async () => {
     if (!sheetRows || sheetRows.length === 0) {
@@ -1796,6 +1767,7 @@ const LeadGroupReviewPage = () => {
         : "",
       suggested_group_code: row.suggested_group_code || "",
       suggested_group_name: row.suggested_group_name || "",
+      review_note: row.review_note || "", // ✅ โหลดค่า Note เดิม
     });
   };
 
@@ -1805,11 +1777,13 @@ const LeadGroupReviewPage = () => {
       suggested_group_id: "",
       suggested_group_code: "",
       suggested_group_name: "",
+      review_note: "", // ✅ เคลียร์ค่า Note
     });
   };
 
   const saveEdit = async (queueId) => {
     try {
+      // 1. อัปเดต Group 
       await api.put(
         `/lead-group-review-queue/${queueId}/edit`,
         {
@@ -1818,6 +1792,15 @@ const LeadGroupReviewPage = () => {
           suggested_group_name: editForm.suggested_group_name || null,
         },
         { headers: getAuthHeader() },
+      );
+
+      // 2. อัปเดต Review Note (เรียก API เส้นใหม่ที่เพิ่งเพิ่มไป)
+      await api.put(
+        `/lead-group-review-queue/${queueId}/note`,
+        {
+          review_note: editForm.review_note || null,
+        },
+        { headers: getAuthHeader() }
       );
 
       fetchQueue(queuePage, queueLimit);
@@ -1914,7 +1897,7 @@ const LeadGroupReviewPage = () => {
     );
   };
 
-/////////////////////////// return LeadGroupReview main /////////////////////////////////
+  /////////////////////////// return LeadGroupReview main /////////////////////////////////
   return (
     <div
       style={{
