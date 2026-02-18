@@ -38,7 +38,10 @@ const blankItem = {
 };
 
 const isG3Code = (code = "") =>
-  String(code || "").trim().toUpperCase().startsWith("G3");
+  String(code || "")
+    .trim()
+    .toUpperCase()
+    .startsWith("G3");
 
 const enforceG3TaxLock = (item = {}) => {
   if (!isG3Code(item.product_code)) return item;
@@ -74,8 +77,8 @@ const isDescriptionRow = (item = {}) => {
   if (
     typeFields.some((t) =>
       ["description", "description-only", "description_only", "desc"].includes(
-        t
-      )
+        t,
+      ),
     )
   ) {
     return true;
@@ -165,6 +168,40 @@ export default function InvoiceFormCreate({
     whtMode: blankItem.item_wht_mode,
     whtValue: blankItem.item_wht_value,
   });
+  const [customerHistory, setCustomerHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyCustomerCode, setHistoryCustomerCode] = useState(null);
+
+  const fetchCustomerHistory = async (customerCode) => {
+    if (!customerCode) {
+      setCustomerHistory([]);
+      setHistoryCustomerCode(null);
+      setHistoryError("");
+      return;
+    }
+
+    // กันยิงซ้ำตัวเดิม
+    if (historyCustomerCode === customerCode) return;
+
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/customers/${customerCode}/history`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      setCustomerHistory(res.data?.history || []);
+      setHistoryCustomerCode(customerCode);
+    } catch (err) {
+      setCustomerHistory([]);
+      setHistoryCustomerCode(customerCode);
+      setHistoryError("โหลดประวัติการเปลี่ยนชื่อไม่สำเร็จ");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   // เตรียม Options สำหรับ VAT Select (รวมค่าที่มีอยู่ในรายการ เพื่อให้ dropdown แสดงค่าที่เคยเลือกไว้)
   const vatRates = Array.from(
@@ -172,9 +209,9 @@ export default function InvoiceFormCreate({
       ...baseVatRates,
       String(taxDefaults.vatPercent),
       ...form.items.map((it) =>
-        String(it?.item_vat_percent ?? taxDefaults.vatPercent)
+        String(it?.item_vat_percent ?? taxDefaults.vatPercent),
       ),
-    ])
+    ]),
   ).map((value) => ({ value, label: value }));
 
   // โหลดบัญชี/สินค้า
@@ -187,7 +224,7 @@ export default function InvoiceFormCreate({
             headers: {
               Authorization: `Bearer ${localStorage.getItem("token")}`,
             },
-          }
+          },
         );
         setAccounts(res.data || []);
       } catch (err) {
@@ -217,7 +254,7 @@ export default function InvoiceFormCreate({
         const token = localStorage.getItem("token");
         const res = await axios.get(
           `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`,
-          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
         );
         if (cancelled) return;
 
@@ -247,7 +284,7 @@ export default function InvoiceFormCreate({
                 item_vat_percent: normalizedDefaults.vatPercent,
                 item_wht_mode: normalizedDefaults.whtMode,
                 item_wht_value: normalizedDefaults.whtValue,
-              })
+              }),
             ),
           }));
         }
@@ -280,7 +317,7 @@ export default function InvoiceFormCreate({
             headers: {
               Authorization: `Bearer ${localStorage.getItem("token")}`,
             },
-          }
+          },
         );
         setCustomers(res.data || []);
       } catch (err) {
@@ -447,7 +484,7 @@ export default function InvoiceFormCreate({
         const token = localStorage.getItem("token");
         await axios.delete(
           `${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { headers: { Authorization: `Bearer ${token}` } },
         );
         Swal.fire("ลบสำเร็จ", "", "success");
         if (onClose) onClose();
@@ -489,7 +526,7 @@ export default function InvoiceFormCreate({
         (Number(it.unit_price) * Number(it.quantity) -
           Number(it.item_discount || 0)) *
           (Number(it.item_vat_percent || 0) / 100),
-      0
+      0,
     );
     const wht = form.items.reduce((sum, it) => {
       const afterDisc =
@@ -532,14 +569,14 @@ export default function InvoiceFormCreate({
         response = await axios.put(
           `${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`,
           payload,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { headers: { Authorization: `Bearer ${token}` } },
         );
         Swal.fire("สำเร็จ", "อัปเดตใบแจ้งหนี้แล้ว", "success");
       } else {
         response = await axios.post(
           `${process.env.REACT_APP_API_URL}/api/invoices`,
           payload,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { headers: { Authorization: `Bearer ${token}` } },
         );
         Swal.fire("สำเร็จ", "สร้างใบแจ้งหนี้แล้ว", "success");
       }
@@ -623,9 +660,16 @@ export default function InvoiceFormCreate({
                 isClearable
                 classNamePrefix="select"
                 placeholder="เลือกชื่อลูกค้า หรือพิมพ์เพิ่ม"
+                menuPortalTarget={document.body}
+                menuPosition="fixed"
+                styles={{
+                  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                  menu: (base) => ({ ...base, zIndex: 9999 }),
+                  control: (base) => ({ ...base, minHeight: "38px" }),
+                }}
                 value={
                   customerOptions.find(
-                    (opt) => opt.label === form.customer_name
+                    (opt) => opt.label === form.customer_name,
                   ) ||
                   (form.customer_name
                     ? { label: form.customer_name, value: null }
@@ -650,6 +694,8 @@ export default function InvoiceFormCreate({
                       customer_tax_id: opt.tax_id || "",
                       customer_address: fullAddress,
                     }));
+
+                    fetchCustomerHistory(opt.customer_code);
                   } else if (opt && opt.label) {
                     setForm((f) => ({
                       ...f,
@@ -658,6 +704,8 @@ export default function InvoiceFormCreate({
                       customer_tax_id: "",
                       customer_address: "",
                     }));
+
+                    fetchCustomerHistory(null);
                   } else {
                     setForm((f) => ({
                       ...f,
@@ -666,6 +714,7 @@ export default function InvoiceFormCreate({
                       customer_tax_id: "",
                       customer_address: "",
                     }));
+                    fetchCustomerHistory(null);
                   }
                 }}
                 onCreateOption={(inputValue) => {
@@ -677,14 +726,14 @@ export default function InvoiceFormCreate({
                     customer_address: "",
                   }));
                 }}
-                styles={{ zIndex: 10 }}
               />
             </FloatingLabel>
           </Col>
         </Row>
 
-        <Row className="mt-2">
-          <Col md={4}>
+        <Row className="mt-2 align-items-stretch">
+          {/* เลขผู้เสียภาษี */}
+          <Col md={3}>
             <FloatingLabel label="เลขผู้เสียภาษี">
               <Form.Control
                 type="text"
@@ -693,6 +742,7 @@ export default function InvoiceFormCreate({
                 onChange={(e) => {
                   const taxId = e.target.value;
                   setForm((f) => ({ ...f, customer_tax_id: taxId }));
+
                   if (/^\d{10,13}$/.test(taxId)) {
                     const found = customers.find((cus) => cus.tax_id === taxId);
                     if (found) {
@@ -707,16 +757,23 @@ export default function InvoiceFormCreate({
                       ]
                         .filter(Boolean)
                         .join(" ");
+
                       setForm((f) => ({
                         ...f,
                         customer_name: formatCustomerName(found),
                         customer_tax_id: found.tax_id,
                         customer_address: fullAddress,
+                        customer_id: found.id,
+                        // ✅ แนะนำเพิ่ม field นี้ใน form ด้วย (ดูหมายเหตุด้านล่าง)
+                        customer_code: found.customer_code,
                       }));
+
+                      fetchCustomerHistory(found.customer_code);
+
                       Swal.fire(
                         "พบข้อมูลลูกค้า",
                         `ชื่อลูกค้า: ${formatCustomerName(found)}`,
-                        "success"
+                        "success",
                       );
                     }
                   }
@@ -724,7 +781,9 @@ export default function InvoiceFormCreate({
               />
             </FloatingLabel>
           </Col>
-          <Col md={8}>
+
+          {/* ที่อยู่ลูกค้า (ทำให้สั้นลง) */}
+          <Col md={6}>
             <FloatingLabel label="ที่อยู่ลูกค้า">
               <Form.Control
                 type="text"
@@ -733,6 +792,62 @@ export default function InvoiceFormCreate({
                 onChange={handleChange}
               />
             </FloatingLabel>
+          </Col>
+
+          {/* ประวัติเปลี่ยนชื่อ (อยู่ขวาของที่อยู่) */}
+          <Col md={3}>
+            <div className="border rounded p-2 h-100 bg-light">
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <div className="fw-bold" style={{ fontSize: 13 }}>
+                  ประวัติเปลี่ยนชื่อ
+                </div>
+                {historyLoading && <Spinner animation="border" size="sm" />}
+              </div>
+
+              {!historyCustomerCode ? (
+                <div className="text-muted" style={{ fontSize: 12 }}>
+                  เลือกลูกค้าจากระบบเพื่อดูประวัติ
+                </div>
+              ) : historyError ? (
+                <div className="text-danger" style={{ fontSize: 12 }}>
+                  {historyError}
+                </div>
+              ) : customerHistory.length === 0 ? (
+                <div className="text-muted" style={{ fontSize: 12 }}>
+                  ไม่มีการเปลี่ยนชื่อ
+                </div>
+              ) : (
+                <div style={{ maxHeight: 110, overflowY: "auto" }}>
+                  {customerHistory.map((h) => (
+                    <div key={h.id} className="mb-2">
+                      <div className="text-muted" style={{ fontSize: 11 }}>
+                        {h.changed_at
+                          ? dayjs(h.changed_at).format("DD/MM/YYYY HH:mm")
+                          : "-"}
+                      </div>
+                      <div style={{ fontSize: 12 }}>
+                        <div>
+                          <span className="text-muted">เก่า:</span>{" "}
+                          {h.old_name || "-"}
+                        </div>
+                        <div>
+                          <span className="text-muted">ใหม่:</span>{" "}
+                          <span className="fw-semibold">
+                            {h.new_name || "-"}
+                          </span>
+                        </div>
+                      </div>
+                      {h.note ? (
+                        <div className="text-muted" style={{ fontSize: 11 }}>
+                          note: {h.note}
+                        </div>
+                      ) : null}
+                      <hr className="my-2" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </Col>
         </Row>
 
@@ -809,75 +924,11 @@ export default function InvoiceFormCreate({
                   const isG3 = isG3Code(it.product_code);
                   return (
                     <tr key={idx}>
-                    <td className="text-center">{idx + 1}</td>
+                      <td className="text-center">{idx + 1}</td>
 
-                    {/* ==== DESCRIPTION COLUMN ==== */}
-                    <td>
-                      {it.is_description_only ? (
-                        <Form.Control
-                          type="text"
-                          size="sm"
-                          placeholder="รายละเอียด..."
-                          value={it.description || ""}
-                          onChange={(e) =>
-                            handleItemChange(idx, "description", e.target.value)
-                          }
-                        />
-                      ) : (
-                        <>
-                          <div style={{ marginBottom: "4px" }}>
-                            <Select
-                              options={accounts.map((a) => ({
-                                value: a.product_code || a.account_code,
-                                label: `${a.product_code || a.account_code} - ${
-                                  a.product_name || a.account_name_th
-                                }`,
-                              }))}
-                              value={
-                                it.product_code
-                                  ? {
-                                      value: it.product_code,
-                                      label: accounts.find(
-                                        (a) =>
-                                          (a.product_code || a.account_code) ===
-                                          it.product_code
-                                      )
-                                        ? `${it.product_code} - ${
-                                            accounts.find(
-                                              (a) =>
-                                                (a.product_code ||
-                                                  a.account_code) ===
-                                                it.product_code
-                                            )?.product_name ||
-                                            accounts.find(
-                                              (a) =>
-                                                (a.product_code ||
-                                                  a.account_code) ===
-                                                it.product_code
-                                            )?.account_name_th
-                                          }`
-                                        : it.product_code,
-                                    }
-                                  : null
-                              }
-                              onChange={(option) =>
-                                handleAccountSelect(idx, option)
-                              }
-                              placeholder="เลือก/ค้นหา..."
-                              menuPortalTarget={document.body}
-                              styles={{
-                                menuPortal: (base) => ({
-                                  ...base,
-                                  zIndex: 9999,
-                                }),
-                                control: (base) => ({
-                                  ...base,
-                                  minHeight: "30px",
-                                }),
-                              }}
-                            />
-                          </div>
-
+                      {/* ==== DESCRIPTION COLUMN ==== */}
+                      <td>
+                        {it.is_description_only ? (
                           <Form.Control
                             type="text"
                             size="sm"
@@ -887,155 +938,230 @@ export default function InvoiceFormCreate({
                               handleItemChange(
                                 idx,
                                 "description",
-                                e.target.value
+                                e.target.value,
                               )
                             }
                           />
+                        ) : (
+                          <>
+                            <div style={{ marginBottom: "4px" }}>
+                              <Select
+                                options={accounts.map((a) => ({
+                                  value: a.product_code || a.account_code,
+                                  label: `${a.product_code || a.account_code} - ${
+                                    a.product_name || a.account_name_th
+                                  }`,
+                                }))}
+                                value={
+                                  it.product_code
+                                    ? {
+                                        value: it.product_code,
+                                        label: accounts.find(
+                                          (a) =>
+                                            (a.product_code ||
+                                              a.account_code) ===
+                                            it.product_code,
+                                        )
+                                          ? `${it.product_code} - ${
+                                              accounts.find(
+                                                (a) =>
+                                                  (a.product_code ||
+                                                    a.account_code) ===
+                                                  it.product_code,
+                                              )?.product_name ||
+                                              accounts.find(
+                                                (a) =>
+                                                  (a.product_code ||
+                                                    a.account_code) ===
+                                                  it.product_code,
+                                              )?.account_name_th
+                                            }`
+                                          : it.product_code,
+                                      }
+                                    : null
+                                }
+                                onChange={(option) =>
+                                  handleAccountSelect(idx, option)
+                                }
+                                placeholder="เลือก/ค้นหา..."
+                                menuPortalTarget={document.body}
+                                styles={{
+                                  menuPortal: (base) => ({
+                                    ...base,
+                                    zIndex: 9999,
+                                  }),
+                                  control: (base) => ({
+                                    ...base,
+                                    minHeight: "30px",
+                                  }),
+                                }}
+                              />
+                            </div>
+
+                            <Form.Control
+                              type="text"
+                              size="sm"
+                              placeholder="รายละเอียด..."
+                              value={it.description || ""}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "description",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                          </>
+                        )}
+                      </td>
+
+                      {/* ==== OTHER COLUMNS ==== */}
+                      {it.is_description_only ? (
+                        <>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                        </>
+                      ) : (
+                        <>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              size="sm"
+                              className="text-end"
+                              placeholder="0"
+                              value={displayZeroAsEmpty(it.quantity)}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "quantity",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              inputMode="decimal"
+                              size="sm"
+                              className="text-end"
+                              placeholder="0"
+                              value={displayZeroAsEmpty(it.unit_price)}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "unit_price",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              inputMode="decimal"
+                              size="sm"
+                              className="text-end"
+                              placeholder="0"
+                              value={displayZeroAsEmpty(it.item_discount)}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "item_discount",
+                                  e.target.value,
+                                )
+                              }
+                            />
+                          </td>
+                          <td>
+                            <Form.Select
+                              size="sm"
+                              value={isG3 ? "none" : it.item_wht_mode || ""}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "item_wht_mode",
+                                  e.target.value,
+                                )
+                              }
+                              disabled={isG3}
+                            >
+                              {whtModes.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                  {m.label}
+                                </option>
+                              ))}
+                            </Form.Select>
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="number"
+                              inputMode="decimal"
+                              size="sm"
+                              className="text-end"
+                              placeholder="0"
+                              value={displayZeroAsEmpty(it.item_wht_value)}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "item_wht_value",
+                                  e.target.value,
+                                )
+                              }
+                              disabled={isG3 || it.item_wht_mode === "none"}
+                            />
+                          </td>
+                          <td>
+                            <Form.Select
+                              size="sm"
+                              value={
+                                isG3 ? "0" : String(it.item_vat_percent ?? "")
+                              }
+                              onChange={(e) =>
+                                handleItemChange(
+                                  idx,
+                                  "item_vat_percent",
+                                  e.target.value,
+                                )
+                              }
+                              disabled={isG3}
+                            >
+                              {vatRates.map((v) => (
+                                <option key={v.value} value={v.value}>
+                                  {v.label}
+                                </option>
+                              ))}
+                            </Form.Select>
+                          </td>
+                          <td>
+                            <Form.Control
+                              type="text"
+                              size="sm"
+                              value={it.remark || ""}
+                              onChange={(e) =>
+                                handleItemChange(idx, "remark", e.target.value)
+                              }
+                            />
+                          </td>
                         </>
                       )}
-                    </td>
 
-                    {/* ==== OTHER COLUMNS ==== */}
-                    {it.is_description_only ? (
-                      <>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                        <td></td>
-                      </>
-                    ) : (
-                      <>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            size="sm"
-                            className="text-end"
-                            placeholder="0"
-                            value={displayZeroAsEmpty(it.quantity)}
-                            onChange={(e) =>
-                              handleItemChange(idx, "quantity", e.target.value)
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            inputMode="decimal"
-                            size="sm"
-                            className="text-end"
-                            placeholder="0"
-                            value={displayZeroAsEmpty(it.unit_price)}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "unit_price",
-                                e.target.value
-                              )
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            inputMode="decimal"
-                            size="sm"
-                            className="text-end"
-                            placeholder="0"
-                            value={displayZeroAsEmpty(it.item_discount)}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "item_discount",
-                                e.target.value
-                              )
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Form.Select
-                            size="sm"
-                            value={isG3 ? "none" : it.item_wht_mode || ""}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "item_wht_mode",
-                                e.target.value
-                              )
-                            }
-                            disabled={isG3}
-                          >
-                            {whtModes.map((m) => (
-                              <option key={m.value} value={m.value}>
-                                {m.label}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            inputMode="decimal"
-                            size="sm"
-                            className="text-end"
-                            placeholder="0"
-                            value={displayZeroAsEmpty(it.item_wht_value)}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "item_wht_value",
-                                e.target.value
-                              )
-                            }
-                            disabled={isG3 || it.item_wht_mode === "none"}
-                          />
-                        </td>
-                        <td>
-                          <Form.Select
-                            size="sm"
-                            value={isG3 ? "0" : String(it.item_vat_percent ?? "")}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "item_vat_percent",
-                                e.target.value
-                              )
-                            }
-                            disabled={isG3}
-                          >
-                            {vatRates.map((v) => (
-                              <option key={v.value} value={v.value}>
-                                {v.label}
-                              </option>
-                            ))}
-                          </Form.Select>
-                        </td>
-                        <td>
-                          <Form.Control
-                            type="text"
-                            size="sm"
-                            value={it.remark || ""}
-                            onChange={(e) =>
-                              handleItemChange(idx, "remark", e.target.value)
-                            }
-                          />
-                        </td>
-                      </>
-                    )}
-
-                    {/* Delete button */}
-                    <td className="text-center">
-                      <Button
-                        variant="outline-danger"
-                        size="sm"
-                        className="rounded-circle"
-                        onClick={() => handleRemoveItem(idx)}
-                      >
-                        <i className="bi bi-trash" />
-                      </Button>
-                    </td>
+                      {/* Delete button */}
+                      <td className="text-center">
+                        <Button
+                          variant="outline-danger"
+                          size="sm"
+                          className="rounded-circle"
+                          onClick={() => handleRemoveItem(idx)}
+                        >
+                          <i className="bi bi-trash" />
+                        </Button>
+                      </td>
                     </tr>
                   );
                 })}

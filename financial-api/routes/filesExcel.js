@@ -414,4 +414,167 @@ router.delete("/:fileId", async (req, res) => {
   }
 });
 
+// POST /api/files/import-lead (อัปโหลดเฉพาะ Sheet "Lead" และเพิ่ม YP1)
+// POST /api/files/import-lead (ค้นหา Sheet ที่มี Account Code และ Current balance อัตโนมัติ)
+router.post("/import-lead", upload.single("file"), async (req, res) => {
+  let conn;
+  try {
+    const file = req.file;
+    if (!file) return res.status(400).json({ message: "No file uploaded" });
+
+    const userId = req.user?.id ?? null;
+    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
+
+    // โหลดไฟล์ Excel ด้วย ExcelJS
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(file.path);
+
+    // 1. ค้นหา Sheet ที่มีคอลัมน์ "Account code" และ "Current balance"
+    let targetWs = null;
+    
+    for (const ws of wb.worksheets) {
+      const headerRow = ws.getRow(1); // สมมติว่า Header อยู่บรรทัดแรก
+      let hasAccountCode = false;
+      let hasCurrentBalance = false;
+
+      headerRow.eachCell({ includeEmpty: false }, (cell) => {
+        const headerText = cell.text ? cell.text.toLowerCase().trim() : "";
+        if (headerText === "account code") hasAccountCode = true;
+        if (headerText === "current balance") hasCurrentBalance = true;
+      });
+
+      // ถ้าเจอทั้ง 2 คอลัมน์ ให้เลือกชีทนี้แล้วหยุดหาทันที
+      if (hasAccountCode && hasCurrentBalance) {
+        targetWs = ws;
+        break; 
+      }
+    }
+
+    if (!targetWs) {
+      return res.status(400).json({ 
+        message: "ไม่พบ Sheet ที่มีคอลัมน์ 'Account code' และ 'Current balance' ในไฟล์นี้" 
+      });
+    }
+
+    // เริ่ม Transaction
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    // 2. บันทึกข้อมูลไฟล์ลง excel_files
+    const [fileResult] = await conn.query(
+      `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
+       VALUES (?, ?, ?, ?, 'uploaded')`,
+      [userId, originalNameUtf8, file.path, file.size]
+    );
+    const newFileId = fileResult.insertId;
+
+    // 3. บันทึกข้อมูล Sheet ลง excel_sheets 
+    // (ใช้ชื่อชีทจริงที่หาเจอ targetWs.name และ +1 ที่ colCount เพื่อเผื่อคอลัมน์ YP1)
+    const [sheetResult] = await conn.query(
+      `INSERT INTO excel_sheets (file_id, sheet_name, sheet_index, row_count, col_count)
+       VALUES (?, ?, ?, ?, ?)`,
+      [newFileId, targetWs.name, 0, targetWs.rowCount, targetWs.columnCount + 1]
+    );
+    const newSheetId = sheetResult.insertId;
+
+    // 4. ดึงรายชื่อคอลัมน์และ **เพิ่มคอลัมน์ YP1** เข้าไปในระบบด้วย
+    const headerRow = targetWs.getRow(1);
+    const columns = [];
+    let maxColIndex = 0;
+
+    headerRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+      columns.push({
+        name: cell.text ? cell.text.trim() : `Col${colNumber}`,
+        index: colNumber
+      });
+      maxColIndex = Math.max(maxColIndex, colNumber);
+    });
+
+    // เช็คว่าไฟล์ต้นฉบับมีคอลัมน์ YP1 มาอยู่แล้วหรือไม่ ถ้าไม่มีให้เรางอกเพิ่มให้
+    const hasYp1 = columns.some((c) => c.name.toUpperCase() === "YP1");
+    if (!hasYp1) {
+      columns.push({
+        name: "YP1",
+        index: maxColIndex + 1
+      });
+    }
+
+    // บันทึก Columns ลงฐานข้อมูล
+    for (const col of columns) {
+      await conn.query(
+        `INSERT INTO excel_columns (sheet_id, column_name, column_index) VALUES (?, ?, ?)`,
+        [newSheetId, col.name, col.index]
+      );
+    }
+
+    // 5. ดึงข้อมูลแต่ละแถวและเชื่อม YP1 จาก Account code -> Current balance
+    const rowsToInsert = [];
+    targetWs.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return; // ข้าม Header
+
+      const rowData = {};
+
+      // แมปข้อมูลในแต่ละเซลล์เข้ากับชื่อคอลัมน์
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        const col = columns.find((c) => c.index === colNumber);
+        if (col) {
+          rowData[col.name] = cell.value;
+        }
+      });
+
+      // ค้นหาชื่อคอลัมน์ Account code และ Current balance (เผื่อพิมพ์เล็ก/ใหญ่ไม่ตรงกัน)
+      const accountCodeKey = Object.keys(rowData).find(
+        (key) => key.toLowerCase().trim() === "account code"
+      );
+      const currentBalanceKey = Object.keys(rowData).find(
+        (key) => key.toLowerCase().trim() === "current balance"
+      );
+
+      // ✅ ลอจิกหลัก: จับจาก Account Code ว่ามี Current Balance เท่าไหร่
+      if (accountCodeKey && currentBalanceKey) {
+        const accCodeValue = rowData[accountCodeKey];
+
+        // ถ้าแถวนี้มีเลข Account Code จริงๆ ถึงจะจับเอา Current balance มาใส่เป็น YP1
+        if (accCodeValue !== null && accCodeValue !== undefined && String(accCodeValue).trim() !== "") {
+          rowData["YP1"] = rowData[currentBalanceKey];
+        } else {
+          rowData["YP1"] = null; // ถ้าไม่มี Account code ก็ปล่อยว่าง
+        }
+      }
+
+      // เตรียมข้อมูลเข้า Array สำหรับ Bulk Insert
+      rowsToInsert.push([newSheetId, rowNumber, JSON.stringify(rowData)]);
+    });
+
+    // 6. บันทึกข้อมูล Row ทั้งหมดลงฐานข้อมูลพร้อมกัน
+    if (rowsToInsert.length > 0) {
+      await conn.query(
+        `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES ?`,
+        [rowsToInsert]
+      );
+    }
+
+    await conn.commit();
+    conn.release();
+
+    res.json({ 
+      id: newFileId, 
+      sheet_id: newSheetId,
+      message: "uploaded_and_parsed_lead_successfully" 
+    });
+
+  } catch (err) {
+    if (conn) {
+      await conn.rollback();
+      conn.release();
+    }
+    console.error("Lead Import Error:", err);
+    res.status(500).json({
+      message: "Upload and Parse Lead failed",
+      error: String(err?.message || err),
+    });
+  }
+});
+
+
 module.exports = router;

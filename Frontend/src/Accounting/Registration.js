@@ -131,6 +131,8 @@ export default function Registration() {
 
   const [currentStep, setCurrentStep] = useState(1);
 
+  const [filterTaxId13, setFilterTaxId13] = useState("");
+
   const step1Ref = useRef(null);
   const step2Ref = useRef(null);
   const step3Ref = useRef(null);
