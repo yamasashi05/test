@@ -324,6 +324,11 @@ const setLastSent = (excelFileId, payload) => {
 };
 
 const LeadGroupReviewPage = () => {
+  const LS_SELECTED_FILE_ID = "excel_selected_file_id";
+  const LS_SELECTED_SHEET_ID = "excel_selected_sheet_id";
+  const LS_SELECTED_COMPANY_ID = "excel_selected_company_id";
+  
+
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
@@ -345,14 +350,36 @@ const LeadGroupReviewPage = () => {
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesDeleting, setFilesDeleting] = useState(false);
   const [filesError, setFilesError] = useState("");
-  const [selectedFileId, setSelectedFileId] = useState("");
+  const [selectedFileId, setSelectedFileId] = useState(
+    localStorage.getItem(LS_SELECTED_FILE_ID) || "",
+  );
 
   // ===== SHEETS (tabs) =====
   const [sheetsLoading, setSheetsLoading] = useState(false);
   const [sheetsError, setSheetsError] = useState("");
   const [sheets, setSheets] = useState([]);
-  const [activeSheetId, setActiveSheetId] = useState(null);
+  const [selectedSheet, setSelectedSheet] = useState(null);
+  const [activeSheetId, setActiveSheetId] = useState(
+    localStorage.getItem(LS_SELECTED_SHEET_ID) || null,
+  );
+  
+  // 🟢 EFFECT 1: บันทึก selectedFileId ลง localStorage
+  useEffect(() => {
+    if (selectedFileId) {
+      localStorage.setItem(LS_SELECTED_FILE_ID, selectedFileId);
+    } else {
+      localStorage.removeItem(LS_SELECTED_FILE_ID);
+    }
+  }, [selectedFileId, LS_SELECTED_FILE_ID]);
 
+  // 🟢 EFFECT 2: บันทึก activeSheetId ลง localStorage
+  useEffect(() => {
+    if (activeSheetId) {
+      localStorage.setItem(LS_SELECTED_SHEET_ID, activeSheetId);
+    } else {
+      localStorage.removeItem(LS_SELECTED_SHEET_ID);
+    }
+  }, [activeSheetId, LS_SELECTED_SHEET_ID]);
   // ===== ACTIVE SHEET COLUMNS =====
   const [columnsLoading, setColumnsLoading] = useState(false);
   const [columnsError, setColumnsError] = useState("");
@@ -430,6 +457,42 @@ const LeadGroupReviewPage = () => {
   const [adjAccountSearch, setAdjAccountSearch] = useState("");
   const [selectedAdjAccount, setSelectedAdjAccount] = useState(null);
 
+  const [companies, setCompanies] = useState([]);
+  const [companiesLoading, setCompaniesLoading] = useState(false);
+  const [selectedCompanyId, setSelectedCompanyId] = useState(
+    localStorage.getItem(LS_SELECTED_COMPANY_ID) || ""
+  );
+
+  // บันทึกการเลือกบริษัทลง LocalStorage
+  useEffect(() => {
+    if (selectedCompanyId) {
+      localStorage.setItem(LS_SELECTED_COMPANY_ID, selectedCompanyId);
+    } else {
+      localStorage.removeItem(LS_SELECTED_COMPANY_ID);
+    }
+  }, [selectedCompanyId]);
+
+  const fetchCompanies = async () => {
+    try {
+      setCompaniesLoading(true);
+      // สมมติว่า base URL ของ axios คือ /api อยู่แล้ว
+      const res = await api.get("/companies", { headers: getAuthHeader() });
+      setCompanies(res.data || []);
+    } catch (err) {
+      console.error("❌ Fetch companies error:", err);
+      // setError("ไม่สามารถโหลดรายชื่อบริษัทได้");
+    } finally {
+      setCompaniesLoading(false);
+    }
+  };
+
+
+  useEffect(() => {
+    fetchCompanies(); // โหลดรายชื่อบริษัท
+    fetchFiles();     // โหลดรายชื่อไฟล์
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ===== ADJ MODAL =====
   const [showAdjModal, setShowAdjModal] = useState(false);
 
@@ -445,6 +508,10 @@ const LeadGroupReviewPage = () => {
   const isAdjSheet = useMemo(() => {
     return String(activeSheet?.sheet_name || "").toUpperCase() === "ADJ";
   }, [activeSheet]);
+
+  const isSumLeadSheet = useMemo(() => {
+  return String(activeSheet?.sheet_name || "").toUpperCase() === "SUM LEAD";
+}, [activeSheet]);
 
   const fetchInputAccountsForAdj = async (fileId) => {
     if (!fileId) return;
@@ -1047,115 +1114,114 @@ const LeadGroupReviewPage = () => {
   };
 
   const handleUploadLeadToN8n = async (event) => {
-  // 1) รับไฟล์จาก Input
-  const file = event.target.files[0];
-  if (!file) return;
+    // 1) รับไฟล์จาก Input
+    const file = event.target.files[0];
+    if (!file) return;
 
-  // เคลียร์ค่า input เพื่อให้เลือกไฟล์เดิมซ้ำได้ถ้ายกเลิก
-  if (leadFileInputRef.current) {
-    leadFileInputRef.current.value = "";
-  }
-
-  // 2) เช็ค State ปัจจุบัน (ดึงจาก Active Sheet ตามที่ต้องการ)
-  if (!selectedFileId) return alert("กรุณาเลือกไฟล์ในระบบก่อน");
-  if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
-
-  const excelFileId = Number(selectedFileId);
-  const excelSheetId = Number(activeSheetId);
-  const sheetName = activeSheet?.sheet_name || "";
-
-  // 3) ถามยืนยันก่อนส่ง
-  const result = await Swal.fire({
-    title: "ยืนยันการนำเข้า Lead",
-    text: `ยืนยันส่งไฟล์ "${file.name}" เข้าชีท "${sheetName || activeSheetId}" ไปประมวลผล?`,
-    icon: "question",
-    showCancelButton: true,
-    confirmButtonText: "ยืนยัน",
-    cancelButtonText: "ยกเลิก",
-  });
-
-  if (!result.isConfirmed) return;
-
-  try {
-    // 4) เริ่มโหลด (ใช้ state ของปุ่ม import)
-    setUploading(true); 
-    setError("");
-
-    const tokenNow = localStorage.getItem("token");
-    if (!tokenNow) return alert("ไม่พบ token กรุณา login ใหม่");
-
-    const last = getLastSent(excelFileId);
-
-    // 5) จัดเตรียมข้อมูล FormData 
-    const n8nForm = new FormData();
-    n8nForm.append("userId", String(userId));
-    n8nForm.append("excel_file_id", String(excelFileId)); // ดึงจาก State
-    n8nForm.append("excel_sheet_id", String(excelSheetId)); // ดึงจาก State
-    n8nForm.append("file", file); // แนบไฟล์จากเครื่องผู้ใช้
-    n8nForm.append("sheet_name", sheetName); // ดึงจาก State
-    n8nForm.append("last_sent", JSON.stringify(last || null));
-    n8nForm.append("token", tokenNow);
-    n8nForm.append(
-      "meta",
-      JSON.stringify({ userId, username, uploadedBy: username })
-    );
-
-    // 6) ส่งไปยัง API ใหม่ (Webhook-test)
-    const resp = await fetch(
-      "hhttp://localhost:5678/webhook/e993e7f5-6f72-4c30-9f10-314091ada819",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tokenNow}`,
-          "x-auth-token": tokenNow,
-          "x-user-id": String(userId),
-        },
-        body: n8nForm,
-      }
-    );
-
-    if (!resp.ok) {
-      let msg = "";
-      try {
-        const j = await resp.json();
-        msg = j?.message || JSON.stringify(j);
-      } catch {
-        msg = await resp.text().catch(() => "");
-      }
-      throw new Error(`n8n error ${resp.status}: ${msg}`);
+    // เคลียร์ค่า input เพื่อให้เลือกไฟล์เดิมซ้ำได้ถ้ายกเลิก
+    if (leadFileInputRef.current) {
+      leadFileInputRef.current.value = "";
     }
 
-    // 7) สำเร็จแล้วแจ้งเตือน + อัปเดตข้อมูลที่จำเป็น
-    setLastSent(excelFileId, {
-      excel_sheet_id: excelSheetId,
-      sheet_name: sheetName,
-      sent_at: new Date().toISOString(),
+    // 2) เช็ค State ปัจจุบัน (ดึงจาก Active Sheet ตามที่ต้องการ)
+    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ในระบบก่อน");
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+
+    const excelFileId = Number(selectedFileId);
+    const excelSheetId = Number(activeSheetId);
+    const sheetName = activeSheet?.sheet_name || "";
+
+    // 3) ถามยืนยันก่อนส่ง
+    const result = await Swal.fire({
+      title: "ยืนยันการนำเข้า Lead",
+      text: `ยืนยันส่งไฟล์ "${file.name}" เข้าชีท "${sheetName || activeSheetId}" ไปประมวลผล?`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "ยืนยัน",
+      cancelButtonText: "ยกเลิก",
     });
 
-    // หากคุณมีฟังก์ชัน showSuccess แจ้งเตือน ให้เปิดใช้ตรงนี้
-    // showSuccess(`ส่งไฟล์ไปประมวลผลแล้ว ✅`);
-    Swal.fire({
-      title: "สำเร็จ!",
-      text: `ส่งไฟล์ "${file.name}" ไปประมวลผลแล้ว ✅`,
-      icon: "success",
-    });
+    if (!result.isConfirmed) return;
 
-    // Refresh ข้อมูลหน้าจอ (หากจำเป็น ปรับใช้ตามโค้ดเดิมได้เลยครับ)
-    // setQueuePage(1);
-    // fetchQueue(1, queueLimit);
+    try {
+      // 4) เริ่มโหลด (ใช้ state ของปุ่ม import)
+      setUploading(true);
+      setError("");
 
-  } catch (err) {
-    console.error(err);
-    setError(err?.message || "ส่งไฟล์ไม่สำเร็จ");
-    Swal.fire({
-      title: "เกิดข้อผิดพลาด",
-      text: err?.message || "ส่งไฟล์ไม่สำเร็จ",
-      icon: "error",
-    });
-  } finally {
-    setUploading(false);
-  }
-};
+      const tokenNow = localStorage.getItem("token");
+      if (!tokenNow) return alert("ไม่พบ token กรุณา login ใหม่");
+
+      const last = getLastSent(excelFileId);
+
+      // 5) จัดเตรียมข้อมูล FormData
+      const n8nForm = new FormData();
+      n8nForm.append("userId", String(userId));
+      n8nForm.append("excel_file_id", String(excelFileId)); // ดึงจาก State
+      n8nForm.append("excel_sheet_id", String(excelSheetId)); // ดึงจาก State
+      n8nForm.append("file", file); // แนบไฟล์จากเครื่องผู้ใช้
+      n8nForm.append("sheet_name", sheetName); // ดึงจาก State
+      n8nForm.append("last_sent", JSON.stringify(last || null));
+      n8nForm.append("token", tokenNow);
+      n8nForm.append(
+        "meta",
+        JSON.stringify({ userId, username, uploadedBy: username }),
+      );
+
+      // 6) ส่งไปยัง API ใหม่ (Webhook-test)
+      const resp = await fetch(
+        "hhttp://localhost:5678/webhook/e993e7f5-6f72-4c30-9f10-314091ada819",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenNow}`,
+            "x-auth-token": tokenNow,
+            "x-user-id": String(userId),
+          },
+          body: n8nForm,
+        },
+      );
+
+      if (!resp.ok) {
+        let msg = "";
+        try {
+          const j = await resp.json();
+          msg = j?.message || JSON.stringify(j);
+        } catch {
+          msg = await resp.text().catch(() => "");
+        }
+        throw new Error(`n8n error ${resp.status}: ${msg}`);
+      }
+
+      // 7) สำเร็จแล้วแจ้งเตือน + อัปเดตข้อมูลที่จำเป็น
+      setLastSent(excelFileId, {
+        excel_sheet_id: excelSheetId,
+        sheet_name: sheetName,
+        sent_at: new Date().toISOString(),
+      });
+
+      // หากคุณมีฟังก์ชัน showSuccess แจ้งเตือน ให้เปิดใช้ตรงนี้
+      // showSuccess(`ส่งไฟล์ไปประมวลผลแล้ว ✅`);
+      Swal.fire({
+        title: "สำเร็จ!",
+        text: `ส่งไฟล์ "${file.name}" ไปประมวลผลแล้ว ✅`,
+        icon: "success",
+      });
+
+      // Refresh ข้อมูลหน้าจอ (หากจำเป็น ปรับใช้ตามโค้ดเดิมได้เลยครับ)
+      // setQueuePage(1);
+      // fetchQueue(1, queueLimit);
+    } catch (err) {
+      console.error(err);
+      setError(err?.message || "ส่งไฟล์ไม่สำเร็จ");
+      Swal.fire({
+        title: "เกิดข้อผิดพลาด",
+        text: err?.message || "ส่งไฟล์ไม่สำเร็จ",
+        icon: "error",
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handlePrintPDF = async () => {
     if (!sheetRows || sheetRows.length === 0) {
@@ -1284,6 +1350,7 @@ const LeadGroupReviewPage = () => {
   };
 
   // ===== FETCH FILES =====
+  // ===== FETCH FILES =====
   const fetchFiles = async () => {
     try {
       setFilesLoading(true);
@@ -1293,8 +1360,17 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(res.data) ? res.data : [];
       setFiles(list);
 
-      if (!selectedFileId && list[0]?.id) {
+      // 🟢 แก้ไข Logic การเลือกไฟล์ Default
+      // 1. ถ้ามีไฟล์ที่เลือกอยู่แล้ว (selectedFileId) และไฟล์นั้นยังมีอยู่ใน list -> ไม่ต้องทำอะไร (ใช้ค่าเดิม)
+      const currentStillExists = list.some(
+        (f) => String(f.id) === String(selectedFileId),
+      );
+
+      if (!currentStillExists && list.length > 0) {
+        // 2. ถ้าไฟล์เดิมหายไป หรือยังไม่เคยเลือก -> เลือกไฟล์แรก
         setSelectedFileId(String(list[0].id));
+      } else if (list.length === 0) {
+        setSelectedFileId("");
       }
     } catch (err) {
       console.error(err);
@@ -1344,6 +1420,7 @@ const LeadGroupReviewPage = () => {
   }, [selectedFileId, queueEnabled]);
 
   // ===== SHEETS (✅ FIX PATH for app.use("/api/sheets", sheetsExcel)) =====
+  // ===== SHEETS =====
   const fetchSheets = async (fileId) => {
     if (!fileId) return;
 
@@ -1351,8 +1428,8 @@ const LeadGroupReviewPage = () => {
       setSheetsLoading(true);
       setSheetsError("");
 
-      // ✅ จำชีทที่ผู้ใช้เลือกอยู่ตอนนี้ไว้
-      const prevActiveId = activeSheetId;
+      // ✅ จำชีทที่ผู้ใช้เลือกอยู่ตอนนี้ไว้ (ซึ่งอาจจะมาจาก localStorage ตอนโหลดหน้าแรก)
+      const targetSheetId = activeSheetId;
 
       const res = await api.get(`/sheets/files/${fileId}/sheets`, {
         headers: getAuthHeader(),
@@ -1361,15 +1438,19 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(res.data) ? res.data : [];
       setSheets(list);
 
-      const stillExists = list.some(
-        (s) => Number(s.id) === Number(prevActiveId),
+      // 🟢 ตรวจสอบว่า Sheet ID เดิม ยังมีอยู่ในไฟล์นี้ไหม
+      const sheetExists = list.some(
+        (s) => Number(s.id) === Number(targetSheetId),
       );
-      if (prevActiveId && stillExists) {
-        return;
-      }
 
-      if (list.length > 0) setActiveSheetId(list[0].id);
-      else setActiveSheetId(null);
+      if (targetSheetId && sheetExists) {
+        // ถ้ามีอยู่ ให้ใช้ค่าเดิม (ไม่ต้องทำอะไร หรือ set ซ้ำเพื่อให้มั่นใจ)
+        setActiveSheetId(targetSheetId);
+      } else {
+        // ถ้าไม่มี (เช่น เปลี่ยนไฟล์ใหม่ หรือชีทถูกลบ) ให้เลือกชีทแรก
+        if (list.length > 0) setActiveSheetId(list[0].id);
+        else setActiveSheetId(null);
+      }
     } catch (err) {
       console.error(err);
       setSheetsError("โหลดชีทไม่สำเร็จ");
@@ -1758,13 +1839,18 @@ const LeadGroupReviewPage = () => {
   }, []);
 
   // เปลี่ยนไฟล์ -> โหลด sheets + reset sheet paging
+  // เปลี่ยนไฟล์ -> โหลด sheets + reset sheet paging
   useEffect(() => {
     setQueuePage(1);
     setRows([]);
     setQueueHasMore(false);
 
-    setSheets([]);
-    setActiveSheetId(null);
+    // setSheets([]); // ไม่ต้องเคลียร์ sheets ทันทีเพื่อให้ UI ไม่กระพริบหายวูบหนึ่ง (Optional)
+
+    // 🔴 ลบบรรทัดนี้ออก หรือ Comment ไว้: setActiveSheetId(null);
+    // เพราะเราต้องการให้มันจำค่าเดิมไว้ก่อน แล้วให้ fetchSheets ไปเช็คว่า ID นี้มีจริงในไฟล์นี้ไหม
+    // setActiveSheetId(null);
+
     setColumns([]);
     setSheetRows([]);
     setPage(1);
@@ -2103,18 +2189,7 @@ const LeadGroupReviewPage = () => {
             color: "#9ca3af",
             fontWeight: 500,
           }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "#059669",
-              display: "inline-block",
-            }}
-          />
-          System Active
-        </div>
+        ></div>
       </div>
 
       {/* ===== UPLOAD + FILE PICKER ===== */}
@@ -2158,15 +2233,46 @@ const LeadGroupReviewPage = () => {
                   )
                 }
               >
-                ⬇ Export
+                Export
               </button>
             )}
           </div>
         </div>
 
-        <div
-          style={{ display: "grid", gridTemplateColumns: "0.5fr 1fr", gap: 16 }}
-        >
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.5fr", gap: 16 }}>
+  
+  {/* 1. การ์ดเลือกบริษัท (เพิ่มใหม่) */}
+  <div style={cardStyle}>
+    <div style={cardTitle}>เลือกบริษัท (ลูกค้า)</div>
+    <div style={{ display: "flex", gap: 8 }}>
+      <select
+        value={selectedCompanyId}
+        onChange={(e) => setSelectedCompanyId(e.target.value)}
+        style={{ ...selectStyle, flex: 1 }}
+        disabled={companiesLoading}
+      >
+        <option value="">-- เลือกบริษัท --</option>
+        {companies.map((c) => (
+          <option key={c.id} value={String(c.id)}>
+            {c.name} {c.branch ? `(${c.branch})` : ''}
+          </option>
+        ))}
+      </select>
+      <button 
+        style={btn} 
+        onClick={fetchCompanies} 
+        disabled={companiesLoading}
+        title="รีเฟรชรายชื่อบริษัท"
+      >
+        {companiesLoading ? "..." : "🔄"}
+      </button>
+    </div>
+    {selectedCompanyId && (
+      <div style={{ marginTop: 8, fontSize: 12, color: "#6b7280" }}>
+        Company ID: {selectedCompanyId}
+      </div>
+    )}
+  </div>
           <div style={cardStyle}>
             <div style={cardTitle}>อัปโหลดไฟล์</div>
             <form
@@ -2621,7 +2727,7 @@ const LeadGroupReviewPage = () => {
                     flexWrap: "wrap",
                   }}
                 >
-                  <button
+                  {/* <button
                     type="button"
                     style={{ ...btn, borderColor: "#2563eb", color: "#2563eb" }}
                     disabled={
@@ -2630,7 +2736,7 @@ const LeadGroupReviewPage = () => {
                     onClick={handleLogData}
                   >
                     🔍 Console Log Data
-                  </button>
+                  </button> */}
                   <button
                     type="button"
                     style={{
@@ -2644,31 +2750,32 @@ const LeadGroupReviewPage = () => {
                     {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
                   </button>
 
+                  {isLeadSheet && (
+                    <>
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.xlsm"
+                        ref={leadFileInputRef}
+                        style={{ display: "none" }}
+                        onChange={handleUploadLeadToN8n}
+                      />
 
-{isLeadSheet && (
-  <>
-    <input
-      type="file"
-      accept=".xlsx,.xls,.xlsm"
-      ref={leadFileInputRef}
-      style={{ display: "none" }}
-      onChange={handleUploadLeadToN8n}
-    />
-
-    <button
-      type="button"
-      style={{
-        ...btnPrimary,
-        background: "#059669",
-        borderColor: "#059669",
-      }}
-      disabled={uploading}
-      onClick={() => leadFileInputRef.current?.click()}
-    >
-      {uploading ? "กำลังนำเข้า..." : "📥 Import ไฟล์ Lead (สร้าง YP1)"}
-    </button>
-  </>
-)}
+                      <button
+                        type="button"
+                        style={{
+                          ...btnPrimary,
+                          background: "#059669",
+                          borderColor: "#059669",
+                        }}
+                        disabled={uploading}
+                        onClick={() => leadFileInputRef.current?.click()}
+                      >
+                        {uploading
+                          ? "กำลังนำเข้า..."
+                          : "📥 Import ไฟล์ Lead (สร้าง YP1)"}
+                      </button>
+                    </>
+                  )}
 
                   {isAdjSheet && (
                     <button
@@ -2682,18 +2789,20 @@ const LeadGroupReviewPage = () => {
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    style={{
-                      ...btnPrimary,
-                      background: "#059669",
-                      borderColor: "#059669",
-                    }}
-                    disabled={!selectedFileId || loading}
-                    onClick={handlePrintFinancialPDF}
-                  >
-                    📄 Print Official Balance Sheet
-                  </button>
+                  {isSumLeadSheet && (
+                    <button
+                      type="button"
+                      style={{
+                        ...btnPrimary,
+                        background: "#059669",
+                        borderColor: "#059669",
+                      }}
+                      disabled={!selectedFileId || loading}
+                      onClick={handlePrintFinancialPDF}
+                    >
+                      📄 Print Official Balance Sheet
+                    </button>
+                  )}
 
                   <button
                     type="button"

@@ -564,6 +564,86 @@ router.get("/:id/results", async (req, res) => {
 //   }
 // });
 
+router.get('/notes-config/:customerId/:year', async (req, res) => {
+    try {
+        const { customerId, year } = req.params;
+
+        // เช็คก่อนว่าบริษัทนี้ ปีนี้ เคยมีการบันทึกค่าในระบบหรือยัง?
+        const [existingNotes] = await db.query(
+            `SELECT crn.*, t.note_title, t.is_dynamic_table, t.mapped_group_code
+             FROM customer_report_notes crn
+             JOIN financial_note_templates t ON crn.template_id = t.id
+             WHERE crn.customer_id = ? AND crn.year = ?
+             ORDER BY crn.note_number ASC`,
+            [customerId, year]
+        );
+
+        // ถ้ามีแล้ว (เคยตั้งค่าไว้แล้ว) ส่งกลับไปให้ Frontend วาดหน้าจอได้เลย
+        if (existingNotes.length > 0) {
+            return res.json({ status: 'success', data: existingNotes });
+        }
+
+        // ถ้ายังไม่มี (เข้ามาทำครั้งแรก) ดึง Master Template มาเป็นค่าเริ่มต้นให้
+        const [templates] = await db.query(`SELECT * FROM financial_note_templates ORDER BY default_order ASC`);
+        
+        const defaultNotes = templates.map((t, index) => ({
+            customer_id: parseInt(customerId),
+            year: parseInt(year),
+            template_id: t.id,
+            note_number: index + 1, // รันเลข 1, 2, 3...
+            note_title: t.note_title,
+            is_visible: 1, // เปิดโชว์ทุกข้อเป็นค่าเริ่มต้น
+            custom_content: t.default_content, // โยน default html ไปให้ User พิมพ์แก้
+            is_dynamic_table: t.is_dynamic_table,
+            mapped_group_code: t.mapped_group_code
+        }));
+
+        res.json({ status: 'success', data: defaultNotes });
+
+    } catch (error) {
+        console.error('Error fetching notes:', error);
+        res.status(500).json({ error: 'Database error' });
+    }
+});
+
+// ==========================================
+// 2. บันทึกการแก้ไข (ตอน User กด Save ที่หน้าเว็บ)
+// ==========================================
+router.post('/notes-config/:customerId/:year', async (req, res) => {
+    try {
+        const { customerId, year } = req.params;
+        const notesToSave = req.body.notes; // Array ของออบเจกต์หมายเหตุจากหน้า Frontend
+
+        // ลบของเดิมทิ้งก่อน (เคลียร์กระดานเพื่อความชัวร์เวลาเปลี่ยนลำดับข้อ)
+        await db.query(`DELETE FROM customer_report_notes WHERE customer_id = ? AND year = ?`, [customerId, year]);
+
+        // เตรียมข้อมูลชุดใหม่เพื่อ Insert แบบ Multiple Rows
+        const values = notesToSave.map(note => [
+            customerId, 
+            year, 
+            note.template_id, 
+            note.note_number, 
+            note.is_visible, 
+            note.custom_content
+        ]);
+
+        if (values.length > 0) {
+            await db.query(
+                `INSERT INTO customer_report_notes 
+                (customer_id, year, template_id, note_number, is_visible, custom_content) 
+                VALUES ?`,
+                [values]
+            );
+        }
+
+        res.json({ status: 'success', message: 'บันทึกหมายเหตุประกอบงบเรียบร้อยแล้ว' });
+
+    } catch (error) {
+        console.error('Error saving notes:', error);
+        res.status(500).json({ error: 'Failed to save notes' });
+    }
+});
+
 router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
   try {
     const { sheetId } = req.params;
