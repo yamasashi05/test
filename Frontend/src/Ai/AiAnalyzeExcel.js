@@ -327,7 +327,6 @@ const LeadGroupReviewPage = () => {
   const LS_SELECTED_FILE_ID = "excel_selected_file_id";
   const LS_SELECTED_SHEET_ID = "excel_selected_sheet_id";
   const LS_SELECTED_COMPANY_ID = "excel_selected_company_id";
-  
 
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -362,7 +361,7 @@ const LeadGroupReviewPage = () => {
   const [activeSheetId, setActiveSheetId] = useState(
     localStorage.getItem(LS_SELECTED_SHEET_ID) || null,
   );
-  
+
   // 🟢 EFFECT 1: บันทึก selectedFileId ลง localStorage
   useEffect(() => {
     if (selectedFileId) {
@@ -380,6 +379,7 @@ const LeadGroupReviewPage = () => {
       localStorage.removeItem(LS_SELECTED_SHEET_ID);
     }
   }, [activeSheetId, LS_SELECTED_SHEET_ID]);
+  
   // ===== ACTIVE SHEET COLUMNS =====
   const [columnsLoading, setColumnsLoading] = useState(false);
   const [columnsError, setColumnsError] = useState("");
@@ -460,7 +460,7 @@ const LeadGroupReviewPage = () => {
   const [companies, setCompanies] = useState([]);
   const [companiesLoading, setCompaniesLoading] = useState(false);
   const [selectedCompanyId, setSelectedCompanyId] = useState(
-    localStorage.getItem(LS_SELECTED_COMPANY_ID) || ""
+    localStorage.getItem(LS_SELECTED_COMPANY_ID) || "",
   );
 
   // บันทึกการเลือกบริษัทลง LocalStorage
@@ -486,10 +486,9 @@ const LeadGroupReviewPage = () => {
     }
   };
 
-
   useEffect(() => {
     fetchCompanies(); // โหลดรายชื่อบริษัท
-    fetchFiles();     // โหลดรายชื่อไฟล์
+    fetchFiles(); // โหลดรายชื่อไฟล์
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -510,8 +509,8 @@ const LeadGroupReviewPage = () => {
   }, [activeSheet]);
 
   const isSumLeadSheet = useMemo(() => {
-  return String(activeSheet?.sheet_name || "").toUpperCase() === "SUM LEAD";
-}, [activeSheet]);
+    return String(activeSheet?.sheet_name || "").toUpperCase() === "SUM LEAD";
+  }, [activeSheet]);
 
   const fetchInputAccountsForAdj = async (fileId) => {
     if (!fileId) return;
@@ -524,7 +523,7 @@ const LeadGroupReviewPage = () => {
         headers: getAuthHeader(),
       });
 
-      console.log("Fetched ADJ input accounts:", res.data);
+  
 
       // ✅ ต้องดึงจาก res.data.accounts
       const list = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
@@ -695,14 +694,40 @@ const LeadGroupReviewPage = () => {
   const fetchFinancialStatementReport = async (sheetId) => {
     if (!sheetId) throw new Error("missing sheetId");
 
-    // ใช้ path เดียวกับที่คุณใช้ตอน print PDF (สำคัญ)
-    const res = await api.get(`/ai-jobs/financial-statement/sheet/${sheetId}`, {
-      headers: getAuthHeader(),
-    });
+    // แนบ ?customerId=...&year=2567 ต่อท้าย URL
+    const res = await api.get(
+      `/ai-jobs/financial-statement/sheet/${sheetId}?customerId=${selectedCompanyId}&year=2567`, 
+      { headers: getAuthHeader() }
+    );
 
     if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
     return res.data;
   };
+
+  // ==========================================
+  // 🟢 AUTO LOG: ดึงข้อมูลและ console.log อัตโนมัติเมื่อเลือกชีท
+  // ==========================================
+  useEffect(() => {
+    if (!activeSheetId) return;
+
+    const autoFetchAndLog = async () => {
+      console.group(`📊 [AUTO LOG] ข้อมูล Financial Statement (Sheet ID: ${activeSheetId})`);
+      console.log("⏳ กำลังดึงข้อมูลจาก API...");
+
+      try {
+        const data = await fetchFinancialStatementReport(activeSheetId);
+        setReport(data);
+        console.log("✅ ดึงข้อมูลสำเร็จ! Data from API:", data);
+       
+      } catch (err) {
+        console.error("❌ ดึงข้อมูลไม่สำเร็จ:", err.message);
+      } finally {
+        console.groupEnd();
+      }
+    };
+
+    autoFetchAndLog();
+  }, [activeSheetId]); 
 
   const deleteActiveSheet = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
@@ -933,51 +958,6 @@ const LeadGroupReviewPage = () => {
     if (Array.isArray(res.data?.rows)) return res.data.rows;
     return [];
   };
-
-  const handleLogData = async () => {
-    if (!activeSheetId) {
-      alert("⚠️ กรุณาเลือกชีทก่อน");
-      return;
-    }
-
-    console.clear();
-    console.group("📊 Debug Financial Statement Data (FROM API)");
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await fetchFinancialStatementReport(activeSheetId);
-
-      // เก็บไว้ใช้ render / preview / pdf ได้
-      setReport(data);
-
-      console.log("✅ Report from API:", data);
-      console.log("📂 Result JSON (copy-ready):", [data]); // ครอบ array ให้ copy ง่าย
-      console.groupEnd();
-
-      alert("✅ ดึงข้อมูลจาก API สำเร็จ! กด F12 ดู Console ได้เลย");
-    } catch (err) {
-      console.error(err);
-      console.groupEnd();
-      setError(err?.message || "ดึงข้อมูลไม่สำเร็จ");
-      alert("❌ ดึงข้อมูลไม่สำเร็จ: " + (err?.message || ""));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const g = await fetchGroups();
-        setGroups(g);
-      } catch (e) {
-        console.error(e);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleGroupSelect = (e) => {
     const selectedId = e.target.value;
@@ -1220,6 +1200,60 @@ const LeadGroupReviewPage = () => {
       });
     } finally {
       setUploading(false);
+    }
+  };
+
+  // ==========================================
+  // จัดการการกดปุ่ม "เพิ่มเป็นหมายเหตุ" จากตาราง Sum Lead (แบบออโต้รันเลข)
+  // ==========================================
+  const handleAddNoteFromRow = async (rowRaw) => {
+    if (!selectedCompanyId) {
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อนสร้างหมายเหตุ", "warning");
+    }
+
+    const obj = getRowObj(rowRaw);
+    
+    // หาค่ารหัสกลุ่ม (รองรับตัวพิมพ์เล็ก/ใหญ่)
+    const groupCodeKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"));
+    const groupNameKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP NAME"));
+    
+    const groupCode = obj[groupCodeKey] || "";
+    const groupName = obj[groupNameKey] || "ไม่ทราบชื่อบัญชี";
+
+    if (!groupCode) {
+      return Swal.fire("ข้อมูลไม่ครบ", "ไม่พบรหัส Group ในบรรทัดนี้", "error");
+    }
+
+    // ถามยืนยันโดยไม่ต้องให้กรอกเลข
+    const result = await Swal.fire({
+      title: 'สร้างหมายเหตุประกอบงบ',
+      html: `ยืนยันการสร้างหมายเหตุสำหรับหมวด:<br/><b style="color:#2563eb;">${groupCode} - ${groupName}</b><br/><br/><small style="color:gray;">*ระบบจะรันเลขข้อหมายเหตุให้ถัดจากข้อล่าสุดอัตโนมัติ</small>`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ใช่, สร้างเลย',
+      cancelButtonText: 'ยกเลิก',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        setRowsLoading(true);
+        
+        // ยิง API เส้นใหม่ที่เราเพิ่งสร้าง
+        const res = await api.post(`ai-jobs/notes-config/${selectedCompanyId}/2567/add-single`, {
+          mapped_group_code: groupCode,
+          note_title: groupName
+        }, { headers: getAuthHeader() });
+
+        // เอาข้อความจาก API มาแสดง (เช่น "เพิ่มหมายเหตุข้อ 4 เรียบร้อยแล้ว")
+        Swal.fire("สำเร็จ!", res.data.message, "success");
+
+      } catch (err) {
+        console.error(err);
+        const errMsg = err.response?.data?.message || "บันทึกหมายเหตุไม่สำเร็จ";
+        Swal.fire("ผิดพลาด", errMsg, "error");
+      } finally {
+        setRowsLoading(false);
+      }
     }
   };
 
@@ -1772,48 +1806,48 @@ const LeadGroupReviewPage = () => {
     }
   };
 
-  const saveAllDirty = async () => {
-    if (!activeSheetId) return;
-    const sheetId = Number(activeSheetId);
+  // const saveAllDirty = async () => {
+  //   if (!activeSheetId) return;
+  //   const sheetId = Number(activeSheetId);
 
-    const list = Object.values(dirtyCells);
-    if (list.length === 0) return alert("ไม่มีรายการที่แก้ค้างไว้");
+  //   const list = Object.values(dirtyCells);
+  //   if (list.length === 0) return alert("ไม่มีรายการที่แก้ค้างไว้");
 
-    const grouped = new Map();
-    for (const it of list) {
-      if (!grouped.has(it.row_index)) grouped.set(it.row_index, {});
-      grouped.get(it.row_index)[it.col_name] = it.value;
-    }
+  //   const grouped = new Map();
+  //   for (const it of list) {
+  //     if (!grouped.has(it.row_index)) grouped.set(it.row_index, {});
+  //     grouped.get(it.row_index)[it.col_name] = it.value;
+  //   }
 
-    try {
-      setRowsLoading(true);
-      setError("");
+  //   try {
+  //     setRowsLoading(true);
+  //     setError("");
 
-      for (const [row_index, updates] of grouped.entries()) {
-        await api.patch(
-          `/sheets/${sheetId}/rows/${row_index}/cells`,
-          { updates },
-          { headers: getAuthHeader() },
-        );
-      }
+  //     for (const [row_index, updates] of grouped.entries()) {
+  //       await api.patch(
+  //         `/sheets/${sheetId}/rows/${row_index}/cells`,
+  //         { updates },
+  //         { headers: getAuthHeader() },
+  //       );
+  //     }
 
-      setDirtyCells({});
-      await fetchSheetRows(sheetId, page, rowsLimit);
-      alert("บันทึกทั้งหมดแล้ว");
-    } catch (err) {
-      console.error(err);
-      setError("บันทึกทั้งหมดไม่สำเร็จ");
-    } finally {
-      setRowsLoading(false);
-    }
-  };
+  //     setDirtyCells({});
+  //     await fetchSheetRows(sheetId, page, rowsLimit);
+  //     alert("บันทึกทั้งหมดแล้ว");
+  //   } catch (err) {
+  //     console.error(err);
+  //     setError("บันทึกทั้งหมดไม่สำเร็จ");
+  //   } finally {
+  //     setRowsLoading(false);
+  //   }
+  // };
 
-  const discardAllDirty = () => {
-    if (Object.keys(dirtyCells).length === 0) return;
-    if (!window.confirm("ยกเลิกการแก้ไขที่ยังไม่บันทึกทั้งหมด?")) return;
-    setDirtyCells({});
-    cancelEditCell();
-  };
+  // const discardAllDirty = () => {
+  //   if (Object.keys(dirtyCells).length === 0) return;
+  //   if (!window.confirm("ยกเลิกการแก้ไขที่ยังไม่บันทึกทั้งหมด?")) return;
+  //   setDirtyCells({});
+  //   cancelEditCell();
+  // };
 
   // ===== LIFECYCLE =====
   useEffect(() => {
@@ -2239,40 +2273,45 @@ const LeadGroupReviewPage = () => {
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.5fr", gap: 16 }}>
-  
-  {/* 1. การ์ดเลือกบริษัท (เพิ่มใหม่) */}
-  <div style={cardStyle}>
-    <div style={cardTitle}>เลือกบริษัท (ลูกค้า)</div>
-    <div style={{ display: "flex", gap: 8 }}>
-      <select
-        value={selectedCompanyId}
-        onChange={(e) => setSelectedCompanyId(e.target.value)}
-        style={{ ...selectStyle, flex: 1 }}
-        disabled={companiesLoading}
-      >
-        <option value="">-- เลือกบริษัท --</option>
-        {companies.map((c) => (
-          <option key={c.id} value={String(c.id)}>
-            {c.name} {c.branch ? `(${c.branch})` : ''}
-          </option>
-        ))}
-      </select>
-      <button 
-        style={btn} 
-        onClick={fetchCompanies} 
-        disabled={companiesLoading}
-        title="รีเฟรชรายชื่อบริษัท"
-      >
-        {companiesLoading ? "..." : "🔄"}
-      </button>
-    </div>
-    {selectedCompanyId && (
-      <div style={{ marginTop: 8, fontSize: 12, color: "#6b7280" }}>
-        Company ID: {selectedCompanyId}
-      </div>
-    )}
-  </div>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr 1.5fr",
+            gap: 16,
+          }}
+        >
+          {/* 1. การ์ดเลือกบริษัท (เพิ่มใหม่) */}
+          <div style={cardStyle}>
+            <div style={cardTitle}>เลือกบริษัท (ลูกค้า)</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <select
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(e.target.value)}
+                style={{ ...selectStyle, flex: 1 }}
+                disabled={companiesLoading}
+              >
+                <option value="">-- เลือกบริษัท --</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name} {c.branch ? `(${c.branch})` : ""}
+                  </option>
+                ))}
+              </select>
+              <button
+                style={btn}
+                onClick={fetchCompanies}
+                disabled={companiesLoading}
+                title="รีเฟรชรายชื่อบริษัท"
+              >
+                {companiesLoading ? "..." : "🔄"}
+              </button>
+            </div>
+            {selectedCompanyId && (
+              <div style={{ marginTop: 8, fontSize: 12, color: "#6b7280" }}>
+                Company ID: {selectedCompanyId}
+              </div>
+            )}
+          </div>
           <div style={cardStyle}>
             <div style={cardTitle}>อัปโหลดไฟล์</div>
             <form
@@ -2727,16 +2766,6 @@ const LeadGroupReviewPage = () => {
                     flexWrap: "wrap",
                   }}
                 >
-                  {/* <button
-                    type="button"
-                    style={{ ...btn, borderColor: "#2563eb", color: "#2563eb" }}
-                    disabled={
-                      !activeSheetId || rowsLoading || sheetRows.length === 0
-                    }
-                    onClick={handleLogData}
-                  >
-                    🔍 Console Log Data
-                  </button> */}
                   <button
                     type="button"
                     style={{
@@ -2813,7 +2842,7 @@ const LeadGroupReviewPage = () => {
                     {sheetsLoading ? "โหลดชีท..." : "รีเฟรชชีท"}
                   </button>
 
-                  <button
+                  {/* <button
                     type="button"
                     style={btnPrimary}
                     disabled={!activeSheetId || dirtyCount === 0 || rowsLoading}
@@ -2821,9 +2850,9 @@ const LeadGroupReviewPage = () => {
                     title="บันทึกทุก cell ที่แก้ค้างไว้"
                   >
                     Save All ({dirtyCount})
-                  </button>
+                  </button> */}
 
-                  <button
+                  {/* <button
                     type="button"
                     style={btn}
                     disabled={dirtyCount === 0}
@@ -2831,7 +2860,7 @@ const LeadGroupReviewPage = () => {
                     title="ยกเลิกทุกการแก้ที่ยังไม่บันทึก"
                   >
                     Discard ({dirtyCount})
-                  </button>
+                  </button> */}
                 </div>
               </div>
 
@@ -3256,6 +3285,18 @@ const LeadGroupReviewPage = () => {
                                   </div>
                                 </th>
                               ))}
+                              {/* 🟢 คอลัมน์พิเศษ: แสดงเฉพาะชีท Sum Lead */}
+                              {isSumLeadSheet && (
+                                <th
+                                  style={{
+                                    ...excelHeaderTh,
+                                    textAlign: "center",
+                                    width: 120,
+                                  }}
+                                >
+                                  ออกหมายเหตุ
+                                </th>
+                              )}
                             </tr>
                           </thead>
 
@@ -3434,6 +3475,28 @@ const LeadGroupReviewPage = () => {
                                         </td>
                                       );
                                     })}
+                                    {isSumLeadSheet && (
+              <td style={{ ...excelTd, textAlign: "center", verticalAlign: "middle" }}>
+                <button
+                  type="button"
+                  style={{
+                    ...btn,
+                    background: "#ecfdf5", // สีเขียวอ่อน
+                    borderColor: "#10b981",
+                    color: "#047857",
+                    padding: "4px 8px",
+                    fontSize: 12,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    margin: "0 auto"
+                  }}
+                  onClick={() => handleAddNoteFromRow(r)}
+                >
+                  <span>➕</span> เพิ่ม
+                </button>
+              </td>
+            )}
                                   </tr>
                                 );
                               })

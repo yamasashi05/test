@@ -570,9 +570,12 @@ router.get('/notes-config/:customerId/:year', async (req, res) => {
 
         // เช็คก่อนว่าบริษัทนี้ ปีนี้ เคยมีการบันทึกค่าในระบบหรือยัง?
         const [existingNotes] = await db.query(
-            `SELECT crn.*, t.note_title, t.is_dynamic_table, t.mapped_group_code
-             FROM customer_report_notes crn
-             JOIN financial_note_templates t ON crn.template_id = t.id
+            `SELECT crn.*, 
+                COALESCE(crn.note_title, t.note_title) AS note_title, 
+                COALESCE(crn.is_dynamic_table, t.is_dynamic_table) AS is_dynamic_table, 
+                COALESCE(crn.mapped_group_code, t.mapped_group_code) AS mapped_group_code
+             FROM agent_customer_report_notes crn
+             LEFT JOIN agent_financial_note_templates t ON crn.template_id = t.id
              WHERE crn.customer_id = ? AND crn.year = ?
              ORDER BY crn.note_number ASC`,
             [customerId, year]
@@ -584,7 +587,7 @@ router.get('/notes-config/:customerId/:year', async (req, res) => {
         }
 
         // ถ้ายังไม่มี (เข้ามาทำครั้งแรก) ดึง Master Template มาเป็นค่าเริ่มต้นให้
-        const [templates] = await db.query(`SELECT * FROM financial_note_templates ORDER BY default_order ASC`);
+        const [templates] = await db.query(`SELECT * FROM agent_financial_note_templates ORDER BY default_order ASC`);
         
         const defaultNotes = templates.map((t, index) => ({
             customer_id: parseInt(customerId),
@@ -606,213 +609,349 @@ router.get('/notes-config/:customerId/:year', async (req, res) => {
     }
 });
 
+
 // ==========================================
-// 2. บันทึกการแก้ไข (ตอน User กด Save ที่หน้าเว็บ)
+// 3. เพิ่มหมายเหตุ 1 ข้อ (จากการกดปุ่ม ➕ ในตาราง Sum Lead)
+// ==========================================
+// ==========================================
+// 1. ดึงข้อมูลมาโชว์ (GET)
+// ==========================================
+router.get('/notes-config/:customerId/:year', async (req, res) => {
+    try {
+        const { customerId, year } = req.params;
+
+        const [existingNotes] = await db.query(
+            `SELECT crn.*, 
+                COALESCE(crn.note_title, t.note_title) AS note_title, 
+                COALESCE(crn.is_dynamic_table, t.is_dynamic_table) AS is_dynamic_table, 
+                COALESCE(crn.mapped_group_code, t.mapped_group_code) AS mapped_group_code
+             FROM agent_customer_report_notes crn
+             LEFT JOIN agent_financial_note_templates t ON crn.template_id = t.id
+             WHERE crn.customer_id = ? AND crn.year = ?
+             ORDER BY crn.note_number ASC`,
+            [customerId, year]
+        );
+
+        if (existingNotes.length > 0) {
+            return res.json({ status: 'success', data: existingNotes });
+        }
+
+        const [templates] = await db.query(`SELECT * FROM agent_financial_note_templates ORDER BY default_order ASC`);
+        
+        const defaultNotes = templates.map((t, index) => ({
+            customer_id: parseInt(customerId),
+            year: parseInt(year),
+            template_id: t.id,
+            note_number: index + 1,
+            note_title: t.note_title,
+            is_visible: 1,
+            custom_content: t.default_content,
+            is_dynamic_table: t.is_dynamic_table,
+            mapped_group_code: t.mapped_group_code
+        }));
+
+        res.json({ status: 'success', data: defaultNotes });
+    } catch (error) {
+        console.error('Error fetching notes:', error);
+        res.status(500).json({ error: 'Database error' });
+    }
+});
+
+// ==========================================
+// 2. บันทึกข้อมูลที่แก้ไข "ทั้งหมด" จากหน้าเว็บ (POST)
+// 👉 ท่อนที่คุณถามหา ต้องเอามาใส่ใน Route นี้ครับ!
 // ==========================================
 router.post('/notes-config/:customerId/:year', async (req, res) => {
     try {
         const { customerId, year } = req.params;
-        const notesToSave = req.body.notes; // Array ของออบเจกต์หมายเหตุจากหน้า Frontend
+        const notesToSave = req.body.notes; 
 
-        // ลบของเดิมทิ้งก่อน (เคลียร์กระดานเพื่อความชัวร์เวลาเปลี่ยนลำดับข้อ)
-        await db.query(`DELETE FROM customer_report_notes WHERE customer_id = ? AND year = ?`, [customerId, year]);
+        // ลบของเดิมทิ้งก่อน
+        await db.query(`DELETE FROM agent_customer_report_notes WHERE customer_id = ? AND year = ?`, [customerId, year]);
 
         // เตรียมข้อมูลชุดใหม่เพื่อ Insert แบบ Multiple Rows
         const values = notesToSave.map(note => [
             customerId, 
             year, 
-            note.template_id, 
+            note.template_id || null, 
             note.note_number, 
+            note.mapped_group_code || null,
+            note.note_title || null,
+            note.is_dynamic_table !== undefined ? note.is_dynamic_table : 1,
             note.is_visible, 
             note.custom_content
         ]);
 
         if (values.length > 0) {
             await db.query(
-                `INSERT INTO customer_report_notes 
-                (customer_id, year, template_id, note_number, is_visible, custom_content) 
+                `INSERT INTO agent_customer_report_notes 
+                (customer_id, year, template_id, note_number, mapped_group_code, note_title, is_dynamic_table, is_visible, custom_content) 
                 VALUES ?`,
                 [values]
             );
         }
 
         res.json({ status: 'success', message: 'บันทึกหมายเหตุประกอบงบเรียบร้อยแล้ว' });
+    } catch (error) {
+        console.error('Error saving all notes:', error);
+        res.status(500).json({ error: 'Failed to save notes' });
+    }
+});
+
+// ==========================================
+// 3. เพิ่มหมายเหตุแค่ "1 ข้อ" (จากการกด ➕ ในตาราง Sum Lead)
+// ==========================================
+router.post('/notes-config/:customerId/:year/add-single', async (req, res) => {
+    try {
+        const { customerId, year } = req.params;
+        const { mapped_group_code, note_title } = req.body; 
+
+        const [existing] = await db.query(
+            `SELECT id FROM agent_customer_report_notes 
+             WHERE customer_id = ? AND year = ? AND mapped_group_code = ?`,
+            [customerId, year, mapped_group_code]
+        );
+
+        if (existing.length > 0) {
+            return res.status(400).json({ status: 'error', message: 'หมวดบัญชีนี้ถูกเพิ่มเป็นหมายเหตุไปแล้ว' });
+        }
+
+        const [maxResult] = await db.query(
+            `SELECT MAX(note_number) as max_note 
+             FROM agent_customer_report_notes 
+             WHERE customer_id = ? AND year = ?`,
+            [customerId, year]
+        );
+        const nextNoteNumber = (maxResult[0].max_note || 0) + 1;
+
+        const [template] = await db.query(
+            `SELECT id FROM agent_financial_note_templates WHERE mapped_group_code = ? LIMIT 1`,
+            [mapped_group_code]
+        );
+        const templateId = template.length > 0 ? template[0].id : null;
+
+        await db.query(
+            `INSERT INTO agent_customer_report_notes 
+            (customer_id, year, template_id, note_number, mapped_group_code, note_title, is_dynamic_table, is_visible, custom_content) 
+            VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?)`,
+            [
+                customerId, 
+                year, 
+                templateId, 
+                nextNoteNumber, 
+                mapped_group_code, 
+                note_title, 
+                `<p>ประกอบด้วย:</p>`
+            ]
+        );
+
+        res.json({ 
+            status: 'success', 
+            message: `เพิ่มหมายเหตุข้อ ${nextNoteNumber} เรียบร้อยแล้ว`,
+            note_number: nextNoteNumber 
+        });
 
     } catch (error) {
-        console.error('Error saving notes:', error);
-        res.status(500).json({ error: 'Failed to save notes' });
+        console.error('Error adding single note:', error);
+        res.status(500).json({ error: 'Failed to add note' });
     }
 });
 
 router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
   try {
     const { sheetId } = req.params;
-
+    const { customerId, year } = req.query;
     // --- Helper: แผนที่คำแปล ---
     const CATEGORY_MAP = {
-      // Main Categories
       'สินทรัพย์': 'Assets',
       'หนี้สิน': 'Liabilities',
       'ส่วนของผู้ถือหุ้น': 'Equity',
       'รายได้': 'Revenue',
       'ค่าใช้จ่าย': 'Expenses',
-      
-      // Sub Categories
       'สินทรัพย์หมุนเวียน': 'Current Assets',
       'สินทรัพย์ไม่หมุนเวียน': 'Non-Current Assets',
       'หนี้สินหมุนเวียน': 'Current Liabilities',
       'หนี้สินไม่หมุนเวียน': 'Non-Current Liabilities',
       'ส่วนของผู้ถือหุ้น': 'Shareholders\' Equity',
       'หมุนเวียน': 'Current',
-      'ไม่หมุนเวียน': 'Non-Current'
+      'ไม่หมุนเวียน': 'Non-Current',
+      'Uncategorized': 'Uncategorized'
     };
 
     const getDualLang = (text) => {
       const th = text || '';
-      const en = CATEGORY_MAP[th] || th; // ถ้าไม่มีใน map ให้ใช้ค่าเดิม
+      const en = CATEGORY_MAP[th] || th;
       return { th, en };
+    };
+
+    // ฟังก์ชันแปลงข้อความเป็นตัวเลข
+    const parseAmount = (val) => {
+      if (typeof val === 'number') return val;
+      if (!val) return 0;
+      return Number(val.toString().replace(/,/g, '')) || 0;
     };
     // ---------------------------
 
-    // 1) หา batch_id, file_id
-    const [batchRows] = await db.query(
-      `SELECT b.batch_id, s.file_id
-       FROM lead_group_batch b
-       JOIN excel_sheets s ON b.excel_sheet_id = s.id
-       WHERE b.excel_sheet_id = ?
-       ORDER BY b.batch_id DESC LIMIT 1`,
-      [sheetId]
+    // 1) หา file_id จาก sheetId ที่แนบมา
+    const [sheetInfo] = await db.query(`SELECT file_id FROM excel_sheets WHERE id = ?`, [sheetId]);
+    if (!sheetInfo.length) return res.status(404).json({ error: 'ไม่พบข้อมูล Sheet นี้' });
+    const fileId = sheetInfo[0].file_id;
+
+    // 2) หา Sheet ที่เป็นตัวต้นทาง (Lead Sheet) ของไฟล์นี้
+    const [leadSheets] = await db.query(
+      `SELECT id FROM excel_sheets WHERE file_id = ? AND UPPER(sheet_name) LIKE '%LEAD%' AND UPPER(sheet_name) != 'SUM LEAD' LIMIT 1`,
+      [fileId]
     );
+    if (!leadSheets.length) return res.status(404).json({ error: 'ไม่พบชีทที่ชื่อว่า Lead ในไฟล์นี้' });
+    const leadSheetId = leadSheets[0].id;
 
-    if (batchRows.length === 0) {
-      return res.status(404).json({ error: 'Batch not found' });
-    }
-    const { batch_id, file_id } = batchRows[0];
+    // 3) โหลด Master Mapping จาก account_groups เพื่อเอาโครงสร้าง หมวดหลัก/หมวดย่อย
+    const [masterGroups] = await db.query(`SELECT group_code, group_name, category, sequence_type FROM account_groups`);
+    const groupMasterMap = {};
+    masterGroups.forEach(g => {
+      groupMasterMap[g.group_code] = {
+        main_category: g.category || 'Uncategorized',
+        sub_category: g.sequence_type || 'General',
+        group_name: g.group_name
+      };
+    });
 
-    // 2) หา lead_sheet_id
-    const [leadSheetRows] = await db.query(
-      `SELECT id FROM excel_sheets WHERE file_id = ? AND sheet_name = 'Lead' LIMIT 1`,
-      [file_id]
-    );
-    const leadSheetId = leadSheetRows.length > 0 ? leadSheetRows[0].id : null;
+    // 4) ดึงข้อมูลดิบทั้งหมดจากชีท Lead
+    const [rows] = await db.query(`SELECT row_data FROM excel_rows WHERE sheet_id = ?`, [leadSheetId]);
 
-    // 3) Query Data
-    let sql = `
-      SELECT
-        f.main_category,
-        f.sub_category,
-        f.group_code   AS parent_code,
-        f.group_name   AS parent_name,
-        COALESCE(f.amount_current, 0) AS parent_total_curr,
-        COALESCE(f.amount_prev, 0)    AS parent_total_prev,
-        er.row_data    AS raw_json
-      FROM financial_statement_items f
-    `;
-
-    if (leadSheetId) {
-      sql += `
-        LEFT JOIN excel_rows er
-          ON er.sheet_id = ${leadSheetId}
-          AND JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$.Group')) = f.group_code
-      `;
-    }
-
-    sql += `
-      WHERE f.batch_id = ?
-      ORDER BY 
-        f.main_category DESC,
-        f.sub_category ASC,
-        f.group_code ASC
-    `;
-
-    const [rows] = await db.query(sql, [batch_id]);
-
-    // 4) Structure Data
+    // 5) กระบวนการ Mapping และ Sum ข้อมูล (On-the-fly)
     const structure = {};
 
     rows.forEach(r => {
-      const mainKey = r.main_category || 'Uncategorized';
-      const subKey = r.sub_category || 'General';
-      const groupKey = r.parent_code;
+      let raw = {};
+      try { 
+        raw = typeof r.row_data === 'string' ? JSON.parse(r.row_data) : r.row_data; 
+      } catch (e) { return; }
 
+      // ค้นหา Key ต่างๆ แบบไม่สนตัวพิมพ์เล็กใหญ่ (Case Insensitive)
+      const groupKey = Object.keys(raw).find(k => k.toUpperCase().trim() === 'GROUP');
+      const pyFinalKey = Object.keys(raw).find(k => k.toUpperCase().includes('PY (FINAL)'));
+      const pyKey = Object.keys(raw).find(k => k.toUpperCase() === 'PY' && !k.includes('FINAL'));
+      const yp1Key = Object.keys(raw).find(k => k.toUpperCase() === 'YP1');
+      const acctCodeKey = Object.keys(raw).find(k => k.toUpperCase().includes('ACCOUNT CODE'));
+      const acctNameKey = Object.keys(raw).find(k => k.toUpperCase().includes('ACCOUNT NAME') && !k.toUpperCase().includes('(EN)'));
+
+      let groupCode = raw[groupKey];
+      if (!groupCode) return; // ถ้าบรรทัดไหนไม่มี Group ถือว่าไม่ใช่รายการจัดงบ ให้ข้ามไป
+      groupCode = groupCode.toString().trim();
+
+      const valPyFinal = parseAmount(raw[pyFinalKey]);
+      const valPy = parseAmount(raw[pyKey]);
+      const valYp1 = parseAmount(raw[yp1Key]);
+
+      const amountCurrent = valPyFinal !== 0 ? valPyFinal : valPy;
+      const amountPrev = valYp1;
+
+      // ดึงข้อมูลหมวดหมู่จาก Master Map (ถ้าไม่มีในระบบ ให้ตกถัง Uncategorized)
+      const masterInfo = groupMasterMap[groupCode] || { 
+        main_category: 'Uncategorized', 
+        sub_category: 'General', 
+        group_name: raw[Object.keys(raw).find(k => k.toUpperCase() === 'GROUP NAME')] || groupCode 
+      };
+
+      const mainKey = masterInfo.main_category;
+      const subKey = masterInfo.sub_category;
+
+      // สร้างโครงสร้าง JSON หากยังไม่มี
       if (!structure[mainKey]) structure[mainKey] = {};
       if (!structure[mainKey][subKey]) structure[mainKey][subKey] = {};
-
-      // Group Node
-      if (!structure[mainKey][subKey][groupKey]) {
-        structure[mainKey][subKey][groupKey] = {
-          code: r.parent_code,
-          name: r.parent_name,
-          total_curr: Number(r.parent_total_curr),
-          total_prev: Number(r.parent_total_prev),
+      if (!structure[mainKey][subKey][groupCode]) {
+        structure[mainKey][subKey][groupCode] = {
+          code: groupCode,
+          name: masterInfo.group_name,
+          total_curr: 0,
+          total_prev: 0,
           children: []
         };
       }
 
-      // Child Item
-      if (r.raw_json) {
-        let raw = {};
-        try { raw = typeof r.raw_json === 'string' ? JSON.parse(r.raw_json) : r.raw_json; } catch (e) {}
+      // บวกยอดรวม (Sum) เข้าไปที่หัว Group
+      structure[mainKey][subKey][groupCode].total_curr += amountCurrent;
+      structure[mainKey][subKey][groupCode].total_prev += amountPrev;
 
-        const valPyFinal = typeof raw['PY (Final)'] === 'number' ? raw['PY (Final)'] : Number((raw['PY (Final)'] || '').toString().replace(/,/g, '')) || 0;
-        const valPy = typeof raw['PY'] === 'number' ? raw['PY'] : Number((raw['PY'] || '').toString().replace(/,/g, '')) || 0;
-        const valYp1 = typeof raw['YP1'] === 'number' ? raw['YP1'] : Number((raw['YP1'] || '').toString().replace(/,/g, '')) || 0;
-
-        structure[mainKey][subKey][groupKey].children.push({
-          ...raw,
-          code: raw['Account code'] || '',
-          name_th: raw['Account name'] || '', // เก็บชื่อไทย
-          name_en: raw['Account name (EN)'] || raw['Account name'] || '', // ถ้ามีฟิลด์ชื่ออังกฤษก็ดึงมาใช้
-          amount_current: valPyFinal !== 0 ? valPyFinal : valPy,
-          amount_prev: valYp1
-        });
-      }
+      // เก็บรายละเอียดบัญชีย่อย (Sub-account Breakdown)
+      structure[mainKey][subKey][groupCode].children.push({
+        ...raw, // เก็บของเดิมไว้เผื่อใช้หน้าเว็บ
+        code: raw[acctCodeKey] || '',
+        name_th: raw[acctNameKey] || '',
+        amount_current: amountCurrent,
+        amount_prev: amountPrev
+      });
     });
 
-    // 5) Flatten for Display (with Dual Language)
+    // 🟢 2. เพิ่มโค้ดส่วนนี้: ดึงเลขหมายเหตุมาสร้างเป็น Map { 'A1.1': 4, 'A1.2': 5 }
+    const noteMap = {};
+    if (customerId && year) {
+      const [notes] = await db.query(
+        `SELECT mapped_group_code, note_number 
+         FROM agent_customer_report_notes 
+         WHERE customer_id = ? AND year = ? AND is_visible = 1`,
+        [customerId, year]
+      );
+      notes.forEach(n => {
+        if (n.mapped_group_code) {
+          noteMap[n.mapped_group_code] = n.note_number;
+        }
+      });
+    }
+    // ----------------------------------------------------
+
+    // 6) แปลงโครงสร้าง (Flatten) เพื่อส่งให้ Frontend หน้าตาเหมือนเดิม
     const displayRows = [];
+    
+    // ตั้งลำดับการเรียงให้ถูกต้องตามหลักบัญชี
+    const MAIN_ORDER = ['สินทรัพย์', 'หนี้สิน', 'ส่วนของผู้ถือหุ้น', 'รายได้', 'ค่าใช้จ่าย', 'Uncategorized'];
+    const SUB_ORDER = ['สินทรัพย์หมุนเวียน', 'สินทรัพย์ไม่หมุนเวียน', 'หนี้สินหมุนเวียน', 'หนี้สินไม่หมุนเวียน', 'ส่วนของผู้ถือหุ้น', 'General'];
 
-    Object.keys(structure).forEach(mainCat => {
-      // (Optional) Main Header ถ้าต้องการ
-      // const mainLang = getDualLang(mainCat);
-      // displayRows.push({ type: 'header_main', label_th: mainLang.th, label_en: mainLang.en });
+    const sortedMainKeys = Object.keys(structure).sort((a, b) => {
+      let idxA = MAIN_ORDER.indexOf(a); let idxB = MAIN_ORDER.indexOf(b);
+      return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+    });
 
-      Object.keys(structure[mainCat]).forEach(subCat => {
-        // Sub Header
+    sortedMainKeys.forEach(mainCat => {
+      const sortedSubKeys = Object.keys(structure[mainCat]).sort((a, b) => {
+        let idxA = SUB_ORDER.indexOf(a); let idxB = SUB_ORDER.indexOf(b);
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      });
+
+      sortedSubKeys.forEach(subCat => {
+        // แทรกลงบรรทัด Sub Header
         if (subCat !== 'General' && subCat !== '') {
           const subLang = getDualLang(subCat);
           displayRows.push({ 
             type: 'header_sub', 
             label_th: subLang.th, 
             label_en: subLang.en,
-            label: subLang.th // fallback
+            label: subLang.th 
           });
         }
 
-        const groups = structure[mainCat][subCat];
-        Object.values(groups).forEach(group => {
-          const hasChildren = group.children.length > 0;
-          const hasValue = group.total_curr !== 0 || group.total_prev !== 0;
+        // เรียงรหัสบัญชี เช่น A1.1 -> A1.2
+        const groups = Object.values(structure[mainCat][subCat]).sort((a, b) => a.code.localeCompare(b.code));
 
-          if (hasValue || hasChildren) {
-            // Group Row (Sum Lead)
-            // หมายเหตุ: Group Name ปกติใน DB มักเป็นภาษาไทย ถ้ามีอังกฤษใน DB ต้องดึงมาคู่กัน
-            // สมมติว่าใน DB เก็บแค่ group_name ภาษาไทย
-            const groupNameTh = group.name;
-            const groupNameEn = group.name; // หรือ map เอาถ้ามี Logic แปล
-
+        groups.forEach(group => {
+          // จะแสดงผลก็ต่อเมื่อ Group นั้นมียอดเงิน หรือ มีรายการย่อย
+          if (group.total_curr !== 0 || group.total_prev !== 0 || group.children.length > 0) {
             displayRows.push({
               type: 'group_row',
               code: group.code,
-              label_th: groupNameTh,
-              label_en: groupNameEn,
+              label_th: group.name,
+              // label_en: group.name,
+              // 🟢 3. เพิ่มบรรทัดนี้: ถ้าหาเจอใน noteMap ให้ใส่เลขข้อ ถ้าไม่เจอให้เป็น null
+              note_number: noteMap[group.code] || null,
+              // ----------------------------------------------------
               amount_current: group.total_curr,
               amount_prev: group.total_prev,
               main_category_th: getDualLang(mainCat).th,
-              main_category_en: getDualLang(mainCat).en,
+              // main_category_en: getDualLang(mainCat).en,
               sub_category_th: getDualLang(subCat).th,
-              sub_category_en: getDualLang(subCat).en,
-              has_children: hasChildren,
+              // sub_category_en: getDualLang(subCat).en,
+              has_children: group.children.length > 0,
               items: group.children 
             });
           }
@@ -821,15 +960,207 @@ router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
     });
 
     return res.json({
-      meta: { sheet_id: Number(sheetId), batch_id, lead_sheet_id: leadSheetId },
+      meta: { 
+        sheet_id: Number(sheetId), 
+        file_id: fileId, 
+        lead_sheet_id: leadSheetId,
+        mode: "Dynamic Grouping"
+      },
       display: { rows: displayRows }
     });
 
   } catch (err) {
-    console.error(err);
+    console.error("Sum Lead Error:", err);
     res.status(500).json({ error: err.message });
   }
 });
+
+// router.get('/financial-statement/sheet/:sheetId', async (req, res) => {
+//   try {
+//     const { sheetId } = req.params;
+
+//     // --- Helper: แผนที่คำแปล ---
+//     const CATEGORY_MAP = {
+//       // Main Categories
+//       'สินทรัพย์': 'Assets',
+//       'หนี้สิน': 'Liabilities',
+//       'ส่วนของผู้ถือหุ้น': 'Equity',
+//       'รายได้': 'Revenue',
+//       'ค่าใช้จ่าย': 'Expenses',
+      
+//       // Sub Categories
+//       'สินทรัพย์หมุนเวียน': 'Current Assets',
+//       'สินทรัพย์ไม่หมุนเวียน': 'Non-Current Assets',
+//       'หนี้สินหมุนเวียน': 'Current Liabilities',
+//       'หนี้สินไม่หมุนเวียน': 'Non-Current Liabilities',
+//       'ส่วนของผู้ถือหุ้น': 'Shareholders\' Equity',
+//       'หมุนเวียน': 'Current',
+//       'ไม่หมุนเวียน': 'Non-Current'
+//     };
+
+//     const getDualLang = (text) => {
+//       const th = text || '';
+//       const en = CATEGORY_MAP[th] || th; // ถ้าไม่มีใน map ให้ใช้ค่าเดิม
+//       return { th, en };
+//     };
+//     // ---------------------------
+
+//     // 1) หา batch_id, file_id
+//     const [batchRows] = await db.query(
+//       `SELECT b.batch_id, s.file_id
+//        FROM lead_group_batch b
+//        JOIN excel_sheets s ON b.excel_sheet_id = s.id
+//        WHERE b.excel_sheet_id = ?
+//        ORDER BY b.batch_id DESC LIMIT 1`,
+//       [sheetId]
+//     );
+
+//     if (batchRows.length === 0) {
+//       return res.status(404).json({ error: 'Batch not found' });
+//     }
+//     const { batch_id, file_id } = batchRows[0];
+
+//     // 2) หา lead_sheet_id
+//     const [leadSheetRows] = await db.query(
+//       `SELECT id FROM excel_sheets WHERE file_id = ? AND sheet_name = 'Lead' LIMIT 1`,
+//       [file_id]
+//     );
+//     const leadSheetId = leadSheetRows.length > 0 ? leadSheetRows[0].id : null;
+
+//     // 3) Query Data
+//     let sql = `
+//       SELECT
+//         f.main_category,
+//         f.sub_category,
+//         f.group_code   AS parent_code,
+//         f.group_name   AS parent_name,
+//         COALESCE(f.amount_current, 0) AS parent_total_curr,
+//         COALESCE(f.amount_prev, 0)    AS parent_total_prev,
+//         er.row_data    AS raw_json
+//       FROM financial_statement_items f
+//     `;
+
+//     if (leadSheetId) {
+//       sql += `
+//         LEFT JOIN excel_rows er
+//           ON er.sheet_id = ${leadSheetId}
+//           AND JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$.Group')) = f.group_code
+//       `;
+//     }
+
+//     sql += `
+//       WHERE f.batch_id = ?
+//       ORDER BY 
+//         f.main_category DESC,
+//         f.sub_category ASC,
+//         f.group_code ASC
+//     `;
+
+//     const [rows] = await db.query(sql, [batch_id]);
+
+//     // 4) Structure Data
+//     const structure = {};
+
+//     rows.forEach(r => {
+//       const mainKey = r.main_category || 'Uncategorized';
+//       const subKey = r.sub_category || 'General';
+//       const groupKey = r.parent_code;
+
+//       if (!structure[mainKey]) structure[mainKey] = {};
+//       if (!structure[mainKey][subKey]) structure[mainKey][subKey] = {};
+
+//       // Group Node
+//       if (!structure[mainKey][subKey][groupKey]) {
+//         structure[mainKey][subKey][groupKey] = {
+//           code: r.parent_code,
+//           name: r.parent_name,
+//           total_curr: Number(r.parent_total_curr),
+//           total_prev: Number(r.parent_total_prev),
+//           children: []
+//         };
+//       }
+
+//       // Child Item
+//       if (r.raw_json) {
+//         let raw = {};
+//         try { raw = typeof r.raw_json === 'string' ? JSON.parse(r.raw_json) : r.raw_json; } catch (e) {}
+
+//         const valPyFinal = typeof raw['PY (Final)'] === 'number' ? raw['PY (Final)'] : Number((raw['PY (Final)'] || '').toString().replace(/,/g, '')) || 0;
+//         const valPy = typeof raw['PY'] === 'number' ? raw['PY'] : Number((raw['PY'] || '').toString().replace(/,/g, '')) || 0;
+//         const valYp1 = typeof raw['YP1'] === 'number' ? raw['YP1'] : Number((raw['YP1'] || '').toString().replace(/,/g, '')) || 0;
+
+//         structure[mainKey][subKey][groupKey].children.push({
+//           ...raw,
+//           code: raw['Account code'] || '',
+//           name_th: raw['Account name'] || '', // เก็บชื่อไทย
+//           name_en: raw['Account name (EN)'] || raw['Account name'] || '', // ถ้ามีฟิลด์ชื่ออังกฤษก็ดึงมาใช้
+//           amount_current: valPyFinal !== 0 ? valPyFinal : valPy,
+//           amount_prev: valYp1
+//         });
+//       }
+//     });
+
+//     // 5) Flatten for Display (with Dual Language)
+//     const displayRows = [];
+
+//     Object.keys(structure).forEach(mainCat => {
+//       // (Optional) Main Header ถ้าต้องการ
+//       // const mainLang = getDualLang(mainCat);
+//       // displayRows.push({ type: 'header_main', label_th: mainLang.th, label_en: mainLang.en });
+
+//       Object.keys(structure[mainCat]).forEach(subCat => {
+//         // Sub Header
+//         if (subCat !== 'General' && subCat !== '') {
+//           const subLang = getDualLang(subCat);
+//           displayRows.push({ 
+//             type: 'header_sub', 
+//             label_th: subLang.th, 
+//             label_en: subLang.en,
+//             label: subLang.th // fallback
+//           });
+//         }
+
+//         const groups = structure[mainCat][subCat];
+//         Object.values(groups).forEach(group => {
+//           const hasChildren = group.children.length > 0;
+//           const hasValue = group.total_curr !== 0 || group.total_prev !== 0;
+
+//           if (hasValue || hasChildren) {
+//             // Group Row (Sum Lead)
+//             // หมายเหตุ: Group Name ปกติใน DB มักเป็นภาษาไทย ถ้ามีอังกฤษใน DB ต้องดึงมาคู่กัน
+//             // สมมติว่าใน DB เก็บแค่ group_name ภาษาไทย
+//             const groupNameTh = group.name;
+//             const groupNameEn = group.name; // หรือ map เอาถ้ามี Logic แปล
+
+//             displayRows.push({
+//               type: 'group_row',
+//               code: group.code,
+//               label_th: groupNameTh,
+//               label_en: groupNameEn,
+//               amount_current: group.total_curr,
+//               amount_prev: group.total_prev,
+//               main_category_th: getDualLang(mainCat).th,
+//               main_category_en: getDualLang(mainCat).en,
+//               sub_category_th: getDualLang(subCat).th,
+//               sub_category_en: getDualLang(subCat).en,
+//               has_children: hasChildren,
+//               items: group.children 
+//             });
+//           }
+//         });
+//       });
+//     });
+
+//     return res.json({
+//       meta: { sheet_id: Number(sheetId), batch_id, lead_sheet_id: leadSheetId },
+//       display: { rows: displayRows }
+//     });
+
+//   } catch (err) {
+//     console.error(err);
+//     res.status(500).json({ error: err.message });
+//   }
+// });
 
 
 module.exports = router;
