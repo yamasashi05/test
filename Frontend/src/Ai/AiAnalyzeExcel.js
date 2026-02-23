@@ -1577,6 +1577,9 @@ const LeadGroupReviewPage = () => {
       // 5) จัดเตรียมข้อมูล FormData
       const n8nForm = new FormData();
       n8nForm.append("userId", String(userId));
+      if (selectedCompanyId) {
+        n8nForm.append("company_id", selectedCompanyId);
+      }
       n8nForm.append("excel_file_id", String(excelFileId)); // ดึงจาก State
       n8nForm.append("excel_sheet_id", String(excelSheetId)); // ดึงจาก State
       n8nForm.append("file", file); // แนบไฟล์จากเครื่องผู้ใช้
@@ -2395,6 +2398,9 @@ const LeadGroupReviewPage = () => {
 
       const dbForm = new FormData();
       dbForm.append("userId", userId);
+      if (selectedCompanyId) {
+        dbForm.append("company_id", selectedCompanyId);
+      }
       dbForm.append("file", file);
       dbForm.append(
         "meta",
