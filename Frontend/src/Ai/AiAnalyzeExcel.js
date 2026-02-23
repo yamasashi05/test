@@ -463,6 +463,310 @@ const LeadGroupReviewPage = () => {
     localStorage.getItem(LS_SELECTED_COMPANY_ID) || "",
   );
 
+  // (ใส่ไว้บริเวณที่มี useState อื่นๆ)
+  const [showMultiNoteModal, setShowMultiNoteModal] = useState(false);
+
+  // ฟังก์ชันสำหรับรับค่าจาก Modal แล้วส่ง API
+  const handleSaveMultipleNotes = async (selectedNotes) => {
+    if (!selectedCompanyId) {
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อน", "warning");
+    }
+
+    try {
+      setRowsLoading(true); // หรือใช้ State loading ตัวอื่นที่ต้องการ
+
+      const res = await api.post(`/ai-jobs/notes-config/${selectedCompanyId}/2567/add-multiple`, {
+        notes: selectedNotes
+      }, { headers: getAuthHeader() });
+
+      Swal.fire("สำเร็จ!", res.data.message || `เพิ่มหมายเหตุจำนวน ${selectedNotes.length} ข้อ เรียบร้อยแล้ว`, "success");
+      setShowMultiNoteModal(false); // ปิด Modal
+
+    } catch (err) {
+      console.error(err);
+      const errMsg = err.response?.data?.message || "บันทึกหมายเหตุไม่สำเร็จ";
+      Swal.fire("ผิดพลาด", errMsg, "error");
+    } finally {
+      setRowsLoading(false);
+    }
+  };
+
+  // ==========================================
+  // Modal สำหรับเลือกเพิ่มหมายเหตุหลายรายการจาก Sum Lead
+  // ==========================================
+  const AddMultipleNotesModal = ({
+    open,
+    onClose,
+    sumLeadRows,
+    onSubmit,
+    loading,
+  }) => {
+    const [selectedItems, setSelectedItems] = useState(new Set());
+    const [itemsList, setItemsList] = useState([]);
+
+    // ดึงข้อมูลและตัดตัวซ้ำเมื่อ Modal เปิดขึ้นมา
+    useEffect(() => {
+      if (!open) return;
+
+      const extracted = sumLeadRows
+        .map((r) => {
+          let obj = {};
+          try {
+            obj =
+              typeof r.row_data === "string"
+                ? JSON.parse(r.row_data)
+                : r.row_data || {};
+          } catch (e) { }
+
+          const groupCodeKey = Object.keys(obj).find(
+            (k) =>
+              k.toUpperCase().includes("GROUP") &&
+              !k.toUpperCase().includes("NAME"),
+          );
+          const groupNameKey = Object.keys(obj).find((k) =>
+            k.toUpperCase().includes("GROUP NAME"),
+          );
+
+          return {
+            code: obj[groupCodeKey]?.toString().trim() || "",
+            name: obj[groupNameKey]?.toString().trim() || "ไม่ระบุชื่อบัญชี",
+          };
+        })
+        .filter((item) => item.code !== ""); // กรองเอาเฉพาะที่มี Code
+
+      // ลบรายการที่ Code ซ้ำกันออก
+      const uniqueItems = [];
+      const seen = new Set();
+      for (const item of extracted) {
+        if (!seen.has(item.code)) {
+          seen.add(item.code);
+          uniqueItems.push(item);
+        }
+      }
+
+      setItemsList(uniqueItems);
+      // ค่าเริ่มต้น ให้ติ๊กเลือกทั้งหมด
+      setSelectedItems(new Set(uniqueItems.map((it) => it.code)));
+    }, [open, sumLeadRows]);
+
+    if (!open) return null;
+
+    const handleToggle = (code) => {
+      const next = new Set(selectedItems);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      setSelectedItems(next);
+    };
+
+    const handleToggleAll = () => {
+      if (selectedItems.size === itemsList.length) {
+        setSelectedItems(new Set()); // เอาออกหมด
+      } else {
+        setSelectedItems(new Set(itemsList.map((it) => it.code))); // เลือกหมด
+      }
+    };
+
+    const handleSubmit = () => {
+      // กรองเฉพาะอันที่ถูกเลือก ส่งกลับไปให้ function หลัก
+      const result = itemsList
+        .filter((item) => selectedItems.has(item.code))
+        .map((item) => ({
+          mapped_group_code: item.code,
+          note_title: item.name,
+        }));
+
+      onSubmit(result);
+    };
+
+    return (
+      <div
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(0,0,0,0.5)",
+          zIndex: 100000,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 16,
+        }}
+      >
+        <div
+          style={{
+            width: "min(500px, 96vw)",
+            maxHeight: "85vh",
+            background: "#fff",
+            borderRadius: 14,
+            display: "flex",
+            flexDirection: "column",
+            boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
+          }}
+        >
+          {/* Header */}
+          <div
+            style={{
+              padding: "16px 20px",
+              borderBottom: "1px solid #eee",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                fontSize: 18,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <span>📝</span> เลือกหมวดบัญชีเพื่อสร้างหมายเหตุ
+            </div>
+            <button
+              onClick={onClose}
+              style={{
+                border: "none",
+                background: "transparent",
+                fontSize: 20,
+                cursor: "pointer",
+                color: "#6b7280",
+              }}
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Body (Scrollable List) */}
+          <div style={{ padding: "16px 20px", flex: 1, overflowY: "auto" }}>
+            <div style={{ marginBottom: 16 }}>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  cursor: "pointer",
+                  fontWeight: 700,
+                  color: "#10b981",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={
+                    selectedItems.size === itemsList.length &&
+                    itemsList.length > 0
+                  }
+                  onChange={handleToggleAll}
+                  style={{ width: 18, height: 18, cursor: "pointer" }}
+                />
+                เลือกทั้งหมด ({selectedItems.size}/{itemsList.length})
+              </label>
+            </div>
+
+            <hr
+              style={{
+                border: "none",
+                borderTop: "1px dashed #e5e7eb",
+                margin: "0 0 16px 0",
+              }}
+            />
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {itemsList.map((item, idx) => (
+                <label
+                  key={idx}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 10,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedItems.has(item.code)}
+                    onChange={() => handleToggle(item.code)}
+                    style={{
+                      width: 18,
+                      height: 18,
+                      cursor: "pointer",
+                      marginTop: 2,
+                    }}
+                  />
+                  <div style={{ fontSize: 14 }}>
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: "#2563eb",
+                        display: "inline-block",
+                        width: 40,
+                      }}
+                    >
+                      {item.code}
+                    </span>
+                    <span style={{ color: "#374151" }}>{item.name}</span>
+                  </div>
+                </label>
+              ))}
+              {itemsList.length === 0 && (
+                <div
+                  style={{ textAlign: "center", color: "#6b7280", padding: 20 }}
+                >
+                  ไม่พบข้อมูลหมวดบัญชีในชีทนี้
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div
+            style={{
+              padding: "16px 20px",
+              borderTop: "1px solid #eee",
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 10,
+              background: "#f9fafb",
+              borderRadius: "0 0 14px 14px",
+            }}
+          >
+            <button
+              onClick={onClose}
+              style={{
+                padding: "8px 16px",
+                borderRadius: 8,
+                border: "1px solid #d1d5db",
+                background: "#fff",
+                cursor: "pointer",
+                fontWeight: 600,
+                color: "#374151",
+              }}
+            >
+              ยกเลิก
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={loading || selectedItems.size === 0}
+              style={{
+                padding: "8px 16px",
+                borderRadius: 8,
+                border: "none",
+                background: "#2563eb",
+                color: "#fff",
+                cursor: "pointer",
+                fontWeight: 600,
+              }}
+            >
+              {loading
+                ? "กำลังบันทึก..."
+                : `เพิ่มเป็นหมายเหตุ (${selectedItems.size} ข้อ)`}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // บันทึกการเลือกบริษัทลง LocalStorage
   useEffect(() => {
     if (selectedCompanyId) {
@@ -622,41 +926,162 @@ const LeadGroupReviewPage = () => {
   };
 
   const handlePrintFinancialPDF = async () => {
-    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    if (!activeSheetId)
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกชีทก่อน", "warning");
 
     try {
       setLoading(true);
 
-      // 🟢 Pass customerId and year from state
-      const query = `customerId=${selectedCompanyId}&year=2569`;
+      // 1. ดึงข้อมูล
       const res = await api.get(
-        `ai-jobs/financial-statement/sheet/${activeSheetId}?${query}`,
-        {
-          headers: getAuthHeader(),
-        },
+        `ai-jobs/financial-statement/sheet/${activeSheetId}`,
+        { headers: getAuthHeader() },
       );
-      if (!res.data) return alert("ไม่พบข้อมูลสำหรับสร้าง PDF");
 
-      // 🟢 Try to find company name from frontend list as a fallback
-      const currentCompany = companies.find(c => String(c.id) === String(selectedCompanyId));
-      const fallbackName = currentCompany ? currentCompany.name : undefined;
+      // 🛑 DEBUG: ดูว่าข้อมูลหน้าตาเป็นยังไงแน่ (กด F12 ดูใน Console)
+      console.log("🔥 API RESPONSE:", res);
+      console.log("🔥 DATA OBJECT:", res.data);
 
-      // ✅ สร้าง PDF เป็น Blob (preview mode)
+      if (!res.data)
+        return Swal.fire("ผิดพลาด", "ไม่พบข้อมูลสำหรับสร้าง PDF", "error");
+
+      const originalData = res.data;
+
+      // ป้องกันกรณีไม่มี key เหล่านี้ ให้ใส่เป็น array ว่างไว้ก่อน
+      const assets = originalData.assets || originalData.Assets || [];
+      const liabilities =
+        originalData.liabilities || originalData.Liabilities || [];
+      const equity = originalData.equity || originalData.Equity || [];
+
+      // เช็คว่าถ้าไม่มีข้อมูลเลย ให้แจ้งเตือน
+      if (
+        assets.length === 0 &&
+        liabilities.length === 0 &&
+        equity.length === 0
+      ) {
+        setLoading(false);
+        // อาจจะเป็นเพราะว่า API ส่งมาในรูปแบบอื่น หรือยังไม่ได้ประมวลผล
+        console.warn(
+          "⚠️ ไม่พบ Array: assets, liabilities, หรือ equity ในข้อมูล",
+        );
+        return Swal.fire(
+          "ไม่พบข้อมูลรายการ",
+          "API ไม่ได้ส่งรายการ Assets/Liabilities/Equity กลับมา \n(ลองกด F12 ดู Console เพื่อเช็คโครงสร้างข้อมูล)",
+          "question",
+        );
+      }
+
+      // ฟังก์ชันช่วยสร้าง HTML Checkbox
+      const generateSectionHTML = (title, items, sectionKey) => {
+        if (!items || items.length === 0) return "";
+
+        // เรียงลำดับตาม code (A1, A1.1...)
+        const sortedItems = [...items].sort((a, b) =>
+          (a.code || "").localeCompare(b.code || ""),
+        );
+
+        let html = `<div style="margin-top: 15px; margin-bottom: 5px; font-weight: bold; color: #1a1d23; border-bottom: 2px solid #eee; padding-bottom: 5px;">${title} (${items.length})</div>`;
+
+        html += sortedItems
+          .map((item, idx) => {
+            const uniqueId = `${sectionKey}_${idx}`;
+            const code = item.code || item.account_code || "-";
+            const name = item.name || item.account_name || "ไม่มีชื่อ";
+
+            return `
+            <div style="display: flex; align-items: center; padding: 4px 0; border-bottom: 1px solid #f3f4f6;">
+              <input type="checkbox" id="${uniqueId}" class="swal-item-checkbox" data-section="${sectionKey}" data-idx="${idx}" checked style="width: 18px; height: 18px; cursor: pointer; margin-right: 10px;">
+              <label for="${uniqueId}" style="cursor: pointer; width: 100%; text-align: left; font-size: 13px;">
+                <strong style="color: #2563eb; display: inline-block; min-width: 40px;">${code}</strong>
+                <span>${name}</span>
+              </label>
+            </div>
+          `;
+          })
+          .join("");
+
+        return html;
+      };
+
+      // 2. สร้าง HTML
+      const htmlContent = `
+        <div style="text-align: left; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+          <div style="font-size: 12px; color: #6b7280; margin-bottom: 10px;">
+            ติ๊ก ☑ เพื่อเลือกรายการที่จะแสดงใน PDF
+          </div>
+          ${generateSectionHTML("💰 สินทรัพย์ (Assets)", assets, "assets")}
+          ${generateSectionHTML("📉 หนี้สิน (Liabilities)", liabilities, "liabilities")}
+          ${generateSectionHTML("📊 ส่วนของผู้ถือหุ้น (Equity)", equity, "equity")}
+        </div>
+      `;
+
+      // 3. แสดง Popup
+      const result = await Swal.fire({
+        title: "🖨️ เลือกรายการที่จะแสดงใน PDF",
+        html: htmlContent,
+        showCancelButton: true,
+        confirmButtonText: "สร้าง PDF",
+        cancelButtonText: "ยกเลิก",
+        confirmButtonColor: "#1a1d23",
+        width: 600,
+        preConfirm: () => {
+          const checkboxes = document.querySelectorAll(".swal-item-checkbox");
+
+          // ใช้ fallback ไปหา originalData.Assets (ตัวใหญ่) เผื่อไว้
+          const srcAssets = originalData.assets || originalData.Assets || [];
+          const srcLiabilities =
+            originalData.liabilities || originalData.Liabilities || [];
+          const srcEquity = originalData.equity || originalData.Equity || [];
+
+          const selection = { assets: [], liabilities: [], equity: [] };
+
+          checkboxes.forEach((chk) => {
+            if (chk.checked) {
+              const section = chk.getAttribute("data-section");
+              const idx = parseInt(chk.getAttribute("data-idx"));
+
+              if (section === "assets" && srcAssets[idx])
+                selection.assets.push(srcAssets[idx]);
+              if (section === "liabilities" && srcLiabilities[idx])
+                selection.liabilities.push(srcLiabilities[idx]);
+              if (section === "equity" && srcEquity[idx])
+                selection.equity.push(srcEquity[idx]);
+            }
+          });
+          return selection;
+        },
+      });
+
+      if (!result.isConfirmed) {
+        setLoading(false);
+        return;
+      }
+
+      // 4. เตรียมข้อมูลส่งไป PDF
+      const filteredData = {
+        ...originalData,
+        assets: result.value.assets,
+        liabilities: result.value.liabilities,
+        equity: result.value.equity,
+        // ถ้า key เดิมเป็นตัวใหญ่ ต้อง map กลับให้ถูกต้องด้วย (แล้วแต่ Backend PDF รับค่าอะไร)
+        Assets: result.value.assets,
+        Liabilities: result.value.liabilities,
+        Equity: result.value.equity,
+      };
+
+      // 5. Generate PDF
       const blob = await generateBalanceSheetPDF(
-        res.data,
-        fallbackName || res.data?.meta?.company?.company_name || res.data?.meta?.company?.name || res.data?.meta?.company_name,
+        filteredData,
+        filteredData?.meta?.company_name,
         { mode: "preview" },
       );
 
       const url = URL.createObjectURL(blob);
-
-      // ✅ เปิดแท็บใหม่ (จะเห็นปุ่ม Download/Print/Zoom เหมือนเปิด PDF ปกติ)
       window.open(url, "_blank", "noopener,noreferrer");
-
-      // ✅ กัน memory leak: ค่อย revoke ทีหลัง
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
-      alert("ไม่สามารถดึงข้อมูลได้: " + err.message);
+      console.error(err);
+      Swal.fire("เกิดข้อผิดพลาด", err.message, "error");
     } finally {
       setLoading(false);
     }
@@ -699,17 +1124,17 @@ const LeadGroupReviewPage = () => {
 
   const fetchFinancialStatementReport = async (sheetId) => {
     if (!sheetId) throw new Error("missing sheetId");
-    
+
     // 🔴 ป้องกันการดึงข้อมูลถ้ายังไม่ได้เลือกบริษัท
     if (!selectedCompanyId) {
-       console.warn("ยังไม่ได้เลือกบริษัท จะไม่มีการดึงหมายเหตุ");
+      console.warn("ยังไม่ได้เลือกบริษัท จะไม่มีการดึงหมายเหตุ");
     }
 
     const year = 2569; // กำหนดปี (ถ้าอนาคตมี state ให้เลือกปี ก็เอามาใส่ตรงนี้ได้)
 
     // 🟢 แนบตัวแปร customerId และ year ไปกับ URL
     const res = await api.get(
-      `/ai-jobs/financial-statement/sheet/${sheetId}?customerId=${selectedCompanyId}&year=${year}`, 
+      `/ai-jobs/financial-statement/sheet/${sheetId}?customerId=${selectedCompanyId}&year=${year}`,
       {
         headers: getAuthHeader(),
       }
@@ -726,14 +1151,15 @@ const LeadGroupReviewPage = () => {
     if (!activeSheetId) return;
 
     const autoFetchAndLog = async () => {
-      console.group(`📊 [AUTO LOG] ข้อมูล Financial Statement (Sheet ID: ${activeSheetId})`);
+      console.group(
+        `📊 [AUTO LOG] ข้อมูล Financial Statement (Sheet ID: ${activeSheetId})`,
+      );
       console.log("⏳ กำลังดึงข้อมูลจาก API...");
 
       try {
         const data = await fetchFinancialStatementReport(activeSheetId);
         setReport(data);
         console.log("✅ ดึงข้อมูลสำเร็จ! Data from API:", data);
-
       } catch (err) {
         console.error("❌ ดึงข้อมูลไม่สำเร็จ:", err.message);
       } finally {
@@ -1223,14 +1649,23 @@ const LeadGroupReviewPage = () => {
   // ==========================================
   const handleAddNoteFromRow = async (rowRaw) => {
     if (!selectedCompanyId) {
-      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อนสร้างหมายเหตุ", "warning");
+      return Swal.fire(
+        "แจ้งเตือน",
+        "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อนสร้างหมายเหตุ",
+        "warning",
+      );
     }
 
     const obj = getRowObj(rowRaw);
 
     // หาค่ารหัสกลุ่ม (รองรับตัวพิมพ์เล็ก/ใหญ่)
-    const groupCodeKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"));
-    const groupNameKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP NAME"));
+    const groupCodeKey = Object.keys(obj).find(
+      (k) =>
+        k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"),
+    );
+    const groupNameKey = Object.keys(obj).find((k) =>
+      k.toUpperCase().includes("GROUP NAME"),
+    );
 
     const groupCode = obj[groupCodeKey] || "";
     const groupName = obj[groupNameKey] || "ไม่ทราบชื่อบัญชี";
@@ -1241,12 +1676,12 @@ const LeadGroupReviewPage = () => {
 
     // ถามยืนยันโดยไม่ต้องให้กรอกเลข
     const result = await Swal.fire({
-      title: 'สร้างหมายเหตุประกอบงบ',
+      title: "สร้างหมายเหตุประกอบงบ",
       html: `ยืนยันการสร้างหมายเหตุสำหรับหมวด:<br/><b style="color:#2563eb;">${groupCode} - ${groupName}</b><br/><br/><small style="color:gray;">*ระบบจะรันเลขข้อหมายเหตุให้ถัดจากข้อล่าสุดอัตโนมัติ</small>`,
-      icon: 'question',
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: 'ใช่, สร้างเลย',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: "ใช่, สร้างเลย",
+      cancelButtonText: "ยกเลิก",
     });
 
     if (result.isConfirmed) {
@@ -1261,7 +1696,6 @@ const LeadGroupReviewPage = () => {
 
         // เอาข้อความจาก API มาแสดง (เช่น "เพิ่มหมายเหตุข้อ 4 เรียบร้อยแล้ว")
         Swal.fire("สำเร็จ!", res.data.message, "success");
-
       } catch (err) {
         console.error(err);
         const errMsg = err.response?.data?.message || "บันทึกหมายเหตุไม่สำเร็จ";
@@ -2834,18 +3268,34 @@ const LeadGroupReviewPage = () => {
                   )}
 
                   {isSumLeadSheet && (
-                    <button
-                      type="button"
-                      style={{
-                        ...btnPrimary,
-                        background: "#059669",
-                        borderColor: "#059669",
-                      }}
-                      disabled={!selectedFileId || loading}
-                      onClick={handlePrintFinancialPDF}
-                    >
-                      📄 Print Official Balance Sheet
-                    </button>
+                    <>
+                      {/* ปุ่มใหม่สำหรับเปิด Modal เลือกเพิ่มหลายหมายเหตุ */}
+                      <button
+                        type="button"
+                        style={{
+                          ...btnPrimary,
+                          background: "#2563eb", // สีน้ำเงิน
+                          borderColor: "#2563eb",
+                        }}
+                        disabled={!activeSheetId || sheetRows.length === 0}
+                        onClick={() => setShowMultiNoteModal(true)}
+                      >
+                        📝 เพิ่มหมายเหตุ (เลือกหลายรายการ)
+                      </button>
+
+                      <button
+                        type="button"
+                        style={{
+                          ...btnPrimary,
+                          background: "#059669",
+                          borderColor: "#059669",
+                        }}
+                        disabled={!selectedFileId || loading}
+                        onClick={handlePrintFinancialPDF}
+                      >
+                        📄 Print Official Balance Sheet
+                      </button>
+                    </>
                   )}
 
                   <button
@@ -3490,7 +3940,13 @@ const LeadGroupReviewPage = () => {
                                       );
                                     })}
                                     {isSumLeadSheet && (
-                                      <td style={{ ...excelTd, textAlign: "center", verticalAlign: "middle" }}>
+                                      <td
+                                        style={{
+                                          ...excelTd,
+                                          textAlign: "center",
+                                          verticalAlign: "middle",
+                                        }}
+                                      >
                                         <button
                                           type="button"
                                           style={{
@@ -3503,9 +3959,11 @@ const LeadGroupReviewPage = () => {
                                             display: "flex",
                                             alignItems: "center",
                                             gap: 4,
-                                            margin: "0 auto"
+                                            margin: "0 auto",
                                           }}
-                                          onClick={() => handleAddNoteFromRow(r)}
+                                          onClick={() =>
+                                            handleAddNoteFromRow(r)
+                                          }
                                         >
                                           <span>➕</span> เพิ่ม
                                         </button>
@@ -3566,6 +4024,13 @@ const LeadGroupReviewPage = () => {
           )}
         </div>
       </div>
+      <AddMultipleNotesModal
+        open={showMultiNoteModal}
+        onClose={() => setShowMultiNoteModal(false)}
+        sumLeadRows={sheetRows}
+        onSubmit={handleSaveMultipleNotes}
+        loading={rowsLoading}
+      />
     </div>
   );
 };
