@@ -3951,7 +3951,7 @@ const LeadGroupReviewPage = () => {
                                           type="button"
                                           style={{
                                             ...btn,
-                                            background: "#ecfdf5", // สีเขียวอ่อน
+                                            background: "#ecfdf5",
                                             borderColor: "#10b981",
                                             color: "#047857",
                                             padding: "4px 8px",
