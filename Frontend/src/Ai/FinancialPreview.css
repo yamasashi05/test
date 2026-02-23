@@ -14,37 +14,82 @@
     backdrop-filter: blur(4px);
 }
 
-.fin-preview-window {
-    background: #525659;
-    /* สีพื้นหลังเหมือน Chrome PDF Viewer */
-    padding: 30px 0;
-    border-radius: 8px;
+.fin-preview-content {
+    flex: 1;
     width: 100%;
-    max-width: 1000px;
-    max-height: 95vh;
     overflow-y: auto;
-    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px;
-    /* ระยะห่างระหว่างหน้ากระดาษ */
+    gap: 40px;
+    padding: 40px 0;
+    background: #525659;
+    /* PDF Viewer Background */
 }
 
-/* Control Bar ลอยอยู่ด้านบน */
-.fin-preview-control-bar {
+/* Top Bar / Control Bar */
+.fin-preview-top-bar {
     position: sticky;
     top: 0;
-    z-index: 10;
-    background: #fff;
-    width: 90%;
-    padding: 15px 20px;
-    border-radius: 8px;
+    z-index: 1000;
+    background: #2c3e50;
+    width: 100%;
+    padding: 10px 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    margin-bottom: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    color: white;
+}
+
+.fin-preview-top-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.fin-preview-icon {
+    font-size: 20px;
+}
+
+.fin-preview-top-bar .fin-preview-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #ecf0f1;
+}
+
+.fin-preview-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.fin-preview-btn-pdf {
+    background: #e67e22;
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: background 0.2s;
+}
+
+.fin-preview-btn-pdf:hover {
+    background: #d35400;
+}
+
+.fin-preview-btn-close {
+    background: #95a5a6;
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.fin-preview-btn-close:hover {
+    background: #7f8c8d;
 }
 
 .fin-preview-title {
@@ -126,50 +171,68 @@
 /* ================= Cover Page Styles ================= */
 .fin-preview-cover-page {
     position: relative;
-    padding: 25mm 25mm 20mm 35mm;
+    padding: 2.5cm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
 }
 
-.fin-preview-cover-left-line {
+.fin-preview-cover-decoration {
     position: absolute;
-    left: 28mm;
-    top: 15mm;
-    height: 420px;
-    width: 6px;
-    background-color: #000;
+    top: 80mm;
+    left: 75mm;
 }
 
-.fin-preview-cover-left-line::after {
-    content: '';
+.fin-preview-cover-line-v {
     position: absolute;
     top: 0;
     left: 0;
-    width: 575px;
-    /* ความยาวเส้นแนวนอน */
-    height: 2px;
+    width: 3.5pt;
+    height: 135mm;
+    background-color: #000;
+}
+
+.fin-preview-cover-line-h {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100mm;
+    height: 0.5pt;
     background-color: #000;
 }
 
 .fin-preview-cover-content {
-    margin-top: 80px;
+    margin-top: 82mm;
+    /* Offset from top to match PDF's cornerY + text offset */
+    margin-left: 60mm;
+    /* Offset from left to match cornerX + indent */
     text-align: left;
+    max-width: 110mm;
 }
 
-.fin-preview-company-name {
-    font-size: 20px;
-    font-weight: normal;
-    margin-bottom: 8px;
+.fin-preview-cover-company {
+    font-size: 28px;
+    /* Approx 22pt */
+    font-weight: bold;
+    margin-bottom: 25px;
+    /* Spacing between lines */
     color: #000;
+    line-height: 1.2;
 }
 
-.fin-preview-report-title {
-    font-size: 20px;
-    font-weight: normal;
-    margin-bottom: 8px;
+.fin-preview-cover-title {
+    font-size: 21px;
+    /* Approx 16pt */
+    font-weight: bold;
+    margin-bottom: 15px;
     color: #000;
+    line-height: 1.2;
 }
 
-.fin-preview-period {
-    font-size: 20px;
+.fin-preview-cover-period {
+    font-size: 21px;
+    /* Approx 16pt */
     font-weight: normal;
     color: #000;
 }

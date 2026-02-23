@@ -379,7 +379,7 @@ const LeadGroupReviewPage = () => {
       localStorage.removeItem(LS_SELECTED_SHEET_ID);
     }
   }, [activeSheetId, LS_SELECTED_SHEET_ID]);
-  
+
   // ===== ACTIVE SHEET COLUMNS =====
   const [columnsLoading, setColumnsLoading] = useState(false);
   const [columnsError, setColumnsError] = useState("");
@@ -523,7 +523,7 @@ const LeadGroupReviewPage = () => {
         headers: getAuthHeader(),
       });
 
-  
+
 
       // ✅ ต้องดึงจาก res.data.accounts
       const list = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
@@ -627,18 +627,24 @@ const LeadGroupReviewPage = () => {
     try {
       setLoading(true);
 
+      // 🟢 Pass customerId and year from state
+      const query = `customerId=${selectedCompanyId}&year=2569`;
       const res = await api.get(
-        `ai-jobs/financial-statement/sheet/${activeSheetId}`,
+        `ai-jobs/financial-statement/sheet/${activeSheetId}?${query}`,
         {
           headers: getAuthHeader(),
         },
       );
       if (!res.data) return alert("ไม่พบข้อมูลสำหรับสร้าง PDF");
 
+      // 🟢 Try to find company name from frontend list as a fallback
+      const currentCompany = companies.find(c => String(c.id) === String(selectedCompanyId));
+      const fallbackName = currentCompany ? currentCompany.name : undefined;
+
       // ✅ สร้าง PDF เป็น Blob (preview mode)
       const blob = await generateBalanceSheetPDF(
         res.data,
-        res.data?.meta?.company_name,
+        fallbackName || res.data?.meta?.company?.company_name || res.data?.meta?.company?.name || res.data?.meta?.company_name,
         { mode: "preview" },
       );
 
@@ -693,11 +699,20 @@ const LeadGroupReviewPage = () => {
 
   const fetchFinancialStatementReport = async (sheetId) => {
     if (!sheetId) throw new Error("missing sheetId");
+    
+    // 🔴 ป้องกันการดึงข้อมูลถ้ายังไม่ได้เลือกบริษัท
+    if (!selectedCompanyId) {
+       console.warn("ยังไม่ได้เลือกบริษัท จะไม่มีการดึงหมายเหตุ");
+    }
 
-    // แนบ ?customerId=...&year=2567 ต่อท้าย URL
+    const year = 2569; // กำหนดปี (ถ้าอนาคตมี state ให้เลือกปี ก็เอามาใส่ตรงนี้ได้)
+
+    // 🟢 แนบตัวแปร customerId และ year ไปกับ URL
     const res = await api.get(
-      `/ai-jobs/financial-statement/sheet/${sheetId}?customerId=${selectedCompanyId}&year=2567`, 
-      { headers: getAuthHeader() }
+      `/ai-jobs/financial-statement/sheet/${sheetId}?customerId=${selectedCompanyId}&year=${year}`, 
+      {
+        headers: getAuthHeader(),
+      }
     );
 
     if (!res.data) throw new Error("ไม่พบข้อมูล report จาก API");
@@ -718,7 +733,7 @@ const LeadGroupReviewPage = () => {
         const data = await fetchFinancialStatementReport(activeSheetId);
         setReport(data);
         console.log("✅ ดึงข้อมูลสำเร็จ! Data from API:", data);
-       
+
       } catch (err) {
         console.error("❌ ดึงข้อมูลไม่สำเร็จ:", err.message);
       } finally {
@@ -727,7 +742,7 @@ const LeadGroupReviewPage = () => {
     };
 
     autoFetchAndLog();
-  }, [activeSheetId]); 
+  }, [activeSheetId]);
 
   const deleteActiveSheet = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
@@ -762,7 +777,7 @@ const LeadGroupReviewPage = () => {
 
     const ok = window.confirm(
       `ยืนยันลบชีททั้งหมด ${sheets.length} ชีท?\n` +
-        `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`,
+      `⚠️ rows/columns ในทุกชีทจะถูกลบทั้งหมด และไม่สามารถกู้คืนได้`,
     );
     if (!ok) return;
 
@@ -1212,11 +1227,11 @@ const LeadGroupReviewPage = () => {
     }
 
     const obj = getRowObj(rowRaw);
-    
+
     // หาค่ารหัสกลุ่ม (รองรับตัวพิมพ์เล็ก/ใหญ่)
     const groupCodeKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"));
     const groupNameKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP NAME"));
-    
+
     const groupCode = obj[groupCodeKey] || "";
     const groupName = obj[groupNameKey] || "ไม่ทราบชื่อบัญชี";
 
@@ -1237,9 +1252,9 @@ const LeadGroupReviewPage = () => {
     if (result.isConfirmed) {
       try {
         setRowsLoading(true);
-        
+
         // ยิง API เส้นใหม่ที่เราเพิ่งสร้าง
-        const res = await api.post(`ai-jobs/notes-config/${selectedCompanyId}/2567/add-single`, {
+        const res = await api.post(`ai-jobs/notes-config/${selectedCompanyId}/2569/add-single`, {
           mapped_group_code: groupCode,
           note_title: groupName
         }, { headers: getAuthHeader() });
@@ -1264,7 +1279,7 @@ const LeadGroupReviewPage = () => {
     }
 
     // เรียกใช้ Function ที่ Import มาแทน
-    await generateBalanceSheetPDF(sheetRows || [], "บริษัท ตัวอย่าง จำกัด"); // ใส่ data ที่ถูกต้องลงไป
+    await generateBalanceSheetPDF(sheetRows || []); // ใส่ data ที่ถูกต้องลงไป
   };
 
   const decodeToken = (token) => {
@@ -2886,9 +2901,8 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${
-                        sh.col_count ?? "-"
-                      }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
+                        }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
@@ -3322,7 +3336,7 @@ const LeadGroupReviewPage = () => {
                                       // 1. กำลังแก้ช่องนี้อยู่ไหม?
                                       const isEditing =
                                         editingCell?.row_index ===
-                                          r.row_index &&
+                                        r.row_index &&
                                         editingCell?.col_name === h;
 
                                       // 2. เป็นชีท Lead หรือไม่? (แปลงเป็นตัวพิมพ์ใหญ่หมด เพื่อกันพลาด)
@@ -3476,27 +3490,27 @@ const LeadGroupReviewPage = () => {
                                       );
                                     })}
                                     {isSumLeadSheet && (
-              <td style={{ ...excelTd, textAlign: "center", verticalAlign: "middle" }}>
-                <button
-                  type="button"
-                  style={{
-                    ...btn,
-                    background: "#ecfdf5", // สีเขียวอ่อน
-                    borderColor: "#10b981",
-                    color: "#047857",
-                    padding: "4px 8px",
-                    fontSize: 12,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    margin: "0 auto"
-                  }}
-                  onClick={() => handleAddNoteFromRow(r)}
-                >
-                  <span>➕</span> เพิ่ม
-                </button>
-              </td>
-            )}
+                                      <td style={{ ...excelTd, textAlign: "center", verticalAlign: "middle" }}>
+                                        <button
+                                          type="button"
+                                          style={{
+                                            ...btn,
+                                            background: "#ecfdf5", // สีเขียวอ่อน
+                                            borderColor: "#10b981",
+                                            color: "#047857",
+                                            padding: "4px 8px",
+                                            fontSize: 12,
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 4,
+                                            margin: "0 auto"
+                                          }}
+                                          onClick={() => handleAddNoteFromRow(r)}
+                                        >
+                                          <span>➕</span> เพิ่ม
+                                        </button>
+                                      </td>
+                                    )}
                                   </tr>
                                 );
                               })
