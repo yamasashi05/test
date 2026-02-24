@@ -357,7 +357,7 @@ const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
 //AIAGENT
 const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
-const aiAgent = require('./routes/aiagent')
+const noteExcel = require('./routes/excelNote')
 
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
@@ -510,7 +510,7 @@ app.use("/api/files", fileExcel)
 
 app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)
-app.use("/api/ai-jobs", aiAgent)
+app.use("/api/note-config", noteExcel)
 
 // OCR & Exports
 app.use("/api/ocrKbank", ocrKbankRoute);
