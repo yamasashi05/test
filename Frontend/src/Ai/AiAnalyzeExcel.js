@@ -339,7 +339,7 @@ const LeadGroupReviewPage = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [error, setError] = useState("");
   const [queuePage, setQueuePage] = useState(1);
-  const [queueLimit, setQueueLimit] = useState(10);
+  const [queueLimit, setQueueLimit] = useState(15);
   const [queueHasMore, setQueueHasMore] = useState(true);
   const [queueTotalPages, setQueueTotalPages] = useState(1);
   const [report, setReport] = useState(null);
@@ -390,7 +390,7 @@ const LeadGroupReviewPage = () => {
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsError, setRowsError] = useState("");
   const [page, setPage] = useState(1);
-  const [rowsLimit, setRowsLimit] = useState(10);
+  const [rowsLimit, setRowsLimit] = useState(50);
   const [rowsHasMore, setRowsHasMore] = useState(true);
 
   const token = localStorage.getItem("token");
@@ -466,306 +466,237 @@ const LeadGroupReviewPage = () => {
   // (ใส่ไว้บริเวณที่มี useState อื่นๆ)
   const [showMultiNoteModal, setShowMultiNoteModal] = useState(false);
 
-  // ฟังก์ชันสำหรับรับค่าจาก Modal แล้วส่ง API
-  const handleSaveMultipleNotes = async (selectedNotes) => {
-    if (!selectedCompanyId) {
-      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อน", "warning");
+// ==========================================
+  // ฟังก์ชันใหม่: ส่งข้อมูลเข้า n8n (Webhook) พร้อม Sum Lead Data
+  // ==========================================
+  const handleSendToN8nNotes = async (selectedNotes) => {
+    // 1. ตรวจสอบข้อมูลเบื้องต้น
+    if (!selectedFileId || !activeSheetId) {
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกไฟล์และชีทก่อน", "warning");
     }
 
     try {
-      setRowsLoading(true); // หรือใช้ State loading ตัวอื่นที่ต้องการ
+      setRowsLoading(true); // แสดงสถานะ Loading
 
-      const res = await api.post(`/ai-jobs/notes-config/${selectedCompanyId}/2567/add-multiple`, {
-        notes: selectedNotes
-      }, { headers: getAuthHeader() });
+      // 2. เตรียม Token และ User Data
+      const tokenNow = localStorage.getItem("token");
+      const last = getLastSent(selectedFileId); // ข้อมูลการส่งครั้งล่าสุด (ถ้ามี)
 
-      Swal.fire("สำเร็จ!", res.data.message || `เพิ่มหมายเหตุจำนวน ${selectedNotes.length} ข้อ เรียบร้อยแล้ว`, "success");
+      // 3. ดึงไฟล์ Excel ปัจจุบันออกมาเป็น Blob (เพื่อส่งไป n8n)
+      // (เรียกใช้ fetchFileAsBlob ที่มีอยู่แล้วในโค้ดเดิม)
+      const blob = await fetchFileAsBlob(selectedFileId);
+      const filename = selectedFile?.original_name || `export_${selectedFileId}.xlsx`;
+      
+      const realFile = new File([blob], filename, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+
+      // 4. สร้าง FormData ตามที่คุณต้องการ
+      const n8nForm = new FormData();
+      n8nForm.append("userId", String(userId));
+      n8nForm.append("excel_file_id", String(selectedFileId));
+      n8nForm.append("excel_sheet_id", String(activeSheetId));
+      n8nForm.append("company_id", String(selectedCompanyId));
+      n8nForm.append("file", realFile); // ไฟล์ Excel
+      n8nForm.append("sheet_name", activeSheet?.sheet_name || "");
+      n8nForm.append("last_sent", JSON.stringify(last || null));
+      n8nForm.append("token", tokenNow);
+
+      // 🟢 เพิ่ม: ส่งข้อมูล Config ที่เลือกจาก Modal ไปด้วย
+      n8nForm.append("selected_notes_config", JSON.stringify(selectedNotes));
+
+      // 🟢 เพิ่ม: ส่งข้อมูล Sum Lead ทั้งหมด (sheetRows ปัจจุบัน) ไปด้วย
+      n8nForm.append("sum_lead_rows", JSON.stringify(sheetRows));
+
+
+      // 5. ยิงไปที่ n8n Webhook
+      const resp = await fetch("http://localhost:5678/webhook/note-balancesheet", {
+        method: "POST",
+        body: n8nForm,
+        // ไม่ต้องใส่ Content-Type: multipart/form-data เพราะ fetch จะจัดการให้เองเมื่อใช้ FormData
+        headers: {
+           // ใส่ header เพิ่มเติมถ้า n8n หรือ Proxy ต้องการ (เช่น x-auth-token)
+           "x-user-id": String(userId),
+        }
+      });
+
+      if (!resp.ok) {
+         throw new Error(`N8N Error: ${resp.status} ${resp.statusText}`);
+      }
+
+      // 6. สำเร็จ
+      Swal.fire("สำเร็จ!", "ส่งข้อมูลไปยัง Note Balance Sheet Webhook เรียบร้อยแล้ว", "success");
       setShowMultiNoteModal(false); // ปิด Modal
 
     } catch (err) {
-      console.error(err);
-      const errMsg = err.response?.data?.message || "บันทึกหมายเหตุไม่สำเร็จ";
-      Swal.fire("ผิดพลาด", errMsg, "error");
+      console.error("Error sending to n8n:", err);
+      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถส่งข้อมูลไปยัง n8n ได้", "error");
     } finally {
       setRowsLoading(false);
     }
   };
 
+
   // ==========================================
-  // Modal สำหรับเลือกเพิ่มหมายเหตุหลายรายการจาก Sum Lead
-  // ==========================================
-  const AddMultipleNotesModal = ({
-    open,
-    onClose,
-    sumLeadRows,
-    onSubmit,
-    loading,
-  }) => {
-    const [selectedItems, setSelectedItems] = useState(new Set());
-    const [itemsList, setItemsList] = useState([]);
+// Modal สำหรับเลือกเพิ่มหมายเหตุหลายรายการจาก Sum Lead (ดึงทุกคอลัมน์)
+// ==========================================
+const AddMultipleNotesModal = ({ open, onClose, sumLeadRows, onSubmit, loading }) => {
+  const [selectedItems, setSelectedItems] = useState(new Set());
+  const [itemsList, setItemsList] = useState([]);
 
-    // ดึงข้อมูลและตัดตัวซ้ำเมื่อ Modal เปิดขึ้นมา
-    useEffect(() => {
-      if (!open) return;
+  // ดึงข้อมูลและตัดตัวซ้ำเมื่อ Modal เปิดขึ้นมา
+  useEffect(() => {
+    if (!open) return;
 
-      const extracted = sumLeadRows
-        .map((r) => {
-          let obj = {};
-          try {
-            obj =
-              typeof r.row_data === "string"
-                ? JSON.parse(r.row_data)
-                : r.row_data || {};
-          } catch (e) { }
+    const extracted = sumLeadRows.map(r => {
+      let obj = {};
+      try {
+        obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data || {};
+      } catch (e) {}
 
-          const groupCodeKey = Object.keys(obj).find(
-            (k) =>
-              k.toUpperCase().includes("GROUP") &&
-              !k.toUpperCase().includes("NAME"),
-          );
-          const groupNameKey = Object.keys(obj).find((k) =>
-            k.toUpperCase().includes("GROUP NAME"),
-          );
+      const groupCodeKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"));
+      const groupNameKey = Object.keys(obj).find(k => k.toUpperCase().includes("GROUP NAME"));
 
-          return {
-            code: obj[groupCodeKey]?.toString().trim() || "",
-            name: obj[groupNameKey]?.toString().trim() || "ไม่ระบุชื่อบัญชี",
-          };
-        })
-        .filter((item) => item.code !== ""); // กรองเอาเฉพาะที่มี Code
+      return {
+        code: obj[groupCodeKey]?.toString().trim() || "",
+        name: obj[groupNameKey]?.toString().trim() || "ไม่ระบุชื่อบัญชี",
+        // ✅ เก็บข้อมูลของทุกคอลัมน์ในแถวนี้เอาไว้ทั้งหมด
+        raw_data: obj 
+      };
+    }).filter(item => item.code !== ""); // กรองเอาเฉพาะที่มี Code
 
-      // ลบรายการที่ Code ซ้ำกันออก
-      const uniqueItems = [];
-      const seen = new Set();
-      for (const item of extracted) {
-        if (!seen.has(item.code)) {
-          seen.add(item.code);
-          uniqueItems.push(item);
-        }
+    // ลบรายการที่ Code ซ้ำกันออก
+    const uniqueItems = [];
+    const seen = new Set();
+    for (const item of extracted) {
+      if (!seen.has(item.code)) {
+        seen.add(item.code);
+        uniqueItems.push(item);
       }
+    }
 
-      setItemsList(uniqueItems);
-      // ค่าเริ่มต้น ให้ติ๊กเลือกทั้งหมด
-      setSelectedItems(new Set(uniqueItems.map((it) => it.code)));
-    }, [open, sumLeadRows]);
+    setItemsList(uniqueItems);
+    // ค่าเริ่มต้น ให้ติ๊กเลือกทั้งหมด
+    setSelectedItems(new Set(uniqueItems.map(it => it.code)));
+  }, [open, sumLeadRows]);
 
-    if (!open) return null;
+  if (!open) return null;
 
-    const handleToggle = (code) => {
-      const next = new Set(selectedItems);
-      if (next.has(code)) next.delete(code);
-      else next.add(code);
-      setSelectedItems(next);
-    };
+  const handleToggle = (code) => {
+    const next = new Set(selectedItems);
+    if (next.has(code)) next.delete(code);
+    else next.add(code);
+    setSelectedItems(next);
+  };
 
-    const handleToggleAll = () => {
-      if (selectedItems.size === itemsList.length) {
-        setSelectedItems(new Set()); // เอาออกหมด
-      } else {
-        setSelectedItems(new Set(itemsList.map((it) => it.code))); // เลือกหมด
-      }
-    };
+  const handleToggleAll = () => {
+    if (selectedItems.size === itemsList.length) {
+      setSelectedItems(new Set()); // เอาออกหมด
+    } else {
+      setSelectedItems(new Set(itemsList.map(it => it.code))); // เลือกหมด
+    }
+  };
 
-    const handleSubmit = () => {
-      // กรองเฉพาะอันที่ถูกเลือก ส่งกลับไปให้ function หลัก
-      const result = itemsList
-        .filter((item) => selectedItems.has(item.code))
-        .map((item) => ({
-          mapped_group_code: item.code,
-          note_title: item.name,
-        }));
+  const handleSubmit = () => {
+    // กรองเฉพาะอันที่ถูกเลือก ส่งกลับไปให้ function หลัก
+    const result = itemsList
+      .filter(item => selectedItems.has(item.code))
+      .map(item => {
+        const raw = item.raw_data || {};
+        
+        // ฟังก์ชันช่วยหาค่าจาก Key โดยไม่สนตัวพิมพ์เล็ก/ใหญ่ และการเว้นวรรค
+        const getVal = (searchKey) => {
+          const foundKey = Object.keys(raw).find(
+            k => k.toUpperCase().replace(/\s+/g, '') === searchKey.toUpperCase().replace(/\s+/g, '')
+          );
+          return foundKey && raw[foundKey] !== undefined && raw[foundKey] !== null ? raw[foundKey] : 0;
+        };
 
-      onSubmit(result);
-    };
+        // จัดเรียงและกำหนดชื่อ Key ให้เป๊ะตามที่ต้องการ
+        return {
+          "Group": item.code,
+          "Group Name": item.name,
+          "Sum of YP2": getVal("SUMOFYP2"),
+          "Sum of YP1": getVal("SUMOFYP1"),
+          "Sum of PY": getVal("SUMOFPY"),
+          "Sum of ADJ": getVal("SUMOFADJ"),
+          "Sum of PY(Final)": getVal("SUMOFPY(FINAL)")
+        };
+      });
+    
+    onSubmit(result);
+  };
 
-    return (
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0,0,0,0.5)",
-          zIndex: 100000,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 16,
-        }}
-      >
-        <div
-          style={{
-            width: "min(500px, 96vw)",
-            maxHeight: "85vh",
-            background: "#fff",
-            borderRadius: 14,
-            display: "flex",
-            flexDirection: "column",
-            boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
-          }}
-        >
-          {/* Header */}
-          <div
-            style={{
-              padding: "16px 20px",
-              borderBottom: "1px solid #eee",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 18,
-                fontWeight: 700,
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <span>📝</span> เลือกหมวดบัญชีเพื่อสร้างหมายเหตุ
-            </div>
-            <button
-              onClick={onClose}
-              style={{
-                border: "none",
-                background: "transparent",
-                fontSize: 20,
-                cursor: "pointer",
-                color: "#6b7280",
-              }}
-            >
-              ✕
-            </button>
+  return (
+    <div style={{
+      position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 100000,
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 16
+    }}>
+      <div style={{
+        width: "min(500px, 96vw)", maxHeight: "85vh", background: "#fff",
+        borderRadius: 14, display: "flex", flexDirection: "column",
+        boxShadow: "0 20px 60px rgba(0,0,0,0.18)"
+      }}>
+        {/* Header */}
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid #eee", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontSize: 18, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+            <span>📝</span> เลือกหมวดบัญชีเพื่อสร้างหมายเหตุ
           </div>
+          <button onClick={onClose} style={{ border: "none", background: "transparent", fontSize: 20, cursor: "pointer", color: "#6b7280" }}>✕</button>
+        </div>
 
-          {/* Body (Scrollable List) */}
-          <div style={{ padding: "16px 20px", flex: 1, overflowY: "auto" }}>
-            <div style={{ marginBottom: 16 }}>
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  cursor: "pointer",
-                  fontWeight: 700,
-                  color: "#10b981",
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={
-                    selectedItems.size === itemsList.length &&
-                    itemsList.length > 0
-                  }
-                  onChange={handleToggleAll}
-                  style={{ width: 18, height: 18, cursor: "pointer" }}
+        {/* Body (Scrollable List) */}
+        <div style={{ padding: "16px 20px", flex: 1, overflowY: "auto" }}>
+          <div style={{ marginBottom: 16 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", fontWeight: 700, color: "#10b981" }}>
+              <input 
+                type="checkbox" 
+                checked={selectedItems.size === itemsList.length && itemsList.length > 0} 
+                onChange={handleToggleAll} 
+                style={{ width: 18, height: 18, cursor: "pointer" }}
+              />
+              เลือกทั้งหมด ({selectedItems.size}/{itemsList.length})
+            </label>
+          </div>
+          
+          <hr style={{ border: "none", borderTop: "1px dashed #e5e7eb", margin: "0 0 16px 0" }} />
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {itemsList.map((item, idx) => (
+              <label key={idx} style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer" }}>
+                <input 
+                  type="checkbox" 
+                  checked={selectedItems.has(item.code)}
+                  onChange={() => handleToggle(item.code)}
+                  style={{ width: 18, height: 18, cursor: "pointer", marginTop: 2 }}
                 />
-                เลือกทั้งหมด ({selectedItems.size}/{itemsList.length})
-              </label>
-            </div>
-
-            <hr
-              style={{
-                border: "none",
-                borderTop: "1px dashed #e5e7eb",
-                margin: "0 0 16px 0",
-              }}
-            />
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {itemsList.map((item, idx) => (
-                <label
-                  key={idx}
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 10,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedItems.has(item.code)}
-                    onChange={() => handleToggle(item.code)}
-                    style={{
-                      width: 18,
-                      height: 18,
-                      cursor: "pointer",
-                      marginTop: 2,
-                    }}
-                  />
-                  <div style={{ fontSize: 14 }}>
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        color: "#2563eb",
-                        display: "inline-block",
-                        width: 40,
-                      }}
-                    >
-                      {item.code}
-                    </span>
-                    <span style={{ color: "#374151" }}>{item.name}</span>
-                  </div>
-                </label>
-              ))}
-              {itemsList.length === 0 && (
-                <div
-                  style={{ textAlign: "center", color: "#6b7280", padding: 20 }}
-                >
-                  ไม่พบข้อมูลหมวดบัญชีในชีทนี้
+                <div style={{ fontSize: 14 }}>
+                  <span style={{ fontWeight: 600, color: "#2563eb", display: "inline-block", width: 40 }}>{item.code}</span>
+                  <span style={{ color: "#374151" }}>{item.name}</span>
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div
-            style={{
-              padding: "16px 20px",
-              borderTop: "1px solid #eee",
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 10,
-              background: "#f9fafb",
-              borderRadius: "0 0 14px 14px",
-            }}
-          >
-            <button
-              onClick={onClose}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                border: "1px solid #d1d5db",
-                background: "#fff",
-                cursor: "pointer",
-                fontWeight: 600,
-                color: "#374151",
-              }}
-            >
-              ยกเลิก
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={loading || selectedItems.size === 0}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                border: "none",
-                background: "#2563eb",
-                color: "#fff",
-                cursor: "pointer",
-                fontWeight: 600,
-              }}
-            >
-              {loading
-                ? "กำลังบันทึก..."
-                : `เพิ่มเป็นหมายเหตุ (${selectedItems.size} ข้อ)`}
-            </button>
+              </label>
+            ))}
+            {itemsList.length === 0 && (
+              <div style={{ textAlign: "center", color: "#6b7280", padding: 20 }}>ไม่พบข้อมูลหมวดบัญชีในชีทนี้</div>
+            )}
           </div>
         </div>
+
+        {/* Footer */}
+        <div style={{ padding: "16px 20px", borderTop: "1px solid #eee", display: "flex", justifyContent: "flex-end", gap: 10, background: "#f9fafb", borderRadius: "0 0 14px 14px" }}>
+          <button onClick={onClose} style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: 600, color: "#374151" }}>ยกเลิก</button>
+          <button 
+            onClick={handleSubmit} 
+            disabled={loading || selectedItems.size === 0}
+            style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", cursor: "pointer", fontWeight: 600 }}
+          >
+            {loading ? "กำลังส่งข้อมูล..." : `บันทึกหมายเหตุ (${selectedItems.size} ข้อ)`}
+          </button>
+        </div>
       </div>
-    );
-  };
+    </div>
+  );
+};
 
   // บันทึกการเลือกบริษัทลง LocalStorage
   useEffect(() => {
@@ -1644,77 +1575,7 @@ const LeadGroupReviewPage = () => {
     }
   };
 
-  // ==========================================
-  // จัดการการกดปุ่ม "เพิ่มเป็นหมายเหตุ" จากตาราง Sum Lead (แบบออโต้รันเลข)
-  // ==========================================
-  const handleAddNoteFromRow = async (rowRaw) => {
-    if (!selectedCompanyId) {
-      return Swal.fire(
-        "แจ้งเตือน",
-        "กรุณาเลือกบริษัท (ลูกค้า) ด้านบนก่อนสร้างหมายเหตุ",
-        "warning",
-      );
-    }
 
-    const obj = getRowObj(rowRaw);
-
-    // หาค่ารหัสกลุ่ม (รองรับตัวพิมพ์เล็ก/ใหญ่)
-    const groupCodeKey = Object.keys(obj).find(
-      (k) =>
-        k.toUpperCase().includes("GROUP") && !k.toUpperCase().includes("NAME"),
-    );
-    const groupNameKey = Object.keys(obj).find((k) =>
-      k.toUpperCase().includes("GROUP NAME"),
-    );
-
-    const groupCode = obj[groupCodeKey] || "";
-    const groupName = obj[groupNameKey] || "ไม่ทราบชื่อบัญชี";
-
-    if (!groupCode) {
-      return Swal.fire("ข้อมูลไม่ครบ", "ไม่พบรหัส Group ในบรรทัดนี้", "error");
-    }
-
-    // ถามยืนยันโดยไม่ต้องให้กรอกเลข
-    const result = await Swal.fire({
-      title: "สร้างหมายเหตุประกอบงบ",
-      html: `ยืนยันการสร้างหมายเหตุสำหรับหมวด:<br/><b style="color:#2563eb;">${groupCode} - ${groupName}</b><br/><br/><small style="color:gray;">*ระบบจะรันเลขข้อหมายเหตุให้ถัดจากข้อล่าสุดอัตโนมัติ</small>`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonText: "ใช่, สร้างเลย",
-      cancelButtonText: "ยกเลิก",
-    });
-
-    if (result.isConfirmed) {
-      try {
-        setRowsLoading(true);
-
-        // ยิง API เส้นใหม่ที่เราเพิ่งสร้าง
-        const res = await api.post(`ai-jobs/notes-config/${selectedCompanyId}/2569/add-single`, {
-          mapped_group_code: groupCode,
-          note_title: groupName
-        }, { headers: getAuthHeader() });
-
-        // เอาข้อความจาก API มาแสดง (เช่น "เพิ่มหมายเหตุข้อ 4 เรียบร้อยแล้ว")
-        Swal.fire("สำเร็จ!", res.data.message, "success");
-      } catch (err) {
-        console.error(err);
-        const errMsg = err.response?.data?.message || "บันทึกหมายเหตุไม่สำเร็จ";
-        Swal.fire("ผิดพลาด", errMsg, "error");
-      } finally {
-        setRowsLoading(false);
-      }
-    }
-  };
-
-  const handlePrintPDF = async () => {
-    if (!sheetRows || sheetRows.length === 0) {
-      alert("ไม่มีข้อมูลในตารางสำหรับพิมพ์ PDF");
-      return;
-    }
-
-    // เรียกใช้ Function ที่ Import มาแทน
-    await generateBalanceSheetPDF(sheetRows || []); // ใส่ data ที่ถูกต้องลงไป
-  };
 
   const decodeToken = (token) => {
     try {
@@ -2383,6 +2244,7 @@ const LeadGroupReviewPage = () => {
 
   const handleUpload = async (e) => {
     e.preventDefault();
+    if (!selectedCompanyId) return alert("กรุณาเลือกบริษัท (ลูกค้า) ก่อนอัปโหลดไฟล์");
     if (!file) return alert("กรุณาเลือกไฟล์ Excel");
 
     try {
@@ -3749,18 +3611,8 @@ const LeadGroupReviewPage = () => {
                                   </div>
                                 </th>
                               ))}
-                              {/* 🟢 คอลัมน์พิเศษ: แสดงเฉพาะชีท Sum Lead */}
-                              {isSumLeadSheet && (
-                                <th
-                                  style={{
-                                    ...excelHeaderTh,
-                                    textAlign: "center",
-                                    width: 120,
-                                  }}
-                                >
-                                  ออกหมายเหตุ
-                                </th>
-                              )}
+                              
+                             
                             </tr>
                           </thead>
 
@@ -3939,36 +3791,7 @@ const LeadGroupReviewPage = () => {
                                         </td>
                                       );
                                     })}
-                                    {isSumLeadSheet && (
-                                      <td
-                                        style={{
-                                          ...excelTd,
-                                          textAlign: "center",
-                                          verticalAlign: "middle",
-                                        }}
-                                      >
-                                        <button
-                                          type="button"
-                                          style={{
-                                            ...btn,
-                                            background: "#ecfdf5",
-                                            borderColor: "#10b981",
-                                            color: "#047857",
-                                            padding: "4px 8px",
-                                            fontSize: 12,
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: 4,
-                                            margin: "0 auto",
-                                          }}
-                                          onClick={() =>
-                                            handleAddNoteFromRow(r)
-                                          }
-                                        >
-                                          <span>➕</span> เพิ่ม
-                                        </button>
-                                      </td>
-                                    )}
+                                   
                                   </tr>
                                 );
                               })
@@ -4028,7 +3851,7 @@ const LeadGroupReviewPage = () => {
         open={showMultiNoteModal}
         onClose={() => setShowMultiNoteModal(false)}
         sumLeadRows={sheetRows}
-        onSubmit={handleSaveMultipleNotes}
+        onSubmit={handleSendToN8nNotes}
         loading={rowsLoading}
       />
     </div>
