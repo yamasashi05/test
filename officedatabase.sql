@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: mysql
--- Generation Time: Feb 20, 2026 at 03:36 PM
+-- Generation Time: Feb 23, 2026 at 02:20 PM
 -- Server version: 5.7.44
 -- PHP Version: 8.3.26
 
@@ -181,8 +181,10 @@ CREATE TABLE `agent_customer_report_notes` (
 --
 
 INSERT INTO `agent_customer_report_notes` (`id`, `customer_id`, `year`, `template_id`, `note_number`, `is_visible`, `custom_content`, `updated_at`, `mapped_group_code`, `note_title`, `is_dynamic_table`) VALUES
-(1, 340, 2567, 4, 1, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 07:18:44', 'A1.1', 'เงินสดและรายการเทียบเท่าเงินสด', 1),
-(2, 340, 2567, 5, 2, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 07:24:13', 'A1.2', 'ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น', 1);
+(5, 340, 2567, 4, 1, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 09:35:53', 'A1.1', 'เงินสดและรายการเทียบเท่าเงินสด', 1),
+(6, 340, 2567, 5, 2, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 09:35:56', 'A1.2', 'ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น', 1),
+(7, 311, 2569, 4, 1, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 10:09:51', 'A1.1', 'เงินสดและรายการเทียบเท่าเงินสด', 1),
+(8, 311, 2569, 5, 2, 1, '<p>ประกอบด้วย:</p>', '2026-02-20 10:09:54', 'A1.2', 'ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น', 1);
 
 -- --------------------------------------------------------
 
@@ -209,7 +211,15 @@ INSERT INTO `agent_financial_note_templates` (`id`, `note_title`, `default_conte
 (2, 'เกณฑ์การจัดทำงบการเงิน', '<p>งบการเงินนี้จัดทำขึ้นตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ...</p>', 0, NULL, 2, '2026-02-19 08:26:49'),
 (3, 'นโยบายการบัญชีที่สำคัญ', '<p>บริษัทรับรู้รายได้เมื่อส่งมอบสินค้า และตีราคาสินค้าคงเหลือตามราคาทุน...</p>', 0, NULL, 3, '2026-02-19 08:26:49'),
 (4, 'เงินสดและรายการเทียบเท่าเงินสด', '<p>ประกอบด้วย:</p>', 1, 'A1.1', 4, '2026-02-19 08:26:49'),
-(5, 'ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น', '<p>ประกอบด้วย:</p>', 1, 'A1.2', 5, '2026-02-19 08:26:49');
+(5, 'ลูกหนี้การค้าและลูกหนี้หมุนเวียนอื่น', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>2567</th>\n      <th>2566</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">ลูกหนี้การค้า</td><td>40,532,661.60</td><td>40,728,836.95</td></tr>\n    <tr><td style=\"text-align: left;\">ลูกหนี้อื่น</td><td>3,372,566.07</td><td>2,664,762.18</td></tr>\n    <tr><td style=\"text-align: left;\">เงินมัดจำ</td><td>5,803,708.98</td><td>5,725,606.46</td></tr>\n    <tr><td style=\"text-align: left;\">สินทรัพย์ภาษีเงินได้ของงวดปัจจุบัน</td><td>15,066.76</td><td>250,892.53</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: center;\">รวม</td>\n      <td>49,724,003.41</td>\n      <td>49,370,098.12</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'A1.2', 5, '2026-02-19 08:26:49'),
+(6, 'เงินฝากธนาคารที่มีภาระผูกพัน', '<p>ในปี 2567 และ 2566 เงินฝากธนาคารจำนวน 4.959 ล้านบาท และ 4.903 ล้านบาท ตามลำดับ ใช้เป็นหลักประกันในการให้ธนาคารออกหนังสือค้ำประกัน</p>', 0, 'A2.1', 6, '2026-02-20 09:52:11'),
+(7, 'ส่วนปรับปรุงอาคารและอุปกรณ์ - สุทธิ', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>คงเหลือ ณ 31 ธ.ค. 2566</th>\n      <th>เพิ่มขึ้น</th>\n      <th>จำหน่าย/ลดลง</th>\n      <th>คงเหลือ ณ 31 ธ.ค. 2567</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">รวมราคาทุน</td><td>35,316,026.09</td><td>7,497,940.15</td><td>1,605,724.16</td><td>41,208,242.08</td></tr>\n    <tr><td style=\"text-align: left;\">รวมค่าเสื่อมราคาสะสม</td><td>(24,277,482.26)</td><td>(4,815,062.12)</td><td>1,201,917.04</td><td>(27,890,627.34)</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: left;\">ราคาตามบัญชี</td>\n      <td>11,038,543.83</td>\n      <td></td>\n      <td></td>\n      <td>13,317,614.74</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'A2.2', 7, '2026-02-20 09:52:11'),
+(8, 'สินทรัพย์ไม่มีตัวตน - สุทธิ', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>คงเหลือ ณ 31 ธ.ค. 2566</th>\n      <th>เพิ่มขึ้น</th>\n      <th>จำหน่าย/ลดลง</th>\n      <th>คงเหลือ ณ 31 ธ.ค. 2567</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">ราคาทุน (โปรแกรมคอมพิวเตอร์)</td><td>446,250.00</td><td>-</td><td>-</td><td>446,250.00</td></tr>\n    <tr><td style=\"text-align: left;\">ค่าตัดจำหน่ายสะสม</td><td>(252,405.76)</td><td>(83,325.01)</td><td>-</td><td>(335,730.77)</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: left;\">สินทรัพย์ไม่มีตัวตน - สุทธิ</td>\n      <td>193,844.24</td>\n      <td></td>\n      <td></td>\n      <td>110,519.23</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'A2.3', 8, '2026-02-20 09:52:11'),
+(9, 'เจ้าหนี้การค้าและเจ้าหนี้หมุนเวียนอื่น', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>2567</th>\n      <th>2566</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">เจ้าหนี้การค้า</td><td>27,542,215.56</td><td>10,488,559.81</td></tr>\n    <tr><td style=\"text-align: left;\">ดอกเบี้ยค้างจ่าย</td><td>2,232,002.13</td><td>1,760,208.57</td></tr>\n    <tr><td style=\"text-align: left;\">ค่าใช้จ่ายค้างจ่าย</td><td>4,914,577.38</td><td>6,599,726.69</td></tr>\n    <tr><td style=\"text-align: left;\">รายได้รับล่วงหน้า</td><td>2,254,205.70</td><td>161,445.62</td></tr>\n    <tr><td style=\"text-align: left;\">เจ้าหนี้อื่น</td><td>-</td><td>25,628.50</td></tr>\n    <tr><td style=\"text-align: left;\">หนี้สินภาษีเงินได้ของงวดปัจจุบัน</td><td>1,514,932.64</td><td>1,091,936.90</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: center;\">รวม</td>\n      <td>38,457,933.41</td>\n      <td>20,127,506.09</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'L1.2', 9, '2026-02-20 09:52:11'),
+(10, 'เงินกู้ยืมระยะยาวจากสถาบันการเงิน', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>2567</th>\n      <th>2566</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">ส่วนของเงินกู้ยืมระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี</td><td>749,681.45</td><td>715,928.77</td></tr>\n    <tr><td style=\"text-align: left;\">เงินกู้ยืมระยะยาว</td><td>3,726,614.27</td><td>4,476,303.98</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: center;\">รวม</td>\n      <td>4,476,295.72</td>\n      <td>5,192,232.75</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'L2.1', 10, '2026-02-20 09:52:11'),
+(11, 'เงินกู้ยืมระยะยาวจากบุคคลหรือกิจการที่เกี่ยวข้องกัน', '<p>ในปี 2567 และ 2566 บริษัทฯ มียอดเงินกู้ยืมระยะยาวจากกรรมการจำนวน 9.979 ล้านบาท และ 10.98 ล้านบาท ตามลำดับ เพื่อใช้เป็นทุนหมุนเวียนในกิจการโดยคิดดอกเบี้ยระหว่างกันอัตราร้อยละ 10.0 ต่อปี ไม่มีหลักประกันการกู้ยืมและครบกำหนดเมื่อทวงถาม</p>', 0, 'L2.1', 11, '2026-02-20 09:52:11'),
+(12, 'เจ้าหนี้เช่าซื้อ - สุทธิ', '<p>ประกอบด้วย:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>2567</th>\n      <th>2566</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">เจ้าหนี้เช่าซื้อ</td><td>2,263,147.64</td><td>3,086,594.36</td></tr>\n    <tr><td style=\"text-align: left;\">หัก ดอกเบี้ยเช่าซื้อรอตัดบัญชี</td><td>(209,965.52)</td><td>(378,766.16)</td></tr>\n    <tr style=\"font-weight: bold;\"><td style=\"text-align: left;\">รวม</td><td>2,053,182.12</td><td>2,707,828.20</td></tr>\n    <tr><td style=\"text-align: left;\">หัก ส่วนของหนี้สินระยะยาวที่ถึงกำหนดชำระภายในหนึ่งปี</td><td>(701,968.00)</td><td>(654,646.48)</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: left;\">เจ้าหนี้เช่าซื้อ - สุทธิ</td>\n      <td>1,351,214.12</td>\n      <td>2,053,181.72</td>\n    </tr>\n  </tfoot>\n</table>', 1, 'L2.2', 12, '2026-02-20 09:52:11'),
+(13, 'หนี้สินและภาระผูกพันที่อาจเกิดขึ้น', '<p><strong>หนังสือค้ำประกัน</strong><br>ในปี 2567 และ 2566 บริษัทมีหนังสือค้ำประกันที่ออกโดยธนาคาร โดยมีหลักประกันเป็นเงินฝากประจำ และค้ำประกันโดยกรรมการบริษัทเต็มจำนวน ดังนี้:</p>\n<table width=\"100%\" border=\"1\" cellpadding=\"5\" style=\"border-collapse: collapse; text-align: right;\">\n  <thead>\n    <tr style=\"background-color: #f9f9f9;\">\n      <th style=\"text-align: left;\">(หน่วย : บาท)</th>\n      <th>2567</th>\n      <th>2566</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr><td style=\"text-align: left;\">หนังสือค้ำประกัน - ธนาคารไทยพาณิชย์</td><td>9,738,273.23</td><td>9,797,193.23</td></tr>\n    <tr><td style=\"text-align: left;\">หนังสือค้ำประกัน - ธนาคารกสิกรไทย</td><td>1,227,565.34</td><td>-</td></tr>\n  </tbody>\n  <tfoot>\n    <tr style=\"font-weight: bold;\">\n      <td style=\"text-align: center;\">รวม</td>\n      <td>10,965,838.57</td>\n      <td>9,797,193.23</td>\n    </tr>\n  </tfoot>\n</table>', 0, NULL, 13, '2026-02-20 09:52:11');
 
 -- --------------------------------------------------------
 
@@ -1167,7 +1177,10 @@ INSERT INTO `auth_logs` (`id`, `username`, `action`, `role`, `timestamp`) VALUES
 (1088, 'StangMKxD', 'Login', 'admin', '2026-02-19 03:31:42'),
 (1089, 'Peramit', 'Login', 'admin', '2026-02-19 04:14:18'),
 (1090, 'StangMKxD', 'Login', 'admin', '2026-02-20 05:58:03'),
-(1091, 'Peramit', 'Login', 'admin', '2026-02-20 06:24:44');
+(1091, 'Peramit', 'Login', 'admin', '2026-02-20 06:24:44'),
+(1092, 'Peramit', 'Login', 'admin', '2026-02-20 10:22:55'),
+(1093, 'StangMKxD', 'Login', 'admin', '2026-02-20 10:23:02'),
+(1094, 'trairata65', 'Login', 'admin', '2026-02-23 06:14:41');
 
 -- --------------------------------------------------------
 
@@ -16158,7 +16171,8 @@ INSERT INTO `ts_days` (`id`, `work_date`, `username`, `status`, `note`, `total_m
 (10619, '2026-02-19', 'Peramit', 'draft', NULL, 0, '2026-02-19 02:18:46', '2026-02-19 02:18:46'),
 (10620, '2026-02-19', 'StangMKxD', 'draft', NULL, 0, '2026-02-19 02:18:54', '2026-02-19 02:18:54'),
 (10621, '2026-02-20', 'StangMKxD', 'draft', NULL, 0, '2026-02-20 05:58:04', '2026-02-20 05:58:04'),
-(10622, '2026-02-20', 'Peramit', 'draft', NULL, 0, '2026-02-20 06:24:48', '2026-02-20 06:24:48');
+(10622, '2026-02-20', 'Peramit', 'draft', NULL, 0, '2026-02-20 06:24:48', '2026-02-20 06:24:48'),
+(10623, '2026-02-23', 'trairata65', 'draft', NULL, 0, '2026-02-23 06:14:42', '2026-02-23 06:14:42');
 
 -- --------------------------------------------------------
 
@@ -19787,13 +19801,13 @@ ALTER TABLE `activity_codes`
 -- AUTO_INCREMENT for table `agent_customer_report_notes`
 --
 ALTER TABLE `agent_customer_report_notes`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT for table `agent_financial_note_templates`
 --
 ALTER TABLE `agent_financial_note_templates`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
 
 --
 -- AUTO_INCREMENT for table `applicant_extra_files`
@@ -19823,7 +19837,7 @@ ALTER TABLE `assistant_messages`
 -- AUTO_INCREMENT for table `auth_logs`
 --
 ALTER TABLE `auth_logs`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1092;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1095;
 
 --
 -- AUTO_INCREMENT for table `bug_images`
@@ -20291,7 +20305,7 @@ ALTER TABLE `ts_assignment_status_log`
 -- AUTO_INCREMENT for table `ts_days`
 --
 ALTER TABLE `ts_days`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10624;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10626;
 
 --
 -- AUTO_INCREMENT for table `ts_entries`

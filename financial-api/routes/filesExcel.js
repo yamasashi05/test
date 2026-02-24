@@ -159,12 +159,13 @@ router.post("/", upload.single("file"), async (req, res) => {
     if (!file) return res.status(400).json({ message: "No file uploaded" });
 
     const userId = req.user?.id ?? null;
+    const companyId = req.body.company_id ? Number(req.body.company_id) : null;
     const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
 
     const [result] = await db.query(
-      `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
-       VALUES (?, ?, ?, ?, 'uploaded')`,
-      [userId, originalNameUtf8, file.path, file.size]
+      `INSERT INTO excel_files (user_id, company_id, original_name, storage_path, file_size, status)
+       VALUES (?, ?, ?, ?, ?, 'uploaded')`,
+      [userId, companyId, originalNameUtf8, file.path, file.size]
     );
 
     await parseExcel(result.insertId, file.path);
@@ -266,10 +267,10 @@ router.get("/:fileId/sheets", async (req, res) => {
         latest_batch_id: batchId,
         final_group: summary
           ? {
-              group_count: summary.group_count,
-              sample_codes: summary.sample_codes,
-              sample_names: summary.sample_names,
-            }
+            group_count: summary.group_count,
+            sample_codes: summary.sample_codes,
+            sample_names: summary.sample_names,
+          }
           : { group_count: 0, sample_codes: [], sample_names: [] },
       };
     });
@@ -346,7 +347,7 @@ router.delete("/:fileId", async (req, res) => {
     // ✅ FIX: ใช้ db.getConnection() แทน pool.getConnection()
     // เพราะ db เป็น Promise Pool แล้ว จึงใช้ await ได้และไม่มีปัญหา cb is not a function
     conn = await db.getConnection();
-    
+
     await conn.beginTransaction();
 
     // lock file row
@@ -431,7 +432,7 @@ router.post("/import-lead", upload.single("file"), async (req, res) => {
 
     // 1. ค้นหา Sheet ที่มีคอลัมน์ "Account code" และ "Current balance"
     let targetWs = null;
-    
+
     for (const ws of wb.worksheets) {
       const headerRow = ws.getRow(1); // สมมติว่า Header อยู่บรรทัดแรก
       let hasAccountCode = false;
@@ -446,13 +447,13 @@ router.post("/import-lead", upload.single("file"), async (req, res) => {
       // ถ้าเจอทั้ง 2 คอลัมน์ ให้เลือกชีทนี้แล้วหยุดหาทันที
       if (hasAccountCode && hasCurrentBalance) {
         targetWs = ws;
-        break; 
+        break;
       }
     }
 
     if (!targetWs) {
-      return res.status(400).json({ 
-        message: "ไม่พบ Sheet ที่มีคอลัมน์ 'Account code' และ 'Current balance' ในไฟล์นี้" 
+      return res.status(400).json({
+        message: "ไม่พบ Sheet ที่มีคอลัมน์ 'Account code' และ 'Current balance' ในไฟล์นี้"
       });
     }
 
@@ -460,11 +461,13 @@ router.post("/import-lead", upload.single("file"), async (req, res) => {
     conn = await db.getConnection();
     await conn.beginTransaction();
 
+    const companyId = req.body.company_id ? Number(req.body.company_id) : null;
+
     // 2. บันทึกข้อมูลไฟล์ลง excel_files
     const [fileResult] = await conn.query(
-      `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
-       VALUES (?, ?, ?, ?, 'uploaded')`,
-      [userId, originalNameUtf8, file.path, file.size]
+      `INSERT INTO excel_files (user_id, company_id, original_name, storage_path, file_size, status)
+       VALUES (?, ?, ?, ?, ?, 'uploaded')`,
+      [userId, companyId, originalNameUtf8, file.path, file.size]
     );
     const newFileId = fileResult.insertId;
 
@@ -557,10 +560,10 @@ router.post("/import-lead", upload.single("file"), async (req, res) => {
     await conn.commit();
     conn.release();
 
-    res.json({ 
-      id: newFileId, 
+    res.json({
+      id: newFileId,
       sheet_id: newSheetId,
-      message: "uploaded_and_parsed_lead_successfully" 
+      message: "uploaded_and_parsed_lead_successfully"
     });
 
   } catch (err) {
