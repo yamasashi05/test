@@ -359,6 +359,7 @@ const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
 const noteExcel = require('./routes/excelNote')
 
+
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
@@ -506,6 +507,7 @@ app.use("/api/compare", compareRoute);
 app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
 
 //AIAGENT
+app.use("/api/document-cover", require("./routes/documentCover"));
 app.use("/api/files", fileExcel)
 
 app.use("/api", sheetsExcel); 
