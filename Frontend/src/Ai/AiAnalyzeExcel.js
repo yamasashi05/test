@@ -451,6 +451,8 @@ const LeadGroupReviewPage = () => {
 
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
 
+  const [showCoverModal, setShowCoverModal] = useState(false);
+
   // ===== ADJ (dropdown accounts from Input sheet) =====
   const [adjAccounts, setAdjAccounts] = useState([]);
   const [adjAccountsLoading, setAdjAccountsLoading] = useState(false);
@@ -703,6 +705,168 @@ const AddMultipleNotesModal = ({ open, onClose, sumLeadRows, onSubmit, loading }
   );
 };
 
+const DocumentCoverModal = ({ open, onClose, fileId, getAuthHeader, api }) => {
+  const [loading, setLoading] = useState(false);
+  const [smeCompanies, setSmeCompanies] = useState([]);
+  
+  const [formData, setFormData] = useState({
+    sme_company_id: "",
+    financial_year: "2569",
+    auditor_name: "",
+    auditor_license: "",
+    report_date: ""
+  });
+
+  // โหลดรายชื่อ SME Company และข้อมูลที่เคยบันทึกไว้
+  useEffect(() => {
+    if (!open || !fileId) return;
+    
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        // 1. โหลดรายชื่อบริษัทเรา
+        const smeRes = await api.get("/sme_company", { headers: getAuthHeader() });
+        setSmeCompanies(smeRes.data || []);
+
+        // 2. โหลดข้อมูล Setting ของไฟล์นี้ (ถ้ามี)
+        const configRes = await api.get(`/document-cover/${fileId}`, { headers: getAuthHeader() });
+        if (configRes.data && configRes.data.data) {
+          setFormData(configRes.data.data);
+        } else {
+          // ถ้าไม่มี ให้เคลียร์ฟอร์ม
+          setFormData({
+            sme_company_id: "",
+            financial_year: "2567",
+            auditor_name: "",
+            auditor_license: "",
+            report_date: new Date().toISOString().split('T')[0] // วันที่ปัจจุบัน
+          });
+        }
+      } catch (err) {
+        console.error("Fetch cover config error:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [open, fileId]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSave = async () => {
+    if (!formData.sme_company_id) {
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัทสำนักงานบัญชี", "warning");
+    }
+
+    try {
+      setLoading(true);
+      // สมมติว่าสร้าง Endpoint POST/PUT /api/document-cover/:fileId ไว้แล้ว
+      await api.post(`/document-cover/${fileId}`, formData, { headers: getAuthHeader() });
+      Swal.fire("สำเร็จ", "บันทึกข้อมูลหน้าปกรายงานแล้ว", "success");
+      onClose();
+    } catch (err) {
+      console.error(err);
+      Swal.fire("ผิดพลาด", "ไม่สามารถบันทึกข้อมูลได้", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open) return null;
+
+  // หาข้อมูลบริษัทที่เลือกเพื่อแสดง Preview
+  const selectedSme = smeCompanies.find(c => String(c.id) === String(formData.sme_company_id));
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 100000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ width: "min(700px, 96vw)", background: "#fff", borderRadius: 14, display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(0,0,0,0.18)", overflow: "hidden" }}>
+        
+        {/* Header */}
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid #eee", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#f8fafc" }}>
+          <div style={{ fontSize: 18, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+            <span>📑</span> ตั้งค่าหน้าปกรายงานและผู้สอบบัญชี
+          </div>
+          <button onClick={onClose} style={{ border: "none", background: "transparent", fontSize: 20, cursor: "pointer", color: "#6b7280" }}>✕</button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: "20px", flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 20 }}>
+          
+          {/* ส่วนเลือกบริษัทเรา (SME Company) */}
+          <div>
+            <label style={{ display: "block", fontSize: 14, fontWeight: 700, marginBottom: 8 }}>🏢 เลือกบริษัทสำนักงานบัญชี (Header)</label>
+            <select 
+              name="sme_company_id" 
+              value={formData.sme_company_id} 
+              onChange={handleChange}
+              style={{ width: "100%", padding: "10px", borderRadius: 8, border: "1px solid #d1d5db", outline: "none" }}
+            >
+              <option value="">-- กรุณาเลือกบริษัท --</option>
+              {smeCompanies.map(c => (
+                <option key={c.id} value={c.id}>{c.company_name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Preview Header เหมือนในรูป PDF */}
+          {selectedSme && (
+            <div style={{ padding: "16px", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, display: "flex", gap: 16, alignItems: "center" }}>
+              {/* รูปโลโก้ (จำลอง) */}
+              <div style={{ width: 70, height: 70, borderRadius: "50%", background: "#ef4444", border: "4px solid #1e3a8a", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontSize: 30 }}>
+                ⚖️
+              </div>
+              <div style={{ fontFamily: "'Sarabun', sans-serif", color: "#334155" }}>
+                <div style={{ fontSize: 18, fontWeight: "bold", color: "#000" }}>{selectedSme.company_name}</div>
+                <div style={{ fontSize: 14 }}>{selectedSme.address}</div>
+                <div style={{ fontSize: 14 }}>โทร. {selectedSme.tel || '-'} Email: {selectedSme.email || '-'}</div>
+              </div>
+            </div>
+          )}
+
+          {/* ส่วนข้อมูลผู้สอบบัญชี */}
+          <div style={{ background: "#f1f5f9", padding: 16, borderRadius: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: "#0f172a" }}>✍️ ข้อมูลผู้สอบบัญชี (สำหรับหน้า 2-4)</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+              <div>
+                <label style={{ display: "block", fontSize: 13, marginBottom: 6 }}>ปีงบการเงิน</label>
+                <input name="financial_year" value={formData.financial_year} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: 13, marginBottom: 6 }}>วันที่ออกรายงาน</label>
+                <input type="date" name="report_date" value={formData.report_date} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
+              </div>
+              <div style={{ gridColumn: "span 2" }}>
+                <label style={{ display: "block", fontSize: 13, marginBottom: 6 }}>ชื่อผู้สอบบัญชีรับอนุญาต (เช่น นางสาวนพมาศ สหเกียรติมนตรี)</label>
+                <input name="auditor_name" value={formData.auditor_name} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
+              </div>
+              <div style={{ gridColumn: "span 2" }}>
+                <label style={{ display: "block", fontSize: 13, marginBottom: 6 }}>เลขทะเบียน (เช่น เลขทะเบียน 6399)</label>
+                <input name="auditor_license" value={formData.auditor_license} onChange={handleChange} style={{ width: "100%", padding: "8px", borderRadius: 6, border: "1px solid #cbd5e1" }} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: "16px 20px", borderTop: "1px solid #eee", display: "flex", justifyContent: "flex-end", gap: 10, background: "#f8fafc" }}>
+          <button onClick={onClose} style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontWeight: 600 }}>ยกเลิก</button>
+          <button 
+            onClick={handleSave} 
+            disabled={loading}
+            style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#2563eb", color: "#fff", cursor: "pointer", fontWeight: 600 }}
+          >
+            {loading ? "กำลังบันทึก..." : "💾 บันทึกการตั้งค่า"}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+};
 // ==========================================
 // Modal สำหรับจัดการและแก้ไขหมายเหตุประกอบงบ
 // ==========================================
@@ -744,11 +908,16 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
   };
 
   const handleEditClick = (note) => {
-    // แปลง JSON ให้เป็น String สวยๆ สำหรับแก้ไขใน Textarea (ถ้าผู้ใช้ต้องการแก้โครงสร้างตารางด้วยมือ)
+    // แปลงข้อมูลจาก DB ให้เป็น Object ทันที
+    let parsedHeaders = [];
+    let parsedRows = [];
+    try { parsedHeaders = typeof note.table_headers === 'string' ? JSON.parse(note.table_headers || "[]") : (note.table_headers || []); } catch(e){}
+    try { parsedRows = typeof note.table_rows === 'string' ? JSON.parse(note.table_rows || "[]") : (note.table_rows || []); } catch(e){}
+
     setEditingNote({ 
       ...note,
-      table_headers_str: typeof note.table_headers === 'object' ? JSON.stringify(note.table_headers, null, 2) : note.table_headers,
-      table_rows_str: typeof note.table_rows === 'object' ? JSON.stringify(note.table_rows, null, 2) : note.table_rows
+      table_headers: parsedHeaders,
+      table_rows: parsedRows
     });
   };
 
@@ -761,16 +930,66 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     setEditingNote((prev) => ({ ...prev, [name]: value }));
   };
 
+  // --- ฟังก์ชันสำหรับจัดการตาราง (CRUD Headers & Rows) ---
+
+  const handleHeaderChange = (index, value) => {
+    const newHeaders = [...(editingNote.table_headers || [])];
+    newHeaders[index] = value;
+    setEditingNote({ ...editingNote, table_headers: newHeaders });
+  };
+
+  const addHeader = () => {
+    const currentHeaders = editingNote.table_headers || [];
+    setEditingNote({ ...editingNote, table_headers: [...currentHeaders, `คอลัมน์ ${currentHeaders.length + 1}`] });
+  };
+
+  const removeHeader = (index) => {
+    const newHeaders = (editingNote.table_headers || []).filter((_, i) => i !== index);
+    const newRows = (editingNote.table_rows || []).map(row => {
+      const newValues = [...(row.values || [])];
+      if (index > 0) newValues.splice(index - 1, 1);
+      return { ...row, values: newValues };
+    });
+    setEditingNote({ ...editingNote, table_headers: newHeaders, table_rows: newRows });
+  };
+
+  const handleRowChange = (rowIndex, field, value, valIndex = null) => {
+    const newRows = [...(editingNote.table_rows || [])];
+    if (field === 'label') newRows[rowIndex].label = value;
+    if (field === 'is_total_row') newRows[rowIndex].is_total_row = value;
+    if (field === 'value') {
+      const newVals = [...(newRows[rowIndex].values || [])];
+      newVals[valIndex] = value === '' ? null : Number(value);
+      newRows[rowIndex].values = newVals;
+    }
+    setEditingNote({ ...editingNote, table_rows: newRows });
+  };
+
+  const addRow = () => {
+    const valCount = Math.max(0, (editingNote.table_headers?.length || 1) - 1);
+    const newRows = [...(editingNote.table_rows || []), { label: '', values: Array(valCount).fill(null), is_total_row: false }];
+    setEditingNote({ ...editingNote, table_rows: newRows });
+  };
+
+  const removeRow = (rowIndex) => {
+    const newRows = (editingNote.table_rows || []).filter((_, i) => i !== rowIndex);
+    setEditingNote({ ...editingNote, table_rows: newRows });
+  };
+
+  const moveRow = (index, direction) => {
+    const newRows = [...(editingNote.table_rows || [])];
+    if (index + direction < 0 || index + direction >= newRows.length) return;
+    const temp = newRows[index];
+    newRows[index] = newRows[index + direction];
+    newRows[index + direction] = temp;
+    setEditingNote({ ...editingNote, table_rows: newRows });
+  };
+
+  // --------------------------------------------------------
+
   const handleSave = async () => {
     try {
       setSaveLoading(true);
-      
-      // แปลง String กลับเป็น JSON ก่อนส่ง
-      let parsedHeaders = [];
-      let parsedRows = [];
-      try { parsedHeaders = JSON.parse(editingNote.table_headers_str || "[]"); } catch(e){}
-      try { parsedRows = JSON.parse(editingNote.table_rows_str || "[]"); } catch(e){}
-
       await api.put(
         `/note-config/${companyId}/${year}/${fileId}/${editingNote.id}`,
         {
@@ -778,8 +997,8 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
           note_type: editingNote.note_type,
           description_top: editingNote.description_top,
           description_bottom: editingNote.description_bottom,
-          table_headers: parsedHeaders,
-          table_rows: parsedRows,
+          table_headers: editingNote.table_headers,
+          table_rows: editingNote.table_rows,
         },
         { headers: getAuthHeader() }
       );
@@ -795,16 +1014,14 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     }
   };
 
-  // Helper สำหรับ Format ตัวเลขทางบัญชี
   const formatAccountingNumber = (num) => {
-    if (num === null || num === undefined || num === '') return ''; // ซ่อนค่าว่างหรือ null
+    if (num === null || num === undefined || num === '') return ''; 
     const n = Number(num);
     if (isNaN(n)) return num;
     if (n === 0) return '-';
     return n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  // ฟังก์ชันวาดหน้าตาหมายเหตุเหมือน PDF
   const renderNotePreview = (note) => {
     let headers = note.table_headers || [];
     let rows = note.table_rows || [];
@@ -817,24 +1034,22 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         background: "#fff", 
         border: "1px solid #e5e7eb", 
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05)",
-        fontFamily: "'Sarabun', 'TH Sarabun New', sans-serif", // ใช้ฟอนต์สารบรรณถ้ามี
+        fontFamily: "'Sarabun', 'TH Sarabun New', sans-serif", 
         color: "#000",
         marginBottom: 20
       }}>
-        {/* หัวหมายเหตุ */}
         <div style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "12px", display: "flex", gap: "8px" }}>
+          {/* แสดง note_number จากฐานข้อมูลโดยตรง */}
           <span>{note.note_number}.</span>
           <span>{note.note_title}</span>
         </div>
 
-        {/* คำอธิบายบนตาราง */}
         {note.description_top && (
           <div style={{ marginBottom: "12px", textIndent: "40px", fontSize: "15px", whiteSpace: "pre-line", lineHeight: "1.6" }}>
             {note.description_top}
           </div>
         )}
 
-        {/* ส่วนแสดงตารางสำหรับ STANDARD และ COMPLEX */}
         {(note.note_type === 'STANDARD_TABLE' || note.note_type === 'COMPLEX_TABLE') && headers.length > 0 && (
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px", marginTop: "16px", marginBottom: "16px" }}>
             <thead>
@@ -859,7 +1074,7 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
                   <tr key={rIdx}>
                     <td style={{ 
                       padding: "6px 8px", 
-                      whiteSpace: "pre-wrap", // รักษาช่องว่างด้านหน้าสำหรับ Sub-item
+                      whiteSpace: "pre-wrap", 
                       fontWeight: r.is_total_row ? "bold" : "normal"
                     }}>
                       {r.label}
@@ -882,7 +1097,6 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
           </table>
         )}
 
-        {/* คำอธิบายล่างตาราง */}
         {note.description_bottom && (
           <div style={{ marginTop: "12px", textIndent: "40px", fontSize: "15px", whiteSpace: "pre-line", lineHeight: "1.6" }}>
             {note.description_bottom}
@@ -901,7 +1115,7 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
       backdropFilter: "blur(4px)"
     }}>
       <div style={{
-        width: "min(1000px, 96vw)", height: "90vh", background: "#f3f4f6",
+        width: "min(1200px, 98vw)", height: "92vh", background: "#f3f4f6",
         borderRadius: 14, display: "flex", flexDirection: "column",
         boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", overflow: "hidden"
       }}>
@@ -948,19 +1162,106 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
 
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 6 }}>คำอธิบายส่วนบน (Description Top)</label>
-                  <textarea name="description_top" value={editingNote.description_top || ""} onChange={handleChange} rows={3} style={{ width: "100%", padding: "10px 12px", border: "1px solid #d1d5db", borderRadius: 6, resize: "vertical", outline: "none", fontFamily: "inherit" }} />
+                  <textarea name="description_top" value={editingNote.description_top || ""} onChange={handleChange} rows={2} style={{ width: "100%", padding: "10px 12px", border: "1px solid #d1d5db", borderRadius: 6, resize: "vertical", outline: "none", fontFamily: "inherit" }} />
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                  <div>
-                    <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 6 }}>ข้อมูลหัวตาราง (JSON Array)</label>
-                    <textarea name="table_headers_str" value={editingNote.table_headers_str || ""} onChange={handleChange} rows={6} style={{ width: "100%", padding: "10px 12px", border: "1px solid #d1d5db", borderRadius: 6, resize: "vertical", fontFamily: "monospace", fontSize: 12, background: "#f9fafb" }} />
+                {/* --- UI จัดการตาราง (ใหม่) --- */}
+                {(editingNote.note_type === 'STANDARD_TABLE' || editingNote.note_type === 'COMPLEX_TABLE') && (
+                  <div style={{ background: "#f8fafc", padding: "16px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ marginBottom: "16px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                        <label style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>🛠️ จัดการโครงสร้างตาราง</label>
+                      </div>
+                      
+                      {/* จัดการคอลัมน์ */}
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "16px", alignItems: "center" }}>
+                        <span style={{ fontSize: 13, color: "#64748b", fontWeight: 600, marginRight: 8 }}>หัวคอลัมน์:</span>
+                        {(editingNote.table_headers || []).map((header, idx) => (
+                          <div key={idx} style={{ display: "flex", alignItems: "center", background: "#fff", border: "1px solid #cbd5e1", borderRadius: "6px", overflow: "hidden" }}>
+                            <input 
+                              value={header} 
+                              onChange={(e) => handleHeaderChange(idx, e.target.value)} 
+                              style={{ width: "100px", border: "none", padding: "6px 10px", fontSize: 13, outline: "none" }}
+                              placeholder={`คอลัมน์ ${idx+1}`}
+                            />
+                            <button onClick={() => removeHeader(idx)} title="ลบคอลัมน์" style={{ background: "#fee2e2", color: "#ef4444", border: "none", borderLeft: "1px solid #cbd5e1", padding: "6px 10px", cursor: "pointer", fontSize: 13 }}>✕</button>
+                          </div>
+                        ))}
+                        <button onClick={addHeader} style={{ background: "#e2e8f0", border: "none", padding: "6px 12px", borderRadius: "6px", cursor: "pointer", fontSize: 13, fontWeight: 600, color: "#334155" }}>+ เพิ่มคอลัมน์</button>
+                      </div>
+
+                      {/* จัดการแถว (Data Grid) */}
+                      <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: "8px", background: "#fff" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                          <thead>
+                            <tr style={{ background: "#f1f5f9", borderBottom: "1px solid #cbd5e1" }}>
+                              <th style={{ padding: "10px", textAlign: "center", width: "40px", color: "#64748b" }}>จัดเรียง</th>
+                              <th style={{ padding: "10px", textAlign: "left", color: "#334155" }}>{editingNote.table_headers?.[0] || 'รายการ'} (Label)</th>
+                              {(editingNote.table_headers || []).slice(1).map((h, i) => (
+                                <th key={i} style={{ padding: "10px", textAlign: "right", color: "#334155" }}>{h || `ค่าที่ ${i+1}`}</th>
+                              ))}
+                              <th style={{ padding: "10px", textAlign: "center", width: "80px", color: "#334155" }}>ยอดรวม?</th>
+                              <th style={{ padding: "10px", textAlign: "center", width: "60px" }}>ลบ</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(editingNote.table_rows || []).map((row, rIdx) => (
+                              <tr key={rIdx} style={{ borderBottom: "1px solid #e2e8f0", background: row.is_total_row ? "#f8fafc" : "#fff" }}>
+                                {/* ปุ่มเลื่อนแถว */}
+                                <td style={{ padding: "8px", textAlign: "center" }}>
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                    <button onClick={() => moveRow(rIdx, -1)} disabled={rIdx === 0} style={{ background: "transparent", border: "none", cursor: rIdx === 0 ? "default" : "pointer", color: rIdx === 0 ? "#cbd5e1" : "#64748b", fontSize: 10 }}>▲</button>
+                                    <button onClick={() => moveRow(rIdx, 1)} disabled={rIdx === (editingNote.table_rows.length - 1)} style={{ background: "transparent", border: "none", cursor: rIdx === (editingNote.table_rows.length - 1) ? "default" : "pointer", color: rIdx === (editingNote.table_rows.length - 1) ? "#cbd5e1" : "#64748b", fontSize: 10 }}>▼</button>
+                                  </div>
+                                </td>
+                                {/* Label */}
+                                <td style={{ padding: "8px" }}>
+                                  <input 
+                                    value={row.label} 
+                                    onChange={(e) => handleRowChange(rIdx, 'label', e.target.value)}
+                                    placeholder="ชื่อรายการ"
+                                    style={{ width: "100%", padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "4px", outline: "none", fontWeight: row.is_total_row ? "bold" : "normal" }}
+                                  />
+                                </td>
+                                {/* Values */}
+                                {(editingNote.table_headers || []).slice(1).map((_, vIdx) => (
+                                  <td key={vIdx} style={{ padding: "8px" }}>
+                                    <input 
+                                      type="number"
+                                      value={row.values?.[vIdx] ?? ''} 
+                                      onChange={(e) => handleRowChange(rIdx, 'value', e.target.value, vIdx)}
+                                      placeholder="0.00"
+                                      style={{ width: "100%", minWidth: "80px", padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "4px", outline: "none", textAlign: "right", fontWeight: row.is_total_row ? "bold" : "normal" }}
+                                    />
+                                  </td>
+                                ))}
+                                {/* Checkbox ยอดรวม */}
+                                <td style={{ padding: "8px", textAlign: "center" }}>
+                                  <input 
+                                    type="checkbox" 
+                                    checked={row.is_total_row || false} 
+                                    onChange={(e) => handleRowChange(rIdx, 'is_total_row', e.target.checked)}
+                                    style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                                  />
+                                </td>
+                                {/* ปุ่มลบแถว */}
+                                <td style={{ padding: "8px", textAlign: "center" }}>
+                                  <button onClick={() => removeRow(rIdx)} style={{ background: "transparent", color: "#ef4444", border: "none", cursor: "pointer", fontSize: 16 }} title="ลบแถวนี้">🗑️</button>
+                                </td>
+                              </tr>
+                            ))}
+                            {/* ปุ่มเพิ่มแถว */}
+                            <tr>
+                              <td colSpan={(editingNote.table_headers?.length || 1) + 3} style={{ padding: "10px", textAlign: "center", background: "#f8fafc" }}>
+                                <button onClick={addRow} style={{ background: "#2563eb", color: "#fff", border: "none", padding: "6px 16px", borderRadius: "6px", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>+ เพิ่มแถวใหม่</button>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 6 }}>ข้อมูลแถวตาราง (JSON Array)</label>
-                    <textarea name="table_rows_str" value={editingNote.table_rows_str || ""} onChange={handleChange} rows={6} style={{ width: "100%", padding: "10px 12px", border: "1px solid #d1d5db", borderRadius: 6, resize: "vertical", fontFamily: "monospace", fontSize: 12, background: "#f9fafb" }} />
-                  </div>
-                </div>
+                )}
 
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#374151", marginBottom: 6 }}>คำอธิบายส่วนล่าง (Description Bottom)</label>
@@ -983,8 +1284,6 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
               ) : (
                 notes.map((note) => (
                   <div key={note.id} style={{ position: "relative" }}>
-                    
-                    {/* ปุ่มลอยแก้ไขที่มุมขวาบนของกระดาษ */}
                     <div style={{ position: "absolute", top: 10, right: 10, zIndex: 10 }}>
                       <button 
                         onClick={() => handleEditClick(note)}
@@ -994,10 +1293,7 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
                         ✏️ แก้ไข
                       </button>
                     </div>
-
-                    {/* แสดงผลกระดาษจริง */}
                     {renderNotePreview(note)}
-                    
                   </div>
                 ))
               )}
@@ -1045,6 +1341,10 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     if (!activeSheetId) return null;
     return sheets.find((s) => Number(s.id) === Number(activeSheetId)) || null;
   }, [sheets, activeSheetId]);
+
+  const isInputSheet = useMemo(() => {
+    return String(activeSheet?.sheet_name || "").toUpperCase() === "INPUT";
+  }, [activeSheet]);
 
   const isLeadSheet = useMemo(() => {
     return String(activeSheet?.sheet_name || "").toUpperCase() === "LEAD";
@@ -1167,48 +1467,127 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     }
   };
 
-  const handlePrintFinancialPDF = async () => {
+const handlePrintFinancialPDF = async () => {
     if (!activeSheetId)
       return Swal.fire("แจ้งเตือน", "กรุณาเลือกชีทก่อน", "warning");
+      
+    // ตรวจสอบว่ามีข้อมูลบริษัทและไฟล์หรือไม่ (จำเป็นสำหรับการดึงหมายเหตุ)
+    if (!selectedCompanyId || !selectedFileId) {
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกบริษัทและไฟล์ก่อนพิมพ์", "warning");
+    }
 
     try {
       setLoading(true);
 
-      // 1. ดึงข้อมูล
+      // 1. ดึงข้อมูลงบการเงิน
       const res = await api.get(
         `note-config/financial-statement/sheet/${activeSheetId}`,
         { headers: getAuthHeader() },
       );
 
-      // 🛑 DEBUG: ดูว่าข้อมูลหน้าตาเป็นยังไงแน่ (กด F12 ดูใน Console)
-      console.log("🔥 API RESPONSE:", res);
-      console.log("🔥 DATA OBJECT:", res.data);
+      console.log("ข้อมูลที่ดึงมาจาก API:", res.data);
 
       if (!res.data)
         return Swal.fire("ผิดพลาด", "ไม่พบข้อมูลสำหรับสร้าง PDF", "error");
 
       const originalData = res.data;
 
-      // ป้องกันกรณีไม่มี key เหล่านี้ ให้ใส่เป็น array ว่างไว้ก่อน
-      const assets = originalData.assets || originalData.Assets || [];
-      const liabilities =
-        originalData.liabilities || originalData.Liabilities || [];
-      const equity = originalData.equity || originalData.Equity || [];
+      // 🟢 1.0 เพิ่มการดึงหมายเหตุ (Notes) จาก Backend
+      let financialNotes = [];
+      try {
+        const year = 2569; // ปรับให้ตรงกับ State ปีของคุณ
+        const noteRes = await api.get(
+          `/note-config/pdf-notes/${selectedCompanyId}/${year}/${selectedFileId}`,
+          { headers: getAuthHeader() }
+        );
 
-      // เช็คว่าถ้าไม่มีข้อมูลเลย ให้แจ้งเตือน
+        console.log("หมายเหตุที่ดึงมาจาก API:", noteRes.data);
+        
+        if (noteRes.data && noteRes.data.status === "success") {
+          financialNotes = noteRes.data.data;
+        }
+      } catch (noteErr) {
+        console.warn("ไม่สามารถดึงข้อมูลหมายเหตุได้:", noteErr);
+      }
+
+      // 🟢 1.1 ดึงข้อมูลตั้งค่าหน้าปกรายงานและผู้สอบบัญชี
+      let documentCoverData = null;
+      let smeCompanyData = null;
+      try {
+        // ดึง Setting ของไฟล์นี้
+        const coverRes = await api.get(`/document-cover/${selectedFileId}`, {
+          headers: getAuthHeader()
+        });
+
+        console.log("ข้อมูลหน้าปกที่ดึงมาจาก API:", coverRes.data);
+
+        if (coverRes.data && coverRes.data.data) {
+          documentCoverData = coverRes.data.data;
+
+          // 🟢 1.2 ถ้ามีข้อมูลหน้าปก ให้ดึงข้อมูลที่อยู่ของสำนักงานบัญชี (SME Company) มาด้วย
+          if (documentCoverData.sme_company_id) {
+            const smeRes = await api.get("/sme_company", { headers: getAuthHeader() });
+            const smeList = smeRes.data || [];
+            // หาบริษัทที่ตรงกับ ID ที่บันทึกไว้
+            smeCompanyData = smeList.find(c => String(c.id) === String(documentCoverData.sme_company_id));
+          }
+        }
+      } catch (coverErr) {
+        console.warn("ไม่สามารถดึงข้อมูลหน้าปกรายงานได้:", coverErr);
+      }
+
+      // 🟢 1.3 เตรียม Array รองรับ 5 หมวดหมู่หลักตามหลักบัญชี
+      let assets = [];
+      let liabilities = [];
+      let equity = [];
+      let revenues = [];
+      let expenses = [];
+
+      // เช็คโครงสร้าง display.rows
+      if (originalData.display && Array.isArray(originalData.display.rows)) {
+        originalData.display.rows.forEach((row) => {
+          if (row.type === "group_row") {
+            const mappedItem = {
+              ...row,
+              name: row.label_th || row.name, 
+              items: row.items || [],
+            };
+
+            const mainCat = row.main_category_th || row.category || "";
+
+            if (mainCat.includes("สินทรัพย์") || mainCat.includes("Assets")) {
+              assets.push(mappedItem);
+            } else if (mainCat.includes("หนี้สิน") || mainCat.includes("Liabilities")) {
+              liabilities.push(mappedItem);
+            } else if (mainCat.includes("ส่วนของผู้ถือหุ้น") || mainCat.includes("Equity")) {
+              equity.push(mappedItem);
+            } else if (mainCat.includes("รายได้") || mainCat.includes("Revenue")) {
+              revenues.push(mappedItem);
+            } else if (mainCat.includes("ค่าใช้จ่าย") || mainCat.includes("Expense")) {
+              expenses.push(mappedItem);
+            }
+          }
+        });
+      } else {
+        // Fallback โครงสร้างเก่า
+        assets = originalData.assets || originalData.Assets || [];
+        liabilities = originalData.liabilities || originalData.Liabilities || [];
+        equity = originalData.equity || originalData.Equity || [];
+        revenues = originalData.revenues || originalData.Revenues || [];
+        expenses = originalData.expenses || originalData.Expenses || [];
+      }
+
       if (
         assets.length === 0 &&
         liabilities.length === 0 &&
-        equity.length === 0
+        equity.length === 0 &&
+        revenues.length === 0 &&
+        expenses.length === 0
       ) {
         setLoading(false);
-        // อาจจะเป็นเพราะว่า API ส่งมาในรูปแบบอื่น หรือยังไม่ได้ประมวลผล
-        console.warn(
-          "⚠️ ไม่พบ Array: assets, liabilities, หรือ equity ในข้อมูล",
-        );
         return Swal.fire(
           "ไม่พบข้อมูลรายการ",
-          "API ไม่ได้ส่งรายการ Assets/Liabilities/Equity กลับมา \n(ลองกด F12 ดู Console เพื่อเช็คโครงสร้างข้อมูล)",
+          "API ไม่ได้ส่งรายการใดๆ กลับมา \n(ลองกด F12 ดู Console เพื่อเช็คโครงสร้างข้อมูล)",
           "question",
         );
       }
@@ -1217,7 +1596,6 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
       const generateSectionHTML = (title, items, sectionKey) => {
         if (!items || items.length === 0) return "";
 
-        // เรียงลำดับตาม code (A1, A1.1...)
         const sortedItems = [...items].sort((a, b) =>
           (a.code || "").localeCompare(b.code || ""),
         );
@@ -1230,12 +1608,17 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
             const code = item.code || item.account_code || "-";
             const name = item.name || item.account_name || "ไม่มีชื่อ";
 
+            const subItemsCount =
+              item.items && item.items.length > 0
+                ? `<span style="font-size: 11px; color: #888;">(มี ${item.items.length} รายการย่อย)</span>`
+                : "";
+
             return `
             <div style="display: flex; align-items: center; padding: 4px 0; border-bottom: 1px solid #f3f4f6;">
               <input type="checkbox" id="${uniqueId}" class="swal-item-checkbox" data-section="${sectionKey}" data-idx="${idx}" checked style="width: 18px; height: 18px; cursor: pointer; margin-right: 10px;">
               <label for="${uniqueId}" style="cursor: pointer; width: 100%; text-align: left; font-size: 13px;">
                 <strong style="color: #2563eb; display: inline-block; min-width: 40px;">${code}</strong>
-                <span>${name}</span>
+                <span>${name}</span> ${subItemsCount}
               </label>
             </div>
           `;
@@ -1245,15 +1628,24 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         return html;
       };
 
-      // 2. สร้าง HTML
+      // 2. สร้าง HTML แสดงผล 5 หมวดหลัก (เพิ่มส่วนแจ้งเตือนหมายเหตุ)
+      const noteNotice = financialNotes.length > 0 
+        ? `<div style="background: #e0f2fe; color: #0369a1; padding: 8px; border-radius: 6px; font-size: 13px; margin-bottom: 10px;">
+             📝 พบหมายเหตุประกอบงบจำนวน ${financialNotes.length} รายการ จะถูกแนบท้าย PDF อัตโนมัติ
+           </div>`
+        : '';
+
       const htmlContent = `
         <div style="text-align: left; max-height: 400px; overflow-y: auto; padding-right: 5px;">
+          ${noteNotice}
           <div style="font-size: 12px; color: #6b7280; margin-bottom: 10px;">
             ติ๊ก ☑ เพื่อเลือกรายการที่จะแสดงใน PDF
           </div>
           ${generateSectionHTML("💰 สินทรัพย์ (Assets)", assets, "assets")}
           ${generateSectionHTML("📉 หนี้สิน (Liabilities)", liabilities, "liabilities")}
           ${generateSectionHTML("📊 ส่วนของผู้ถือหุ้น (Equity)", equity, "equity")}
+          ${generateSectionHTML("📈 รายได้ (Revenues)", revenues, "revenues")}
+          ${generateSectionHTML("📉 ค่าใช้จ่าย (Expenses)", expenses, "expenses")}
         </div>
       `;
 
@@ -1269,25 +1661,24 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         preConfirm: () => {
           const checkboxes = document.querySelectorAll(".swal-item-checkbox");
 
-          // ใช้ fallback ไปหา originalData.Assets (ตัวใหญ่) เผื่อไว้
-          const srcAssets = originalData.assets || originalData.Assets || [];
-          const srcLiabilities =
-            originalData.liabilities || originalData.Liabilities || [];
-          const srcEquity = originalData.equity || originalData.Equity || [];
-
-          const selection = { assets: [], liabilities: [], equity: [] };
+          const selection = {
+            assets: [],
+            liabilities: [],
+            equity: [],
+            revenues: [],
+            expenses: [],
+          };
 
           checkboxes.forEach((chk) => {
             if (chk.checked) {
               const section = chk.getAttribute("data-section");
               const idx = parseInt(chk.getAttribute("data-idx"));
 
-              if (section === "assets" && srcAssets[idx])
-                selection.assets.push(srcAssets[idx]);
-              if (section === "liabilities" && srcLiabilities[idx])
-                selection.liabilities.push(srcLiabilities[idx]);
-              if (section === "equity" && srcEquity[idx])
-                selection.equity.push(srcEquity[idx]);
+              if (section === "assets" && assets[idx]) selection.assets.push(assets[idx]);
+              if (section === "liabilities" && liabilities[idx]) selection.liabilities.push(liabilities[idx]);
+              if (section === "equity" && equity[idx]) selection.equity.push(equity[idx]);
+              if (section === "revenues" && revenues[idx]) selection.revenues.push(revenues[idx]);
+              if (section === "expenses" && expenses[idx]) selection.expenses.push(expenses[idx]);
             }
           });
           return selection;
@@ -1305,16 +1696,34 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         assets: result.value.assets,
         liabilities: result.value.liabilities,
         equity: result.value.equity,
-        // ถ้า key เดิมเป็นตัวใหญ่ ต้อง map กลับให้ถูกต้องด้วย (แล้วแต่ Backend PDF รับค่าอะไร)
+        revenues: result.value.revenues,
+        expenses: result.value.expenses,
         Assets: result.value.assets,
         Liabilities: result.value.liabilities,
         Equity: result.value.equity,
+        Revenues: result.value.revenues,
+        Expenses: result.value.expenses,
+        // 🟢 ส่งข้อมูลทั้งหมดเข้าไปให้ฟังก์ชัน Gen PDF
+        financial_notes: financialNotes,
+        document_cover: documentCoverData, // ข้อมูลหน้าปกผู้สอบบัญชี
+        sme_company: smeCompanyData        // ข้อมูลบริษัทสำนักงานบัญชีแบบเต็ม (ชื่อ, ที่อยู่, เบอร์โทร)
       };
+
+      // 🟢 นำข้อมูลผู้สอบไปทับไว้ใน meta ด้วย (เผื่อฟังก์ชัน PDF เรียกใช้จาก meta)
+      if (documentCoverData) {
+        filteredData.meta = {
+          ...filteredData.meta,
+          auditor_name: documentCoverData.auditor_name,
+          auditor_license: documentCoverData.auditor_license,
+          report_date: documentCoverData.report_date || filteredData.meta?.report_date,
+          financial_year: documentCoverData.financial_year
+        };
+      }
 
       // 5. Generate PDF
       const blob = await generateBalanceSheetPDF(
         filteredData,
-        filteredData?.meta?.company_name,
+        filteredData?.meta?.company_name || "Financial Statement",
         { mode: "preview" },
       );
 
@@ -1835,7 +2244,7 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
 
       // 6) ส่งไปยัง API ใหม่ (Webhook-test)
       const resp = await fetch(
-        "hhttp://localhost:5678/webhook/e993e7f5-6f72-4c30-9f10-314091ada819",
+        "http://localhost:5678/webhook/e993e7f5-6f72-4c30-9f10-314091ada819",
         {
           method: "POST",
           headers: {
@@ -2332,21 +2741,39 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     setCellDraft("");
   };
 
-  const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
-    const valueParsed = parseUserValue(cellDraft);
+const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
+    // 1. ดูค่าที่รับเข้ามาตอนเรียกฟังก์ชัน และค่า draft ปัจจุบัน
+    console.log("🔥 [commitCellDraft] START", { sheetId, row_index, col_name });
+    console.log("👉 [commitCellDraft] cellDraft (ก่อน parse):", cellDraft);
 
+    const valueParsed = parseUserValue(cellDraft);
     const k = getCellKey(row_index, col_name);
+
+    // 2. ดูค่าที่ผ่านการ Parse แล้ว และ Key ที่ใช้เก็บ
+    console.log("👉 [commitCellDraft] valueParsed (หลัง parse):", valueParsed);
+    console.log("👉 [commitCellDraft] Cell Key (k):", k);
+
     setDirtyCells((prev) => ({
       ...prev,
       [k]: { row_index, col_name, value: valueParsed },
     }));
 
     try {
-      await api.patch(
+      const payload = { updates: { [col_name]: valueParsed } };
+      
+      // 3. ดู Payload ที่จะยิงไปให้ Backend
+      console.log("🚀 [commitCellDraft] Sending API PATCH...");
+      console.log("   URL:", `/sheets/${sheetId}/rows/${row_index}/cells`);
+      console.log("   Payload:", payload);
+
+      const res = await api.patch(
         `/sheets/${sheetId}/rows/${row_index}/cells`,
-        { updates: { [col_name]: valueParsed } },
+        payload,
         { headers: getAuthHeader() },
       );
+
+      // 4. ดู Response ที่ตอบกลับมาจาก Backend
+      console.log("✅ [commitCellDraft] API Success! Response:", res);
 
       setDirtyCells((prev) => {
         const cp = { ...prev };
@@ -2354,11 +2781,15 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         return cp;
       });
 
+      console.log("🔄 [commitCellDraft] Refetching sheet rows...");
       await fetchSheetRows(sheetId, page, rowsLimit);
+
     } catch (err) {
-      console.error(err);
+      // 5. ดู Error กรณีที่ยิงไม่ผ่าน
+      console.error("❌ [commitCellDraft] API Error:", err);
       setError("บันทึก cell ไม่สำเร็จ");
     } finally {
+      console.log("🏁 [commitCellDraft] FINALLY - Calling cancelEditCell()");
       cancelEditCell();
     }
   };
@@ -3394,7 +3825,9 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
                     flexWrap: "wrap",
                   }}
                 >
-                  <button
+                  {isInputSheet && (
+                    <>
+                     <button
                     type="button"
                     style={{
                       ...btnPrimary,
@@ -3407,8 +3840,24 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
                     {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
                   </button>
 
+                    </>
+                  )}
+                 
                   {isLeadSheet && (
                     <>
+                     <button
+                    type="button"
+                    style={{
+                      ...btnPrimary,
+                      background: "#1a1d23",
+                      borderColor: "#1a1d23",
+                    }}
+                    disabled={!activeSheetId || sendingSheet}
+                    onClick={sendActiveSheetToProcess}
+                  >
+                    {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
+                  </button>
+
                       <input
                         type="file"
                         accept=".xlsx,.xls,.xlsm"
@@ -3449,6 +3898,19 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
                   {isSumLeadSheet && (
                     <>
                       {/* ปุ่มใหม่สำหรับเปิด Modal เลือกเพิ่มหลายหมายเหตุ */}
+
+                      <button
+      type="button"
+      style={{
+        ...btnPrimary,
+        background: "#0f766e", // สีเขียวเข้ม
+        borderColor: "#0f766e",
+      }}
+      disabled={!selectedFileId}
+      onClick={() => setShowCoverModal(true)}
+    >
+      📑 ตั้งค่าหน้าปก/ผู้สอบบัญชี
+    </button>
                       <button
                         type="button"
                         style={{
@@ -4191,6 +4653,14 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
         companyId={selectedCompanyId}
         fileId={selectedFileId}
         year={currentFinancialYear}
+        getAuthHeader={getAuthHeader}
+        api={api}
+      />
+
+      <DocumentCoverModal 
+        open={showCoverModal}
+        onClose={() => setShowCoverModal(false)}
+        fileId={selectedFileId}
         getAuthHeader={getAuthHeader}
         api={api}
       />
