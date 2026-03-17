@@ -702,6 +702,9 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: msg });
 });
 
+const documentCoverRoutes = require("./routes/document-cover");
+app.use("/api/document-cover", documentCoverRoutes);
+
 server.listen(PORT, () => {
   printBanner({ port: PORT, allowOrigins, hasSocket: true });
 });
