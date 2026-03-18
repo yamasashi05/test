@@ -356,6 +356,9 @@ app.use('/api/adj', adjRouter);
 //AILeadreviewqueue
 const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
 
+//Generate Financial Statement
+const generateFinancialStatement = require('./routes/generateFinancialStatement');
+
 //AIAGENT
 const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
@@ -507,10 +510,11 @@ app.use("/api/compare", compareRoute);
 
 //AILeadreviewqueue
 app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
+app.use('/api/generate-financial', generateFinancialStatement);
 
 //AIAGENT
 app.use("/api/files", fileExcel)
-app.use("/api/document-cover", documentCoverRoutes);
+
 
 app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)

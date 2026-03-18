@@ -681,4 +681,109 @@ router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
   }
 });
 
+/* =========================================================
+ * GET: Queue Summary (สำหรับ lock ปุ่ม generate report)
+ * GET /lead-group-review-queue/summary?excel_file_id=X
+ * ======================================================= */
+router.get('/summary', async (req, res) => {
+  const fileId = Number(req.query.excel_file_id);
+  if (!fileId) return res.status(400).json({ error: 'Invalid excel_file_id' });
+
+  try {
+    const [rows] = await pool.query(
+      `
+      SELECT q.status, COUNT(*) AS cnt
+      FROM lead_group_review_queue q
+      JOIN lead_group_batch b ON b.batch_id = q.batch_id
+      JOIN excel_sheets s ON s.id = b.excel_sheet_id
+      WHERE s.file_id = ?
+      GROUP BY q.status
+      `,
+      [fileId]
+    );
+
+    const summary = { pending: 0, edited: 0, rejected: 0, approved: 0, correct: 0, total: 0 };
+    for (const r of rows) {
+      const k = r.status;
+      if (k in summary) summary[k] = Number(r.cnt);
+      summary.total += Number(r.cnt);
+    }
+
+    // can_generate = ไม่มี pending / edited / rejected ค้างอยู่
+    summary.can_generate = summary.pending === 0 && summary.edited === 0 && summary.rejected === 0;
+
+    res.json(summary);
+  } catch (err) {
+    console.error('GET /lead-group-review-queue/summary error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+/* =========================================================
+ * POST: Approve All (approve ทุก pending/edited ในไฟล์)
+ * POST /lead-group-review-queue/approve-all
+ * body: { excel_file_id: X, username: "..." }
+ * ======================================================= */
+router.post('/approve-all', async (req, res) => {
+  const fileId = Number(req.body?.excel_file_id);
+  const username = req.body?.username || 'system';
+  if (!fileId) return res.status(400).json({ error: 'Invalid excel_file_id' });
+
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    // ดึง queue ที่ยังเป็น pending/edited
+    const [queueRows] = await conn.query(
+      `
+      SELECT q.*
+      FROM lead_group_review_queue q
+      JOIN lead_group_batch b ON b.batch_id = q.batch_id
+      JOIN excel_sheets s ON s.id = b.excel_sheet_id
+      WHERE s.file_id = ?
+        AND q.status IN ('pending', 'edited')
+      `,
+      [fileId]
+    );
+
+    let approvedCount = 0;
+    for (const row of queueRows) {
+      const finalGroupCode = row.suggested_group_code || null;
+      const finalGroupName = row.suggested_group_name || null;
+      const finalGroupId   = row.suggested_group_id   || null;
+
+      // update queue → correct
+      await conn.query(
+        `UPDATE lead_group_review_queue
+         SET final_group_id = ?, final_group_code = ?, final_group_name = ?,
+             status = 'correct', reviewed_at = NOW()
+         WHERE queue_id = ?`,
+        [finalGroupId, finalGroupCode, finalGroupName, row.queue_id]
+      );
+
+      // update excel_rows (Lead sheet) ด้วย final group
+      if (row.excel_row_id && (finalGroupCode || finalGroupName)) {
+        await conn.query(
+          `UPDATE excel_rows
+           SET row_data = JSON_SET(row_data, '$."Group"', ?, '$."Group Name"', ?)
+           WHERE id = ?`,
+          [finalGroupCode, finalGroupName, row.excel_row_id]
+        );
+      }
+
+      approvedCount++;
+    }
+
+    await conn.commit();
+    res.json({ message: `Approved ${approvedCount} items`, approved: approvedCount });
+  } catch (err) {
+    console.error('POST /approve-all error:', err);
+    if (conn) await conn.rollback();
+    res.status(500).json({ error: 'Internal server error' });
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
 module.exports = router;

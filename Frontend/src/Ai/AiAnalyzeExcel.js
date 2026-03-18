@@ -21,285 +21,7 @@ const api = axios.create({
 
 const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
 
-const AdjRowModal = ({
-  open,
-  onClose,
-  adjAccountsLoading,
-  adjAccountsError,
-  adjAccountSearch,
-  setAdjAccountSearch,
-  adjAccounts,
-  selectedAdjAccount,
-  setSelectedAdjAccount,
-  onAddRow,
-  rowsLoading,
-  btn,
-  btnPrimary,
-  cellInputStyle,
-}) => {
-  const [openList, setOpenList] = useState(false);
-  const [highlightIndex, setHighlightIndex] = useState(-1);
 
-  const boxRef = useRef(null); // กล่อง input+dropdown
-  const modalRef = useRef(null); // กล่อง modal ทั้งก้อน
-
-  // ✅ คลิกนอก "dropdown" ให้ปิด dropdown
-  useEffect(() => {
-    const onDown = (e) => {
-      if (!boxRef.current) return;
-      if (!boxRef.current.contains(e.target)) {
-        setOpenList(false);
-        setHighlightIndex(-1);
-      }
-    };
-
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, []);
-
-  // ✅ คลิกนอก "modal" ให้ปิด modal (ใช้ capture กัน stopPropagation)
-  useEffect(() => {
-    if (!open) return;
-
-    const onDownOutsideModal = (e) => {
-      if (!modalRef.current) return;
-      if (!modalRef.current.contains(e.target)) {
-        onClose?.();
-      }
-    };
-
-    document.addEventListener("mousedown", onDownOutsideModal, true);
-    return () =>
-      document.removeEventListener("mousedown", onDownOutsideModal, true);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  const q = adjAccountSearch.trim().toLowerCase();
-
-  const filtered = (Array.isArray(adjAccounts) ? adjAccounts : [])
-    .filter((a) => {
-      if (!q) return true;
-
-      const code = String(a.account_code || "").toLowerCase();
-      const name = String(a.account_name || "").toLowerCase();
-
-      // ✅ match แบบ “ขึ้นต้นด้วย”
-      return code.startsWith(q) || name.startsWith(q);
-    })
-    .slice(0, 500);
-
-  const pick = (a) => {
-    setSelectedAdjAccount({
-      account_code: a.account_code,
-      account_name: a.account_name,
-    });
-    setAdjAccountSearch(`${a.account_code} - ${a.account_name}`);
-    setOpenList(false);
-    setHighlightIndex(-1);
-  };
-
-  const clearPick = () => {
-    setSelectedAdjAccount(null);
-    setHighlightIndex(-1);
-  };
-
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.45)",
-        zIndex: 100000,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-      }}
-    >
-      <div
-        ref={modalRef} // ✅ สำคัญ: ผูก ref ที่กรอบ modal
-        style={{
-          width: "min(860px, 96vw)",
-          height: 500,
-          background: "#fff",
-          borderRadius: 14,
-          border: "1px solid #e5e7eb",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.18)",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            padding: "14px 16px",
-            borderBottom: "1px solid #eee",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <div style={{ fontWeight: 800 }}>
-            ➕ เพิ่มแถว ADJ (เลือกจากชีท Input)
-          </div>
-          <button type="button" style={btn} onClick={onClose}>
-            ปิด
-          </button>
-        </div>
-
-        {/* Body */}
-        <div
-          style={{
-            padding: 16,
-            flex: 1,
-            overflowY: "auto",
-          }}
-        >
-          <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 10 }}>
-            พิมพ์ค้นหา code / name แล้วเลือกจากรายการ จากนั้นกด “เพิ่มแถว”
-          </div>
-
-          <div ref={boxRef} style={{ position: "relative" }}>
-            <input
-              value={adjAccountSearch}
-              onChange={(e) => {
-                setAdjAccountSearch(e.target.value);
-                clearPick();
-                setOpenList(true);
-              }}
-              onFocus={() => setOpenList(true)}
-              onClick={() => setOpenList(true)}
-              onKeyDown={(e) => {
-                if (!openList) return;
-
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setHighlightIndex((i) =>
-                    Math.min(i + 1, filtered.length - 1),
-                  );
-                }
-                if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setHighlightIndex((i) => Math.max(i - 1, 0));
-                }
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  const idx = highlightIndex >= 0 ? highlightIndex : 0;
-                  if (filtered[idx]) pick(filtered[idx]);
-                }
-                if (e.key === "Escape") {
-                  setOpenList(false);
-                }
-              }}
-              placeholder={
-                adjAccountsLoading
-                  ? "กำลังโหลด Account..."
-                  : "ค้นหา code / name แล้วเลือกจากรายการ"
-              }
-              style={{ ...cellInputStyle, height: 40 }}
-              disabled={adjAccountsLoading}
-            />
-
-            {openList && !adjAccountsLoading && (
-              <div
-                style={{
-                  position: "absolute",
-                  zIndex: 30000,
-                  left: 0,
-                  right: 0,
-                  background: "#fff",
-                  border: "1px solid #e5e7eb",
-                  borderRadius: 10,
-                  maxHeight: 300,
-                  overflowY: "auto",
-                  marginTop: 6,
-                  boxShadow: "0 14px 30px rgba(0,0,0,0.10)",
-                }}
-              >
-                {filtered.length === 0 ? (
-                  <div style={{ padding: 10, fontSize: 12, color: "#6b7280" }}>
-                    ไม่พบรายการ
-                  </div>
-                ) : (
-                  filtered.map((a, idx) => (
-                    <div
-                      key={`${a.account_code}-${idx}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => pick(a)}
-                      style={{
-                        padding: "10px 12px",
-                        cursor: "pointer",
-                        background:
-                          idx === highlightIndex
-                            ? "rgba(37,99,235,0.08)"
-                            : "#fff",
-                        borderBottom: "1px solid #f3f4f6",
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>
-                        {a.account_code}{" "}
-                        <span style={{ fontWeight: 500, color: "#6b7280" }}>
-                          - {a.account_name}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-
-          {selectedAdjAccount && (
-            <div style={{ marginTop: 10, fontSize: 12, color: "#374151" }}>
-              เลือกแล้ว: <b>{selectedAdjAccount.account_code}</b> -{" "}
-              {selectedAdjAccount.account_name}
-            </div>
-          )}
-
-          {adjAccountsError && (
-            <div style={{ color: "#dc2626", fontSize: 12, marginTop: 10 }}>
-              {adjAccountsError}
-            </div>
-          )}
-        </div>
-        <div
-          style={{
-            padding: "14px 16px",
-            borderTop: "1px solid #eee",
-            display: "flex",
-            justifyContent: "flex-end",
-            gap: 8,
-          }}
-        >
-          <button
-            type="button"
-            style={btn}
-            onClick={() => {
-              setAdjAccountSearch("");
-              setSelectedAdjAccount(null);
-              setOpenList(false);
-              setHighlightIndex(-1);
-            }}
-          >
-            ล้าง
-          </button>
-
-          <button
-            type="button"
-            style={btnPrimary}
-            disabled={!selectedAdjAccount || rowsLoading || adjAccountsLoading}
-            onClick={onAddRow}
-          >
-            {rowsLoading ? "กำลังเพิ่ม..." : "เพิ่มแถว"}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 const sheetSummaryText = (sheet) => {
   if (!sheet) return "ไม่พบชีท";
@@ -454,11 +176,11 @@ const LeadGroupReviewPage = () => {
   const [showCoverModal, setShowCoverModal] = useState(false);
 
   // ===== ADJ (dropdown accounts from Input sheet) =====
-  const [adjAccounts, setAdjAccounts] = useState([]);
+  /*const [adjAccounts, setAdjAccounts] = useState([]);
   const [adjAccountsLoading, setAdjAccountsLoading] = useState(false);
   const [adjAccountsError, setAdjAccountsError] = useState("");
   const [adjAccountSearch, setAdjAccountSearch] = useState("");
-  const [selectedAdjAccount, setSelectedAdjAccount] = useState(null);
+  const [selectedAdjAccount, setSelectedAdjAccount] = useState(null);*/
 
   const [companies, setCompanies] = useState([]);
   const [companiesLoading, setCompaniesLoading] = useState(false);
@@ -1335,97 +1057,58 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
   }, []);
 
   // ===== ADJ MODAL =====
-  const [showAdjModal, setShowAdjModal] = useState(false);
+  /*const [showAdjModal, setShowAdjModal] = useState(false);*/
 
   const activeSheet = useMemo(() => {
-    if (!activeSheetId) return null;
-    return sheets.find((s) => Number(s.id) === Number(activeSheetId)) || null;
-  }, [sheets, activeSheetId]);
+  if (!activeSheetId) return null;
+  return sheets.find((s) => Number(s.id) === Number(activeSheetId)) || null;
+}, [sheets, activeSheetId]);
 
-  const isInputSheet = useMemo(() => {
-    return String(activeSheet?.sheet_name || "").toUpperCase() === "INPUT";
-  }, [activeSheet]);
+const isInputSheet = useMemo(() => {
+  return String(activeSheet?.sheet_name || "").toUpperCase() === "INPUT";
+}, [activeSheet]);
 
-  const isLeadSheet = useMemo(() => {
-    return String(activeSheet?.sheet_name || "").toUpperCase() === "LEAD";
-  }, [activeSheet]);
+const isLeadSheet = useMemo(() => {
+  return String(activeSheet?.sheet_name || "").toUpperCase() === "LEAD";
+}, [activeSheet]);
 
-  const isAdjSheet = useMemo(() => {
-    return String(activeSheet?.sheet_name || "").toUpperCase() === "ADJ";
-  }, [activeSheet]);
+const isSumLeadSheet = useMemo(() => {
+  return String(activeSheet?.sheet_name || "").toUpperCase() === "SUM LEAD";
+}, [activeSheet]);
 
-  const isSumLeadSheet = useMemo(() => {
-    return String(activeSheet?.sheet_name || "").toUpperCase() === "SUM LEAD";
-  }, [activeSheet]);
-
-  const fetchInputAccountsForAdj = async (fileId) => {
-    if (!fileId) return;
-
+useEffect(() => {
+  (async () => {
     try {
-      setAdjAccountsLoading(true);
-      setAdjAccountsError("");
-
-      const res = await api.get(`/adj/files/${fileId}/input/accounts`, {
-        headers: getAuthHeader(),
-      });
-
-
-
-      // ✅ ต้องดึงจาก res.data.accounts
-      const list = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
-
-      const normalized = list
-        .map((it) => ({
-          account_code: (it.account_code ?? it["Account code"] ?? "")
-            .toString()
-            .trim(),
-          account_name: (it.account_name ?? it["Account name"] ?? "")
-            .toString()
-            .trim(),
-        }))
-        .filter((x) => x.account_code); // แนะนำให้ต้องมี code
-
-      setAdjAccounts(normalized);
-    } catch (e) {
-      console.error(e);
-      setAdjAccountsError("โหลด Account จากชีท Input ไม่สำเร็จ");
-      setAdjAccounts([]);
-    } finally {
-      setAdjAccountsLoading(false);
+      const g = await fetchGroups();
+      setGroups(g);
+    } catch (err) {
+      console.error("fetchGroups error:", err);
+      setGroups([]);
     }
-  };
-  useEffect(() => {
-    (async () => {
-      try {
-        const g = await fetchGroups();
-        setGroups(g);
-      } catch (err) {
-        console.error("fetchGroups error:", err);
-        setGroups([]);
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
+  })();
+}, []);
+     
+  
+  /* useEffect(() => {
     // ถ้าเปลี่ยนไปชีทอื่น ให้ปิด modal อัตโนมัติ
-    if (!isAdjSheet) setShowAdjModal(false);
+     if (!isAdjSheet) setShowAdjModal(false);
   }, [isAdjSheet]);
 
   useEffect(() => {
     // ...ของเดิม
-    if (selectedFileId) fetchInputAccountsForAdj(selectedFileId);
+   /* if (selectedFileId) fetchInputAccountsForAdj(selectedFileId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFileId]);
+  }, [selectedFileId]); */
 
-  useEffect(() => {
+  /* useEffect(() => {
     if (!selectedFileId) return;
     if ((activeSheet?.sheet_name || "").toUpperCase() === "ADJ") {
       fetchInputAccountsForAdj(selectedFileId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSheetId]);
+  }, [activeSheetId]); */
 
-  const addAdjRowFromDropdown = async () => {
+  /* const addAdjRowFromDropdown = async () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
     if ((activeSheet?.sheet_name || "").toUpperCase() !== "ADJ") return;
 
@@ -1465,7 +1148,7 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     } finally {
       setRowsLoading(false);
     }
-  };
+  }; */
 
 const handlePrintFinancialPDF = async () => {
     if (!activeSheetId)
@@ -1719,6 +1402,43 @@ const handlePrintFinancialPDF = async () => {
           financial_year: documentCoverData.financial_year
         };
       }
+
+      // ✅ แปลง array → object ที่ generateBalanceSheetPDF ต้องการ
+      // normalizeData คาดว่า assets = { current: {items:[...]}, non_current: {items:[...]} }
+      // แต่เราส่ง array ไป → ต้องแปลงก่อน
+      const arrayToSection = (arr) => {
+        if (!arr || !Array.isArray(arr)) return arr; // ถ้าไม่ใช่ array ส่งกลับเลย
+        const allItems = arr.flatMap(g => {
+          // แต่ละ group → แปลงเป็น item ที่ normalizeItem รับได้
+          return [{
+            name: g.name || g.label_th || g.label || "",
+            note: g.note || "",
+            amount_current: Number(g.curr || g.current || g.amount_current || 0),
+            amount_previous: Number(g.prev || g.previous || g.amount_previous || 0),
+            bold: true,
+            // ถ้า group มี sub-items ให้ใส่เข้าไปด้วย
+            ...(Array.isArray(g.items) && g.items.length > 0 ? { items: g.items } : {}),
+          }];
+        });
+        const totalCurr = allItems.reduce((s, i) => s + (i.amount_current || 0), 0);
+        const totalPrev = allItems.reduce((s, i) => s + (i.amount_previous || 0), 0);
+        return {
+          items: allItems,
+          total: { curr: totalCurr, prev: totalPrev },
+          total_curr: totalCurr,
+          total_prev: totalPrev,
+        };
+      };
+
+      filteredData.assets      = arrayToSection(result.value.assets);
+      filteredData.liabilities = arrayToSection(result.value.liabilities);
+      filteredData.equity      = arrayToSection(result.value.equity);
+      filteredData.income      = arrayToSection(result.value.revenues);   // normalizeData ใช้ income
+      filteredData.expenses    = arrayToSection(result.value.expenses);
+      // compat aliases
+      filteredData.Assets      = filteredData.assets;
+      filteredData.Liabilities = filteredData.liabilities;
+      filteredData.Equity      = filteredData.equity;
 
       // 5. Generate PDF
       const blob = await generateBalanceSheetPDF(
@@ -3462,22 +3182,7 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
           </div>
         </div>
 
-        <AdjRowModal
-          open={showAdjModal && isAdjSheet}
-          onClose={() => setShowAdjModal(false)}
-          adjAccountsLoading={adjAccountsLoading}
-          adjAccountsError={adjAccountsError}
-          adjAccountSearch={adjAccountSearch}
-          setAdjAccountSearch={setAdjAccountSearch}
-          adjAccounts={adjAccounts}
-          selectedAdjAccount={selectedAdjAccount}
-          setSelectedAdjAccount={setSelectedAdjAccount}
-          rowsLoading={rowsLoading}
-          onAddRow={addAdjRowFromDropdown}
-          btn={btn}
-          btnPrimary={btnPrimary}
-          cellInputStyle={cellInputStyle}
-        />
+        
 
         {/* ===== SHEET TABS ===== */}
         <div style={{ ...panelStyle, marginTop: 16 }}>
@@ -3883,17 +3588,7 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
                     </>
                   )}
 
-                  {isAdjSheet && (
-                    <button
-                      type="button"
-                      style={btnPrimary}
-                      disabled={!activeSheetId || adjAccountsLoading}
-                      onClick={() => setShowAdjModal(true)}
-                      title="เปิดหน้าต่างเพิ่มแถว ADJ"
-                    >
-                      ➕ เพิ่ม Row (ADJ)
-                    </button>
-                  )}
+    
 
                   {isSumLeadSheet && (
                     <>
@@ -3998,21 +3693,22 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
                   </div>
                 )}
 
-                {sheets.map((sh) => {
-                  const active = Number(activeSheetId) === Number(sh.id);
-                  return (
-                    <button
-                      key={sh.id}
-                      type="button"
-                      onClick={() => setActiveSheetId(sh.id)}
-                      style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
-                        }`}
-                    >
-                      {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
-                    </button>
-                  );
-                })}
+                {sheets
+  .filter((sh) => String(sh.sheet_name || "").toUpperCase() !== "ADJ")
+  .map((sh) => {
+    const active = Number(activeSheetId) === Number(sh.id);
+    return (
+      <button
+        key={sh.id}
+        type="button"
+        onClick={() => setActiveSheetId(sh.id)}
+        style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
+        title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"}`}
+      >
+        {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
+      </button>
+    );
+  })}
               </div>
 
               {/* active sheet content */}

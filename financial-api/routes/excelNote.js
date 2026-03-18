@@ -410,10 +410,9 @@ router.get("/:companyId/:year/:fileId", async (req, res) => {
       [companyId, year, fileId],
     );
 
+    // ✅ ถ้ายังไม่มี note → return empty array (ไม่ error)
     if (!notes.length) {
-      return res
-        .status(404)
-        .json({ status: "error", message: "ไม่พบข้อมูลหมายเหตุสำหรับไฟล์นี้" });
+      return res.json({ status: "success", data: [] });
     }
 
     const parsed = notes.map((n) => {
