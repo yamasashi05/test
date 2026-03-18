@@ -20,7 +20,6 @@ const app = express();
 const server = http.createServer(app);
 
 const documentCoverRoutes = require("./routes/document-cover");
-app.use("/api/document-cover", documentCoverRoutes);
 
 // (optional) trust proxy if behind reverse proxy / load balancer
 if (process.env.TRUST_PROXY) {
@@ -510,8 +509,8 @@ app.use("/api/compare", compareRoute);
 app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
 
 //AIAGENT
-app.use("/api/document-cover", require("./routes/documentCover"));
 app.use("/api/files", fileExcel)
+app.use("/api/document-cover", documentCoverRoutes);
 
 app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)
