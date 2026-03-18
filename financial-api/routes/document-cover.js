@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../db"); // ปรับ path ตามโปรเจกต์จริง
-const verifyToken = require("../middleware/verifyToken"); // ปรับ path ตามจริง
+const verifyToken = require("../verifyToken"); // ปรับ path ตามจริง
 
 router.get("/:fileId", verifyToken, async (req, res) => {
   const { fileId } = req.params;
