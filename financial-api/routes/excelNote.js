@@ -194,7 +194,7 @@ router.get("/financial-statement/sheet/:sheetId", async (req, res) => {
 
     // ค้นหาการตั้งค่าหน้าปกด้วย excel_file_id (fileId)
     const [coverSettings] = await db.query(
-      `SELECT * FROM document_cover_settings WHERE excel_file_id = ? LIMIT 1`,
+      `SELECT * FROM document_cover WHERE excel_file_id = ? LIMIT 1`,
       [fileId]
     );
 

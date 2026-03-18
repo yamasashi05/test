@@ -12,12 +12,15 @@ const http = require("http");
 const { Server } = require("socket.io");
 const multer = require('multer');
 const fs = require("fs");
-const os = require("os");
+const os = require("os"); 
 
 dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
+
+const documentCoverRoutes = require("./routes/document-cover");
+app.use("/api/document-cover", documentCoverRoutes);
 
 // (optional) trust proxy if behind reverse proxy / load balancer
 if (process.env.TRUST_PROXY) {
@@ -702,8 +705,6 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: msg });
 });
 
-const documentCoverRoutes = require("./routes/document-cover");
-app.use("/api/document-cover", documentCoverRoutes);
 
 server.listen(PORT, () => {
   printBanner({ port: PORT, allowOrigins, hasSocket: true });
