@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
-import io from "socket.io-client";
+import getSocket from '../socket';
 import { Container, Spinner } from "react-bootstrap";
 
 import NavbarWithSidebar from "./NavbarWithSidebar";
@@ -19,7 +19,7 @@ import DebtorsTracked from "./DebtorsTracked";
 import "./CompanyDashboard.css";
 import DebtorsReportPage from "./DebtorReportPage";
 
-const socket = io(process.env.REACT_APP_API_URL);
+const socket = getSocket();
 
 const createEmptySummary = () => ({
   sales_today: 0,

@@ -4,6 +4,19 @@ const router = express.Router();
 const pool = require("../db");     // mysql2 pool
 const db = pool.promise();         // ✅ ใช้ promise API ทั้งไฟล์
 
+// ✅ FIX: import recomputeSumLeadFromLead จาก sheetsExcel เพื่อ cascade ADJ → Lead → Sum Lead
+let _recomputeSumLeadFromLead = null;
+function getRecomputeSumLead() {
+  if (!_recomputeSumLeadFromLead) {
+    try {
+      _recomputeSumLeadFromLead = require("./sheetsExcel").recomputeSumLeadFromLead;
+    } catch (e) {
+      console.warn("Cannot load recomputeSumLeadFromLead:", e.message);
+    }
+  }
+  return _recomputeSumLeadFromLead;
+}
+
 // =======================
 // Helpers
 // =======================
@@ -365,13 +378,21 @@ router.put("/adj/rows/:rowId", async (req, res) => {
 
     const result = await recomputeLeadFromAdj(conn, fileId);
 
+    // ✅ FIX: cascade → recompute Sum Lead
+    let sumLeadResult = null;
+    const recomputeSumLead = getRecomputeSumLead();
+    if (recomputeSumLead) {
+      sumLeadResult = await recomputeSumLead(conn, fileId);
+    }
+
     await conn.commit();
     return res.json({
-      message: "ADJ row updated and Lead recomputed",
+      message: "ADJ row updated and Lead + Sum Lead recomputed",
       fileId,
       adjSheetId: sheetId,
       leadSheetId: result.leadSheetId,
       updatedLeadRows: result.updated || 0,
+      sumLead: sumLeadResult,
     });
   } catch (e) {
     await conn.rollback();
@@ -393,8 +414,16 @@ router.post("/files/:fileId/recompute-lead", async (req, res) => {
   try {
     await conn.beginTransaction();
     const result = await recomputeLeadFromAdj(conn, fileId);
+    
+    // ✅ FIX: cascade → recompute Sum Lead
+    let sumLeadResult = null;
+    const recomputeSumLead = getRecomputeSumLead();
+    if (recomputeSumLead) {
+      sumLeadResult = await recomputeSumLead(conn, fileId);
+    }
+
     await conn.commit();
-    return res.json({ message: "Lead recomputed", ...result });
+    return res.json({ message: "Lead + Sum Lead recomputed", ...result, sumLead: sumLeadResult });
   } catch (e) {
     await conn.rollback();
     return res.status(500).json({ message: "Server error", error: e.message });

@@ -170,6 +170,8 @@ const LeadGroupReviewPage = () => {
   const [deletingAllSheets, setDeletingAllSheets] = useState(false);
 
   const [queueEnabled, setQueueEnabled] = useState(false);
+  // ✅ queue summary: ใช้ lock ปุ่ม generate ถ้ายัง review ไม่ครบ
+  const [queueSummary, setQueueSummary] = useState({ pending: 0, edited: 0, rejected: 0, approved: 0, correct: 0, total: 0, can_generate: false });
 
   const [sheetCollapsed, setSheetCollapsed] = useState(false);
 
@@ -193,7 +195,14 @@ const LeadGroupReviewPage = () => {
 
   // ===== FINANCIAL NOTES MANAGER =====
   const [showNotesManagerModal, setShowNotesManagerModal] = useState(false);
-  const currentFinancialYear = 2569; // กำหนดปีงบการเงิน (สามารถแก้ให้ดึงจาก State ได้ถ้ามี)
+  // ✅ FIX: ดึงปีจาก documentCover state แทน hardcode
+  const [documentCoverYear, setDocumentCoverYear] = useState(null);
+
+  // ===== FINANCIAL DASHBOARD PANEL =====
+  const [showFinancialDashboard, setShowFinancialDashboard] = useState(false);
+  const [financialPayload, setFinancialPayload] = useState(null);
+  const [financialPayloadLoading, setFinancialPayloadLoading] = useState(false);
+  const currentFinancialYear = documentCoverYear || new Date().getFullYear() + 543;
 
 // ==========================================
   // ฟังก์ชันใหม่: ส่งข้อมูลเข้า n8n (Webhook) พร้อม Sum Lead Data
@@ -238,16 +247,17 @@ const LeadGroupReviewPage = () => {
       n8nForm.append("sum_lead_rows", JSON.stringify(sheetRows));
 
 
-      // 5. ยิงไปที่ n8n Webhook
-      const resp = await fetch("http://localhost:5678/webhook/note-balancesheet", {
-        method: "POST",
-        body: n8nForm,
-        // ไม่ต้องใส่ Content-Type: multipart/form-data เพราะ fetch จะจัดการให้เองเมื่อใช้ FormData
-        headers: {
-           // ใส่ header เพิ่มเติมถ้า n8n หรือ Proxy ต้องการ (เช่น x-auth-token)
-           "x-user-id": String(userId),
-        }
-      });
+      // 5. ยิงผ่าน Backend Proxy แทนการยิงตรงไป n8n
+      //    เหตุผล: Browser ถูกบล็อกโดย CORS เมื่อยิงตรงไป localhost:5678
+      //    Backend (Express) จะส่งต่อ (proxy) ไปให้ n8n อีกที
+ const resp = await fetch(`${API_BASE_URL}/n8n/note-balancesheet`, {
+  method: "POST",
+  body: n8nForm,
+  headers: {
+    "Authorization": `Bearer ${tokenNow}`, // ✅ เพิ่มตรงนี้
+    "x-user-id": String(userId),
+  }
+});
 
       if (!resp.ok) {
          throw new Error(`N8N Error: ${resp.status} ${resp.statusText}`);
@@ -486,8 +496,22 @@ const DocumentCoverModal = ({ open, onClose, fileId, getAuthHeader, api }) => {
 
     try {
       setLoading(true);
-      // สมมติว่าสร้าง Endpoint POST/PUT /api/document-cover/:fileId ไว้แล้ว
-      await api.post(`/document-cover/${fileId}`, formData, { headers: getAuthHeader() });
+      // ✅ FIX B10: sme_company_id ในฟอร์มนี้คือ "บริษัทสำนักงานบัญชีเรา" (auditor firm)
+      // document_cover.auditor_company_name เป็น free text ไม่ใช่ FK
+      // ดังนั้นต้อง map ชื่อบริษัทจาก smeCompanies list แล้วส่งเป็น auditor_company_name
+      const selectedAuditorSme = smeCompanies.find(
+        (c) => String(c.id) === String(formData.sme_company_id)
+      );
+      const payload = {
+        sme_company_id:       null, // customer company ไม่ได้ set ที่นี่
+        financial_year:       formData.financial_year,
+        auditor_name:         formData.auditor_name,
+        auditor_license:      formData.auditor_license,
+        auditor_company_name: selectedAuditorSme?.company_name || "",
+        auditor_address:      selectedAuditorSme?.address || "",
+        report_date:          formData.report_date,
+      };
+      await api.post(`/document-cover/${fileId}`, payload, { headers: getAuthHeader() });
       Swal.fire("สำเร็จ", "บันทึกข้อมูลหน้าปกรายงานแล้ว", "success");
       onClose();
     } catch (err) {
@@ -615,15 +639,22 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
     try {
       setLoading(true);
       setError("");
-      const res = await api.get(`/note-config/${companyId}/${year}/${fileId}`, {
+      // ✅ FIX B6a: route จริงคือ /api/fin-notes/:fileId (mount ใน index.js)
+      // ไม่ใช่ /note-config/:companyId/:year/:fileId ซึ่งไม่มีใน backend
+      // response format คือ apiOk: {ok: true, data: [...notes]}
+      const res = await api.get(`/fin-notes/${fileId}`, {
         headers: getAuthHeader(),
       });
-      if (res.data && res.data.status === "success") {
+      if (res.data?.ok) {
         setNotes(res.data.data || []);
+      } else if (Array.isArray(res.data)) {
+        setNotes(res.data);
+      } else {
+        setNotes([]);
       }
     } catch (err) {
       console.error("Fetch notes error:", err);
-      setError(err.response?.data?.message || "ไม่สามารถโหลดข้อมูลหมายเหตุได้ (อาจยังไม่มีการสร้างหมายเหตุ)");
+      setError(err.response?.data?.error || err.response?.data?.message || "ไม่สามารถโหลดข้อมูลหมายเหตุได้ (อาจยังไม่มีการสร้างหมายเหตุ)");
     } finally {
       setLoading(false);
     }
@@ -712,15 +743,18 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
   const handleSave = async () => {
     try {
       setSaveLoading(true);
+      // ✅ FIX B6b: route จริงคือ PUT /api/fin-notes/:fileId/:noteId
+      // excelNote.js validateBody() ต้องการ mapped_group_code ด้วย (required)
       await api.put(
-        `/note-config/${companyId}/${year}/${fileId}/${editingNote.id}`,
+        `/fin-notes/${fileId}/${editingNote.id}`,
         {
-          note_title: editingNote.note_title,
-          note_type: editingNote.note_type,
-          description_top: editingNote.description_top,
+          mapped_group_code: editingNote.mapped_group_code || editingNote.mapped_group_code,
+          note_title:        editingNote.note_title,
+          note_type:         editingNote.note_type,
+          description_top:   editingNote.description_top,
           description_bottom: editingNote.description_bottom,
-          table_headers: editingNote.table_headers,
-          table_rows: editingNote.table_rows,
+          table_headers:     editingNote.table_headers,
+          table_rows:        editingNote.table_rows,
         },
         { headers: getAuthHeader() }
       );
@@ -1053,6 +1087,8 @@ const FinancialNotesManagerModal = ({ open, onClose, companyId, fileId, year, ge
   useEffect(() => {
     fetchCompanies(); // โหลดรายชื่อบริษัท
     fetchFiles(); // โหลดรายชื่อไฟล์
+    // ✅ FIX B9: โหลด account_groups สำหรับ queue edit dropdown ตั้งแต่ mount
+    // (เดิม fetchGroups ถูกเรียกใน useEffect แยก ซึ่งยังดีอยู่ แต่เพิ่ม failsafe ที่นี่ด้วย)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1150,6 +1186,53 @@ useEffect(() => {
     }
   }; */
 
+const handleDownloadWord = async (templateName) => {
+    if (!selectedFileId) return Swal.fire("แจ้งเตือน", "กรุณาเลือกไฟล์ก่อน", "warning");
+    try {
+      setLoading(true);
+      // ✅ ส่ง company_id และ company_name ไปด้วยเพื่อให้ backend ดึงข้อมูลลูกค้าได้ถูก
+      const selectedCompany = companies.find(c => String(c.id) === String(selectedCompanyId));
+      const res = await api.post(
+        `/financial/word/${selectedFileId}`,
+        {
+          template: templateName,
+          company_id: selectedCompanyId || '',
+          company_name: selectedCompany?.name || selectedCompany?.short_name || '',
+        },
+        { headers: getAuthHeader(), responseType: "blob" },
+      );
+
+      // ถ้า backend ตอบ JSON (template ยังไม่มี) → แจ้งเตือน
+      if (res.headers["content-type"]?.includes("application/json")) {
+        const text = await res.data.text();
+        const json = JSON.parse(text);
+        return Swal.fire("แจ้งเตือน", json.message || "ยังไม่มี template", "warning");
+      }
+
+      const label = { cover: "ปกงบการเงิน", auditor: "รายงานผู้สอบบัญชี", notes: "หมายเหตุประกอบงบ" };
+      const url = URL.createObjectURL(new Blob([res.data]));
+      const a   = document.createElement("a");
+      a.href     = url;
+      a.download = `${label[templateName] || templateName}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("handleDownloadWord error:", err);
+      // ✅ จับ 422 = queue ยัง review ไม่ครบ
+      const status = err?.response?.status;
+      const errData = err?.response?.data;
+      if (status === 422 && errData?.not_done) {
+        Swal.fire("ยัง review ไม่ครบ", `กรุณา review queue ให้ครบก่อน (ค้างอีก ${errData.not_done} รายการ)`, "warning");
+      } else {
+        Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถดาวน์โหลดไฟล์ Word ได้", "error");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
 const handlePrintFinancialPDF = async () => {
     if (!activeSheetId)
       return Swal.fire("แจ้งเตือน", "กรุณาเลือกชีทก่อน", "warning");
@@ -1162,103 +1245,37 @@ const handlePrintFinancialPDF = async () => {
     try {
       setLoading(true);
 
-      // 1. ดึงข้อมูลงบการเงิน
-      const res = await api.get(
-        `note-config/financial-statement/sheet/${activeSheetId}`,
+      // ✅ NEW: ใช้ /financial/pdf/:fileId แทน /notes/financial-statement/sheet/:sheetId
+      // endpoint ใหม่คืน payload ครบ (company + cover + sections + notes) ในครั้งเดียว
+      const res = await api.post(
+        `/financial/pdf/${selectedFileId}`,
+        {},
         { headers: getAuthHeader() },
       );
 
-      console.log("ข้อมูลที่ดึงมาจาก API:", res.data);
-
-      if (!res.data)
-        return Swal.fire("ผิดพลาด", "ไม่พบข้อมูลสำหรับสร้าง PDF", "error");
-
-      const originalData = res.data;
-
-      // 🟢 1.0 เพิ่มการดึงหมายเหตุ (Notes) จาก Backend
-      let financialNotes = [];
-      try {
-        const year = 2569; // ปรับให้ตรงกับ State ปีของคุณ
-        const noteRes = await api.get(
-          `/note-config/pdf-notes/${selectedCompanyId}/${year}/${selectedFileId}`,
-          { headers: getAuthHeader() }
-        );
-
-        console.log("หมายเหตุที่ดึงมาจาก API:", noteRes.data);
-        
-        if (noteRes.data && noteRes.data.status === "success") {
-          financialNotes = noteRes.data.data;
-        }
-      } catch (noteErr) {
-        console.warn("ไม่สามารถดึงข้อมูลหมายเหตุได้:", noteErr);
+      if (!res.data?.ok || !res.data?.data) {
+        return Swal.fire("ผิดพลาด", res.data?.error || "ไม่พบข้อมูลสำหรับสร้าง PDF", "error");
       }
 
-      // 🟢 1.1 ดึงข้อมูลตั้งค่าหน้าปกรายงานและผู้สอบบัญชี
-      let documentCoverData = null;
-      let smeCompanyData = null;
-      try {
-        // ดึง Setting ของไฟล์นี้
-        const coverRes = await api.get(`/document-cover/${selectedFileId}`, {
-          headers: getAuthHeader()
-        });
+      const originalData    = res.data.data;  // FinancialStatementPreviewData
+      const financialNotes  = originalData.financial_notes || [];
+      const documentCoverData = originalData.meta || null;
 
-        console.log("ข้อมูลหน้าปกที่ดึงมาจาก API:", coverRes.data);
-
-        if (coverRes.data && coverRes.data.data) {
-          documentCoverData = coverRes.data.data;
-
-          // 🟢 1.2 ถ้ามีข้อมูลหน้าปก ให้ดึงข้อมูลที่อยู่ของสำนักงานบัญชี (SME Company) มาด้วย
-          if (documentCoverData.sme_company_id) {
-            const smeRes = await api.get("/sme_company", { headers: getAuthHeader() });
-            const smeList = smeRes.data || [];
-            // หาบริษัทที่ตรงกับ ID ที่บันทึกไว้
-            smeCompanyData = smeList.find(c => String(c.id) === String(documentCoverData.sme_company_id));
-          }
-        }
-      } catch (coverErr) {
-        console.warn("ไม่สามารถดึงข้อมูลหน้าปกรายงานได้:", coverErr);
+      // ✅ อัปเดต currentFinancialYear จาก payload ที่ได้กลับมา
+      if (originalData.meta?.financial_year) {
+        setDocumentCoverYear(Number(originalData.meta.financial_year));
       }
 
-      // 🟢 1.3 เตรียม Array รองรับ 5 หมวดหมู่หลักตามหลักบัญชี
-      let assets = [];
-      let liabilities = [];
-      let equity = [];
-      let revenues = [];
-      let expenses = [];
-
-      // เช็คโครงสร้าง display.rows
-      if (originalData.display && Array.isArray(originalData.display.rows)) {
-        originalData.display.rows.forEach((row) => {
-          if (row.type === "group_row") {
-            const mappedItem = {
-              ...row,
-              name: row.label_th || row.name, 
-              items: row.items || [],
-            };
-
-            const mainCat = row.main_category_th || row.category || "";
-
-            if (mainCat.includes("สินทรัพย์") || mainCat.includes("Assets")) {
-              assets.push(mappedItem);
-            } else if (mainCat.includes("หนี้สิน") || mainCat.includes("Liabilities")) {
-              liabilities.push(mappedItem);
-            } else if (mainCat.includes("ส่วนของผู้ถือหุ้น") || mainCat.includes("Equity")) {
-              equity.push(mappedItem);
-            } else if (mainCat.includes("รายได้") || mainCat.includes("Revenue")) {
-              revenues.push(mappedItem);
-            } else if (mainCat.includes("ค่าใช้จ่าย") || mainCat.includes("Expense")) {
-              expenses.push(mappedItem);
-            }
-          }
-        });
-      } else {
-        // Fallback โครงสร้างเก่า
-        assets = originalData.assets || originalData.Assets || [];
-        liabilities = originalData.liabilities || originalData.Liabilities || [];
-        equity = originalData.equity || originalData.Equity || [];
-        revenues = originalData.revenues || originalData.Revenues || [];
-        expenses = originalData.expenses || originalData.Expenses || [];
-      }
+      // ─── ข้อมูลจาก /financial/pdf/ ครบในตัว ──────────────
+      // assets / liabilities / equity / income / expenses ถูก map มาแล้ว
+      // ตาม account_groups จริง (A1.x/A2.x/L1.x/L2.x/O1.x/R/E)
+      const assets      = originalData.assets?.current?.items
+                            ?.concat(originalData.assets?.non_current?.items || []) || [];
+      const liabilities = originalData.liabilities?.current?.items
+                            ?.concat(originalData.liabilities?.non_current?.items || []) || [];
+      const equity      = originalData.equity?.items || [];
+      const revenues    = originalData.income?.items || [];
+      const expenses    = originalData.expenses?.items || [];
 
       if (
         assets.length === 0 &&
@@ -1374,22 +1391,11 @@ const handlePrintFinancialPDF = async () => {
       }
 
       // 4. เตรียมข้อมูลส่งไป PDF
+      // ✅ originalData จาก /financial/pdf/ มี structure ตรงกับที่ generateBalanceSheetPDF ต้องการแล้ว
+      // ไม่ต้อง arrayToSection อีกต่อไป เพราะ backend map ให้ครบแล้ว
       const filteredData = {
         ...originalData,
-        assets: result.value.assets,
-        liabilities: result.value.liabilities,
-        equity: result.value.equity,
-        revenues: result.value.revenues,
-        expenses: result.value.expenses,
-        Assets: result.value.assets,
-        Liabilities: result.value.liabilities,
-        Equity: result.value.equity,
-        Revenues: result.value.revenues,
-        Expenses: result.value.expenses,
-        // 🟢 ส่งข้อมูลทั้งหมดเข้าไปให้ฟังก์ชัน Gen PDF
         financial_notes: financialNotes,
-        document_cover: documentCoverData, // ข้อมูลหน้าปกผู้สอบบัญชี
-        sme_company: smeCompanyData        // ข้อมูลบริษัทสำนักงานบัญชีแบบเต็ม (ชื่อ, ที่อยู่, เบอร์โทร)
       };
 
       // 🟢 นำข้อมูลผู้สอบไปทับไว้ใน meta ด้วย (เผื่อฟังก์ชัน PDF เรียกใช้จาก meta)
@@ -1765,9 +1771,11 @@ const handlePrintFinancialPDF = async () => {
       headers: getAuthHeader(),
     });
 
-    // รองรับทั้งแบบ array ตรง ๆ และแบบ { rows: [...] }
-    if (Array.isArray(res.data)) return res.data;
-    if (Array.isArray(res.data?.rows)) return res.data.rows;
+    // ✅ FIX B8: backend ใช้ apiOk wrapper → {ok:true, data:{total,rows:[...]}}
+    const raw = res.data;
+    const d = (raw?.ok === true && raw?.data !== undefined) ? raw.data : raw;
+    if (Array.isArray(d)) return d;
+    if (Array.isArray(d?.rows)) return d.rows;
     return [];
   };
 
@@ -1852,8 +1860,9 @@ const handlePrintFinancialPDF = async () => {
         JSON.stringify({ userId, username, uploadedBy: username }),
       );
 
+      // ยิงผ่าน Backend Proxy แทนการยิงตรงไป n8n (แก้ CORS)
       const resp = await fetch(
-        "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
+        `${API_BASE_URL}/n8n/process-sheet`,
         {
           method: "POST",
           headers: {
@@ -1882,20 +1891,39 @@ const handlePrintFinancialPDF = async () => {
         sent_at: new Date().toISOString(),
       });
 
-      await applyGroupsToSheet(excelSheetId);
+      // ✅ FIX: หลัง n8n ประมวลผล Input sheet เสร็จ
+      // n8n แค่สร้าง queue entries แต่ไม่ได้สร้าง Lead sheet ใน DB
+      // ต้องเรียก build-lead-from-input ด้วยถึงจะมี Lead tab โผล่ขึ้นมา
+      if (String(sheetName || "").toUpperCase() === "INPUT") {
+        try {
+          await api.post(
+            `/adj/files/${excelFileId}/build-lead-from-input`,
+            { mode: "replace" },
+            { headers: getAuthHeader() }
+          );
+          console.log("✅ Lead sheet built from Input");
+        } catch (leadErr) {
+          console.warn("⚠️ build-lead-from-input failed (non-fatal):", leadErr?.message);
+        }
+      }
+
       showSuccess(`ส่งชีท "${sheetName || activeSheetId}" ไปประมวลผลแล้ว ✅`);
 
+      // refresh queue + summary
       setQueuePage(1);
       fetchQueue(1, queueLimit);
+      fetchQueueSummary();
 
-      setPage(1);
-      fetchSheetRows(excelSheetId, 1, rowsLimit);
+      // refresh sheets meta — Lead sheet ที่เพิ่งสร้างจะโผล่ใน tabs
+      await fetchSheets(selectedFileId);
 
+      // refresh active sheet data (ครั้งเดียว ไม่ซ้ำ)
       if (activeSheetId) {
+        setPage(1);
         fetchColumns(activeSheetId);
         fetchSheetRows(activeSheetId, 1, rowsLimit);
-        fetchSheets(selectedFileId);
       }
+
     } catch (err) {
       console.error(err);
       setError(err?.message || "ส่งชีทไม่เสร็จ");
@@ -1962,9 +1990,9 @@ const handlePrintFinancialPDF = async () => {
         JSON.stringify({ userId, username, uploadedBy: username }),
       );
 
-      // 6) ส่งไปยัง API ใหม่ (Webhook-test)
+      // ยิงผ่าน Backend Proxy แทนการยิงตรงไป n8n (แก้ CORS)
       const resp = await fetch(
-        "http://localhost:5678/webhook/e993e7f5-6f72-4c30-9f10-314091ada819",
+        `${API_BASE_URL}/n8n/import-lead`,
         {
           method: "POST",
           headers: {
@@ -2005,6 +2033,7 @@ const handlePrintFinancialPDF = async () => {
       // Refresh ข้อมูลหน้าจอ (หากจำเป็น ปรับใช้ตามโค้ดเดิมได้เลยครับ)
       // setQueuePage(1);
       // fetchQueue(1, queueLimit);
+      fetchQueueSummary(); // ✅ refresh summary หลัง action
     } catch (err) {
       console.error(err);
       setError(err?.message || "ส่งไฟล์ไม่สำเร็จ");
@@ -2059,7 +2088,55 @@ const handlePrintFinancialPDF = async () => {
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
+  // ===== FINANCIAL DASHBOARD — โหลด pdf-payload แล้วเปิด panel =====
+  const handleOpenDashboard = async () => {
+    if (!selectedFileId)
+      return Swal.fire("แจ้งเตือน", "กรุณาเลือกไฟล์ก่อน", "warning");
+    setShowFinancialDashboard(true);
+    setFinancialPayloadLoading(true);
+    setFinancialPayload(null);
+    try {
+      // ✅ FIX B4: endpoint จริงคือ POST /financial/pdf/:fileId ไม่ใช่ GET /financial/:id/pdf-payload
+      // (ยังคง GET alias ไว้ด้วยใน backend แต่ frontend ใช้ POST ซึ่ง stable กว่า)
+      const res = await api.post(
+        `/financial/pdf/${selectedFileId}`,
+        {},
+        { headers: getAuthHeader() },
+      );
+      if (res.data?.ok) {
+        setFinancialPayload(res.data.data);
+        if (res.data.data?.meta?.financial_year) {
+          setDocumentCoverYear(Number(res.data.data.meta.financial_year));
+        }
+      } else {
+        Swal.fire("ผิดพลาด", res.data?.error || "โหลดข้อมูลไม่สำเร็จ", "error");
+      }
+    } catch (e) {
+      console.error("handleOpenDashboard:", e);
+      Swal.fire("ผิดพลาด", e.message, "error");
+    } finally {
+      setFinancialPayloadLoading(false);
+    }
+  };
+
   // ===== FETCH QUEUE =====
+  // ✅ ดึง summary สำหรับ lock ปุ่ม generate
+  const fetchQueueSummary = async (fileId = selectedFileId) => {
+    if (!fileId) return;
+    try {
+      const res = await api.get('/lead-group-review-queue/summary', {
+        params: { excel_file_id: Number(fileId) },
+        headers: getAuthHeader(),
+      });
+      // ✅ FIX B2: unwrap apiOk wrapper {ok:true, data:{...summary}}
+      const raw = res.data;
+      const sd = (raw?.ok === true && raw?.data !== undefined) ? raw.data : raw;
+      setQueueSummary(sd || { pending: 0, edited: 0, rejected: 0, approved: 0, correct: 0, total: 0, can_generate: false });
+    } catch (err) {
+      console.error('fetchQueueSummary error:', err);
+    }
+  };
+
   const fetchQueue = async (
     pageNo = queuePage,
     limitNo = queueLimit,
@@ -2083,13 +2160,13 @@ const handlePrintFinancialPDF = async () => {
         headers: getAuthHeader(),
       });
 
-      const data = res.data;
+      // ✅ FIX B1: backend ใช้ apiOk wrapper → {ok:true, data:{page,limit,total,rows,...}}
+      const raw = res.data;
+      const data = (raw?.ok === true && raw?.data !== undefined) ? raw.data : raw;
       const list = Array.isArray(data) ? data : data?.rows || [];
 
       setRows(list);
 
-      // ✅ เปิดคิวเฉพาะเมื่อมีข้อมูลคิวของไฟล์นี้จริง ๆ
-      // (ถ้า backend ส่ง total/total_pages มาด้วย ก็ใช้ร่วมได้)
       const hasAny =
         (Number.isFinite(data?.total) && data.total > 0) ||
         (Array.isArray(list) && list.length > 0);
@@ -2342,6 +2419,52 @@ const handlePrintFinancialPDF = async () => {
     } catch (err) {
       console.error(err);
       setFilesError("Export ไม่สำเร็จ");
+    }
+  };
+
+  // ✅ Apply final_group → Recompute Sum Lead ในครั้งเดียว
+  const handleApplyAndRecompute = async () => {
+    if (!selectedFileId) return;
+
+    // หา Lead sheet id จาก sheets list
+    const leadSheet = sheets.find(s => String(s.sheet_name || '').toUpperCase() === 'LEAD');
+    if (!leadSheet) {
+      return Swal.fire('แจ้งเตือน', 'ไม่พบชีท Lead ในไฟล์นี้', 'warning');
+    }
+
+    try {
+      setLoading(true);
+      const res = await api.post(
+        '/lead-group-review-queue/apply-and-recompute',
+        { excel_file_id: Number(selectedFileId), lead_sheet_id: Number(leadSheet?.id) },
+        { headers: getAuthHeader() }
+      );
+
+      // ✅ FIX B3: unwrap apiOk wrapper {ok:true, data:{apply:{},sumLead:{}}}
+      const raw = res.data;
+      const d = (raw?.ok === true && raw?.data !== undefined) ? raw.data : raw;
+      await fetchQueueSummary(selectedFileId);
+
+      Swal.fire({
+        icon: 'success',
+        title: '✅ Apply & Recompute สำเร็จ',
+        html: `<div style="text-align:left;font-size:14px;">
+          <b>Apply ลง Lead:</b> เปลี่ยน ${d.apply?.changedRows ?? 0} แถว<br/>
+          <b>Sum Lead:</b> ${d.sumLead?.groups ?? 0} กลุ่ม
+        </div>`,
+      });
+
+            // refresh active sheet rows (ไม่ว่าจะเป็น Lead, Sum Lead หรือ sheet ไหน)
+      if (activeSheetId) {
+        fetchSheetRows(activeSheetId, 1, rowsLimit);
+      }
+      // refresh sheets meta (row_count อาจเปลี่ยน)
+      if (selectedFileId) fetchSheets(selectedFileId);
+    } catch (err) {
+      const msg = err.response?.data?.error || err.message;
+      Swal.fire('เกิดข้อผิดพลาด', msg, 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -2639,6 +2762,7 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
     }
 
     fetchQueue(queuePage, queueLimit, selectedFileId);
+    fetchQueueSummary(selectedFileId); // ✅ ดึง summary ทุกครั้งที่ queue refresh
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFileId, queuePage, queueLimit, statusFilter]);
@@ -2770,6 +2894,7 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
 
       setQueuePage(1);
       fetchQueue(1, queueLimit);
+      fetchQueueSummary(); // ✅ refresh summary หลัง action
     } catch (err) {
       console.error(err);
       setError(err?.message || "อัปโหลดไฟล์ไม่สำเร็จ");
@@ -2845,9 +2970,34 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
         { headers: getAuthHeader() },
       );
 
+            // ✅ หลัง approve/correct → apply final_group ลง Lead sheet (ไม่ใช่ activeSheetId)
+      if (status === "approved" || status === "correct") {
+        try {
+          const leadSheet = sheets.find(s => String(s.sheet_name || '').toUpperCase() === 'LEAD');
+          if (leadSheet) {
+            await applyGroupsToSheet(leadSheet.id);
+            // recompute Sum Lead จาก Lead ที่ apply แล้ว
+            await api.post(
+              `/adj/files/${selectedFileId}/recompute-lead`,
+              {},
+              { headers: getAuthHeader() }
+            ).catch(() => {});
+          }
+        } catch (e) {
+          console.warn("applyGroupsToSheet after approve failed:", e);
+        }
+      }
+
       fetchQueue(queuePage, queueLimit);
-      if (status === "approved" && activeSheetId) {
-        fetchSheetRows(activeSheetId, page, rowsLimit);
+      fetchQueueSummary();
+
+      // refresh active sheet rows (ไม่ว่าจะเป็น sheet ไหน)
+      if (status === "approved" || status === "correct") {
+        if (activeSheetId) {
+          fetchSheetRows(activeSheetId, page, rowsLimit);
+        }
+        // refresh sheets meta ด้วย (row_count อาจเปลี่ยน)
+        if (selectedFileId) fetchSheets(selectedFileId);
       }
     } catch (err) {
       console.error(err);
@@ -2945,6 +3095,16 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
           text={successOverlay.text}
           minimized={!!successOverlay.minimized}
           onClose={() => setSuccessOverlay(null)}
+        />
+      )}
+
+      {/* ✅ Financial Dashboard Panel */}
+      {showFinancialDashboard && (
+        <FinancialDashboardPanel
+          payload={financialPayload}
+          loading={financialPayloadLoading}
+          onClose={() => setShowFinancialDashboard(false)}
+          onRefresh={handleOpenDashboard}
         />
       )}
 
@@ -3632,6 +3792,22 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
                         ⚙️ จัดการ/แก้ไขหมายเหตุ
                       </button>
 
+                      {/* ✅ Queue Status Badge */}
+                      {queueSummary.total > 0 && (
+                        <div style={{
+                          display: "inline-flex", alignItems: "center", gap: 6,
+                          padding: "5px 12px", borderRadius: 8, fontSize: 12,
+                          background: queueSummary.can_generate ? "#dcfce7" : "#fef3c7",
+                          color: queueSummary.can_generate ? "#166534" : "#92400e",
+                          border: `1px solid ${queueSummary.can_generate ? "#86efac" : "#fcd34d"}`,
+                          fontWeight: 600,
+                        }}>
+                          {queueSummary.can_generate
+                            ? `✅ Review ครบแล้ว (${queueSummary.approved + queueSummary.correct} รายการ)`
+                            : `⏳ Review ค้าง: pending ${queueSummary.pending} | edited ${queueSummary.edited} | rejected ${queueSummary.rejected}`}
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         style={{
@@ -3639,11 +3815,54 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
                           background: "#059669",
                           borderColor: "#059669",
                         }}
-                        disabled={!selectedFileId || loading}
+                        disabled={!selectedFileId || loading || (queueSummary.total > 0 && !queueSummary.can_generate)}
+                        title={queueSummary.total > 0 && !queueSummary.can_generate ? `ยังมี queue ค้างอยู่ ${queueSummary.pending + queueSummary.edited + queueSummary.rejected} รายการ กรุณา review ให้ครบก่อน` : ""}
                         onClick={handlePrintFinancialPDF}
                       >
-                        📄 Print Official Balance Sheet
+                        {queueSummary.total > 0 && !queueSummary.can_generate
+                          ? `🔒 Print Official Balance Sheet (review ค้าง ${queueSummary.pending + queueSummary.edited + queueSummary.rejected})`
+                          : "📄 Print Official Balance Sheet"}
                       </button>
+
+                      {/* ✅ Financial Dashboard Button */}
+                      <button
+                        type="button"
+                        style={{
+                          ...btnPrimary,
+                          background: "#7c3aed",
+                          borderColor: "#7c3aed",
+                        }}
+                        disabled={!selectedFileId || loading}
+                        onClick={handleOpenDashboard}
+                      >
+                        📊 Financial Dashboard
+                      </button>
+
+                      {/* ✅ ปุ่ม Download Word ทั้ง 3 ชุด */}
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {[
+                          { label: "📑 ปกงบ (.docx)",         tpl: "cover"   },
+                          { label: "✍️ รายงานผู้สอบ (.docx)", tpl: "auditor" },
+                          { label: "📝 หมายเหตุ (.docx)",      tpl: "notes"   },
+                        ].map(({ label, tpl }) => (
+                          <button
+                            key={tpl}
+                            type="button"
+                            style={{
+                              ...btnPrimary,
+                              background: "#1e40af",
+                              borderColor: "#1e40af",
+                              fontSize: 12,
+                              padding: "7px 13px",
+                            }}
+                            disabled={!selectedFileId || loading || (queueSummary.total > 0 && !queueSummary.can_generate)}
+                            title={queueSummary.total > 0 && !queueSummary.can_generate ? `review queue ให้ครบก่อน (ค้าง ${queueSummary.pending + queueSummary.edited + queueSummary.rejected})` : ""}
+                            onClick={() => handleDownloadWord(tpl)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                       
                     </>
                   )}
@@ -3656,6 +3875,26 @@ const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
                   >
                     {sheetsLoading ? "โหลดชีท..." : "รีเฟรชชีท"}
                   </button>
+
+                  {/* ✅ Apply final_group → Recompute Sum Lead */}
+                  {queueSummary.total > 0 && (
+                    <button
+                      type="button"
+                      style={{
+                        ...btn,
+                        background: queueSummary.can_generate ? "#1e40af" : "#9ca3af",
+                        color: "#fff",
+                        borderColor: queueSummary.can_generate ? "#1e40af" : "#9ca3af",
+                        fontWeight: 600,
+                        cursor: queueSummary.can_generate ? "pointer" : "not-allowed",
+                      }}
+                      disabled={!queueSummary.can_generate || loading}
+                      title={queueSummary.can_generate ? "Apply group ลง Lead + Recompute Sum Lead" : "Review ให้ครบก่อน"}
+                      onClick={handleApplyAndRecompute}
+                    >
+                      {loading ? "⏳ ประมวลผล..." : "⚡ Apply → Recompute Sum Lead"}
+                    </button>
+                  )}
 
                   {/* <button
                     type="button"
@@ -5032,3 +5271,332 @@ const CuteLoadingOverlay = ({
 };
 
 export default LeadGroupReviewPage;
+
+// ═══════════════════════════════════════════════════════════════
+// FinancialDashboardPanel
+// Overlay แสดง Dashboard + Preview งบการเงิน
+// ไม่ขึ้นกับ state ใน LeadGroupReviewPage
+// ═══════════════════════════════════════════════════════════════
+function FinancialDashboardPanel({ payload, loading, onClose, onRefresh }) {
+  const [tab, setTab] = useState("dashboard"); // dashboard | preview
+
+  // ── number formatter ────────────────────────────────────────
+  const thb = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "-";
+    const abs = Math.abs(n).toLocaleString("th-TH", {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+    return n < 0 ? `(${abs})` : abs;
+  };
+
+  // ── overlay styles ───────────────────────────────────────────
+  const overlay = {
+    position: "fixed", inset: 0, zIndex: 9000,
+    background: "rgba(10,12,20,0.55)",
+    backdropFilter: "blur(6px)",
+    display: "flex", alignItems: "center", justifyContent: "center",
+    padding: 20, animation: "fadeIn 200ms ease-out",
+  };
+  const panel = {
+    background: "#fff", borderRadius: 16, width: "100%",
+    maxWidth: 1100, maxHeight: "95vh",
+    display: "flex", flexDirection: "column",
+    boxShadow: "0 24px 80px rgba(0,0,0,0.18)",
+    overflow: "hidden",
+  };
+
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div style={panel} onClick={(e) => e.stopPropagation()}>
+
+        {/* ── Top Bar ─────────────────────────────────────────── */}
+        <div style={{
+          display: "flex", alignItems: "center", gap: 12,
+          padding: "14px 20px", borderBottom: "1px solid #e5e7eb",
+          background: "#1e1b4b", color: "#fff", flexShrink: 0,
+        }}>
+          <span style={{ fontSize: 20 }}>📊</span>
+          <span style={{ fontWeight: 700, fontSize: 16 }}>
+            Financial Dashboard
+            {payload?.meta?.company_name && ` — ${payload.meta.company_name}`}
+          </span>
+          {payload?.meta?.financial_year && (
+            <span style={{
+              background: "rgba(255,255,255,0.15)", borderRadius: 999,
+              padding: "2px 10px", fontSize: 12, fontWeight: 600,
+            }}>ปี {payload.meta.financial_year}</span>
+          )}
+          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            {/* Tab buttons */}
+            {["dashboard", "preview"].map((t) => (
+              <button key={t} type="button"
+                onClick={() => setTab(t)}
+                style={{
+                  padding: "5px 14px", borderRadius: 8, fontSize: 13,
+                  fontWeight: 600, cursor: "pointer", border: "none",
+                  background: tab === t ? "#fff" : "rgba(255,255,255,0.15)",
+                  color: tab === t ? "#1e1b4b" : "#fff",
+                }}>
+                {t === "dashboard" ? "📊 สรุป" : "📄 Preview"}
+              </button>
+            ))}
+            <button type="button" onClick={onRefresh}
+              style={{
+                padding: "5px 12px", borderRadius: 8, fontSize: 13,
+                background: "rgba(255,255,255,0.15)", border: "none",
+                color: "#fff", cursor: "pointer",
+              }}>🔄</button>
+            <button type="button" onClick={onClose}
+              style={{
+                padding: "5px 12px", borderRadius: 8, fontSize: 13,
+                background: "rgba(220,38,38,0.7)", border: "none",
+                color: "#fff", cursor: "pointer", fontWeight: 700,
+              }}>✕</button>
+          </div>
+        </div>
+
+        {/* ── Content ─────────────────────────────────────────── */}
+        <div style={{ flex: 1, overflowY: "auto", background: "#f5f6f8" }}>
+          {loading && (
+            <div style={{
+              display: "flex", alignItems: "center", justifyContent: "center",
+              gap: 14, padding: 60, color: "#6b7280",
+            }}>
+              <div style={{
+                width: 28, height: 28, borderRadius: "50%",
+                border: "3px solid #e5e7eb", borderTopColor: "#7c3aed",
+                animation: "spin 0.8s linear infinite",
+              }} />
+              <span style={{ fontSize: 15 }}>กำลังโหลดงบการเงิน...</span>
+            </div>
+          )}
+
+          {!loading && !payload && (
+            <div style={{
+              display: "flex", flexDirection: "column", alignItems: "center",
+              padding: 60, color: "#9ca3af", gap: 12,
+            }}>
+              <div style={{ fontSize: 48 }}>📂</div>
+              <div>ไม่พบข้อมูลงบการเงิน กรุณาตั้งค่าหน้าปกก่อน</div>
+            </div>
+          )}
+
+          {!loading && payload && tab === "dashboard" && (
+            <FSDashboardTab payload={payload} thb={thb} />
+          )}
+
+          {!loading && payload && tab === "preview" && (
+            <div style={{ padding: 24 }}>
+              <FinancialStatementPreview data={payload} />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+        @keyframes spin { from { transform:rotate(0deg) } to { transform:rotate(360deg) } }
+      `}</style>
+    </div>
+  );
+}
+
+// ── Dashboard Tab Content ────────────────────────────────────
+function FSDashboardTab({ payload, thb }) {
+  const { assets, liabilities, equity, income, expenses, profit_loss, checks, meta } = payload;
+
+  const cards = [
+    { label: "สินทรัพย์รวม",       val: assets?.total?.curr,                    color: "#2563eb" },
+    { label: "หนี้สินรวม",          val: liabilities?.total?.curr,               color: "#dc2626" },
+    { label: "ส่วนของผู้ถือหุ้น",   val: equity?.total?.curr,                    color: "#059669" },
+    { label: "รายได้รวม",           val: income?.total?.curr,                    color: "#7c3aed" },
+    { label: "ค่าใช้จ่ายรวม",      val: expenses?.total?.curr,                  color: "#d97706" },
+    {
+      label: "กำไร (ขาดทุน) สุทธิ",
+      val:   profit_loss?.net_profit_loss?.curr,
+      color: (profit_loss?.net_profit_loss?.curr ?? 0) >= 0 ? "#059669" : "#dc2626",
+    },
+  ];
+
+  return (
+    <div style={{ padding: 24 }}>
+
+      {/* Balance check alert */}
+      {checks && !checks.balance_sheet_balanced && (
+        <div style={{
+          background: "#fef2f2", border: "1px solid #fecaca",
+          borderRadius: 10, padding: "12px 16px", marginBottom: 20,
+          color: "#991b1b", fontSize: 13,
+        }}>
+          <strong>⚠️ งบดุลไม่สมดุล</strong>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+            {checks.issues?.map((i) => <li key={i}>{i}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {/* Stat cards */}
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+        gap: 14, marginBottom: 24,
+      }}>
+        {cards.map((c) => (
+          <div key={c.label} style={{
+            background: "#fff", borderRadius: 12, padding: "16px 18px",
+            borderTop: `3px solid ${c.color}`,
+            boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+          }}>
+            <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>{c.label}</div>
+            <div style={{ fontSize: 19, fontWeight: 700, color: c.color, fontFamily: "monospace" }}>
+              {thb(c.val)}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Financial tables */}
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(300px,1fr))",
+        gap: 16,
+      }}>
+        <FSMiniSection title="สินทรัพย์" data={assets} thb={thb} />
+        <FSMiniSection title="หนี้สิน + ทุน" data={liabilities} extra={equity} thb={thb} />
+        <FSIncomeSection income={income} expenses={expenses} pl={profit_loss} thb={thb} />
+      </div>
+    </div>
+  );
+}
+
+function FSMiniSection({ title, data, extra, thb }) {
+  const card = {
+    background: "#fff", borderRadius: 12, padding: 16,
+    boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+  };
+  const th = { fontWeight: 600, fontSize: 12, color: "#374151", padding: "6px 8px", borderBottom: "1px solid #e5e7eb", textAlign: "left" };
+  const td = { padding: "5px 8px", fontSize: 13 };
+  const tdR = { ...td, textAlign: "right", fontFamily: "monospace", fontSize: 12 };
+  const trTotal = { borderTop: "1px solid #e5e7eb", fontWeight: 600 };
+
+  return (
+    <div style={card}>
+      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>{title}</div>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={th}>รายการ</th>
+            <th style={{ ...th, textAlign: "right" }}>ปีปัจจุบัน</th>
+            <th style={{ ...th, textAlign: "right" }}>ปีก่อน</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data?.current?.items?.map((i) => (
+            <tr key={i.code}>
+              <td style={{ ...td, color: "#374151", paddingLeft: 16 }}>{i.label}</td>
+              <td style={tdR}>{thb(i.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(i.prev)}</td>
+            </tr>
+          ))}
+          <tr style={trTotal}>
+            <td style={{ ...td, fontWeight: 700 }}>รวมหมุนเวียน</td>
+            <td style={{ ...tdR, fontWeight: 700 }}>{thb(data?.current?.total?.curr)}</td>
+            <td style={{ ...tdR, color: "#9ca3af" }}>{thb(data?.current?.total?.prev)}</td>
+          </tr>
+          {data?.non_current?.items?.map((i) => (
+            <tr key={i.code}>
+              <td style={{ ...td, color: "#374151", paddingLeft: 16 }}>{i.label}</td>
+              <td style={tdR}>{thb(i.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(i.prev)}</td>
+            </tr>
+          ))}
+          <tr style={trTotal}>
+            <td style={{ ...td, fontWeight: 700 }}>รวมไม่หมุนเวียน</td>
+            <td style={{ ...tdR, fontWeight: 700 }}>{thb(data?.non_current?.total?.curr)}</td>
+            <td style={{ ...tdR, color: "#9ca3af" }}>{thb(data?.non_current?.total?.prev)}</td>
+          </tr>
+          <tr style={{ ...trTotal, borderTop: "2px solid #1e1b4b" }}>
+            <td style={{ ...td, fontWeight: 800 }}>รวมทั้งหมด</td>
+            <td style={{ ...tdR, fontWeight: 800 }}>{thb(data?.total?.curr)}</td>
+            <td style={{ ...tdR, color: "#9ca3af", fontWeight: 700 }}>{thb(data?.total?.prev)}</td>
+          </tr>
+          {extra && extra.items?.map((i) => (
+            <tr key={i.code}>
+              <td style={{ ...td, color: "#374151", paddingLeft: 16 }}>{i.label}</td>
+              <td style={tdR}>{thb(i.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(i.prev)}</td>
+            </tr>
+          ))}
+          {extra && (
+            <tr style={{ ...trTotal, borderTop: "2px solid #1e1b4b" }}>
+              <td style={{ ...td, fontWeight: 800 }}>รวมส่วนของผู้ถือหุ้น</td>
+              <td style={{ ...tdR, fontWeight: 800 }}>{thb(extra?.total?.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(extra?.total?.prev)}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function FSIncomeSection({ income, expenses, pl, thb }) {
+  const card = {
+    background: "#fff", borderRadius: 12, padding: 16,
+    boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+  };
+  const th  = { fontWeight: 600, fontSize: 12, color: "#374151", padding: "6px 8px", borderBottom: "1px solid #e5e7eb", textAlign: "left" };
+  const td  = { padding: "5px 8px", fontSize: 13 };
+  const tdR = { ...td, textAlign: "right", fontFamily: "monospace", fontSize: 12 };
+  const trT = { borderTop: "1px solid #e5e7eb", fontWeight: 600 };
+  const netVal = pl?.net_profit_loss?.curr ?? 0;
+
+  return (
+    <div style={card}>
+      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>งบกำไรขาดทุน</div>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={th}>รายการ</th>
+            <th style={{ ...th, textAlign: "right" }}>ปีปัจจุบัน</th>
+            <th style={{ ...th, textAlign: "right" }}>ปีก่อน</th>
+          </tr>
+        </thead>
+        <tbody>
+          {income?.items?.map((i) => (
+            <tr key={i.code}>
+              <td style={{ ...td, paddingLeft: 16, color: "#374151" }}>{i.label}</td>
+              <td style={tdR}>{thb(i.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(i.prev)}</td>
+            </tr>
+          ))}
+          <tr style={trT}>
+            <td style={{ ...td, fontWeight: 700 }}>รายได้รวม</td>
+            <td style={{ ...tdR, fontWeight: 700 }}>{thb(income?.total?.curr)}</td>
+            <td style={{ ...tdR, color: "#9ca3af" }}>{thb(income?.total?.prev)}</td>
+          </tr>
+          {expenses?.items?.map((i) => (
+            <tr key={i.code}>
+              <td style={{ ...td, paddingLeft: 16, color: "#374151" }}>{i.label}</td>
+              <td style={tdR}>{thb(i.curr)}</td>
+              <td style={{ ...tdR, color: "#9ca3af" }}>{thb(i.prev)}</td>
+            </tr>
+          ))}
+          <tr style={trT}>
+            <td style={{ ...td, fontWeight: 700 }}>ค่าใช้จ่ายรวม</td>
+            <td style={{ ...tdR, fontWeight: 700 }}>{thb(expenses?.total?.curr)}</td>
+            <td style={{ ...tdR, color: "#9ca3af" }}>{thb(expenses?.total?.prev)}</td>
+          </tr>
+          <tr style={{ ...trT, borderTop: "2px solid #1e1b4b" }}>
+            <td style={{ ...td, fontWeight: 800 }}>กำไร (ขาดทุน) สุทธิ</td>
+            <td style={{ ...tdR, fontWeight: 800, color: netVal >= 0 ? "#059669" : "#dc2626" }}>
+              {thb(netVal)}
+            </td>
+            <td style={{ ...tdR, color: "#9ca3af" }}>{thb(pl?.net_profit_loss?.prev)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}

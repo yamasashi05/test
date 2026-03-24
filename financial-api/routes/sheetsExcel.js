@@ -1751,11 +1751,22 @@ router.post("/:adjSheetId/adj/add", async (req, res) => {
       [totalAdj, totalAdj, lead_sheet_id, account_code]
     );
 
+    // ✅ FIX: cascade → recompute Sum Lead
+    const [adjSheetMeta] = await conn.query(
+      `SELECT file_id FROM excel_sheets WHERE id=? LIMIT 1`, [adjSheetId]
+    );
+    const adjFileId = adjSheetMeta?.[0]?.file_id;
+    let sumLeadResult = null;
+    if (adjFileId) {
+      sumLeadResult = await recomputeSumLeadFromLead(conn, adjFileId);
+    }
+
     await conn.commit();
     return res.json({
-      message: "ADJ added & Lead recalculated",
+      message: "ADJ added & Lead + Sum Lead recalculated",
       account_code,
-      total_adj: totalAdj
+      total_adj: totalAdj,
+      sumLead: sumLeadResult
     });
 
   } catch (err) {
@@ -1767,4 +1778,34 @@ router.post("/:adjSheetId/adj/add", async (req, res) => {
 });
 
 
+
+/* =========================================================
+ * POST /files/:fileId/recompute-sum-lead
+ * Manual trigger recompute Sum Lead จาก Lead sheet
+ * ========================================================= */
+router.post('/files/:fileId/recompute-sum-lead', async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return res.status(400).json({ error: 'Invalid fileId' });
+
+  // ✅ FIX: ใช้ db.getConnection() แทน pool.getConnection() เพราะ db = pool.promise()
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await recomputeSumLeadFromLead(conn, fileId);
+    await conn.commit();
+    if (result.skipped) {
+      return res.status(422).json({ error: result.reason, ...result });
+    }
+    res.json({ message: 'Sum Lead recomputed', ...result });
+  } catch (err) {
+    await conn.rollback();
+    console.error('POST /recompute-sum-lead error:', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    conn.release();
+  }
+});
+
+// ✅ export recomputeSumLeadFromLead สำหรับใช้ใน route อื่น
 module.exports = router;
+module.exports.recomputeSumLeadFromLead = recomputeSumLeadFromLead;

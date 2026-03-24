@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db'); // ❌ ห้ามแก้ไฟล์นี้ตามที่บอก
+const { apiOk, apiErr, n } = require('../shared/types');
 
 // ใช้ promise wrapper ของ mysql2
 const pool = db.promise();
@@ -30,7 +31,7 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ error: 'Invalid excel_file_id' });
     }
     if (excelSheetIdRaw !== undefined && !excelSheetId) {
-      return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+      return apiErr(res, 400, 'Invalid excel_sheet_id', 'INVALID_PARAM');
     }
 
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
@@ -96,7 +97,7 @@ router.get('/', async (req, res) => {
       [...params, limit, offset]
     );
 
-    res.json({
+    return apiOk(res, {
       page,
       limit,
       total,
@@ -106,7 +107,7 @@ router.get('/', async (req, res) => {
     });
   } catch (err) {
     console.error('GET /lead-group-review-queue error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -143,7 +144,7 @@ router.get('/groups', async (req, res) => {
       params
     );
 
-    res.json({
+    return apiOk(res, {
       total: rows.length,
       rows: rows.map(r => ({
         id: r.id,
@@ -158,7 +159,7 @@ router.get('/groups', async (req, res) => {
     });
   } catch (err) {
     console.error('GET /lead-group-review-queue/groups error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -198,16 +199,16 @@ router.put('/:queueId/edit', async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Not found' });
+      return apiErr(res, 404, 'Not found', 'NOT_FOUND');
     }
 
-    res.json({ message: 'Updated and marked as edited' });
+    return apiOk(res, { queue_id: Number(queueId) }, 'Updated and marked as edited');
   } catch (err) {
     console.error(
       'PUT /lead-group-review-queue/:queueId/edit error:',
       err
     );
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -220,7 +221,7 @@ router.put('/:queueId/status', async (req, res) => {
   const { status, username } = req.body;
 
   if (!['approved', 'rejected'].includes(status)) {
-    return res.status(400).json({ error: 'Invalid status' });
+    return apiErr(res, 400, 'Invalid status', 'INVALID_PARAM');
   }
 
   let conn;
@@ -236,7 +237,7 @@ router.put('/:queueId/status', async (req, res) => {
     if (rows.length === 0) {
       await conn.rollback();
       conn.release();
-      return res.status(404).json({ error: 'Not found' });
+      return apiErr(res, 404, 'Not found', 'NOT_FOUND');
     }
 
     const row = rows[0];
@@ -471,7 +472,7 @@ router.put('/:queueId/status', async (req, res) => {
           'Account name': accountName,
           'Group': finalGroupCode,
           'Group Name': finalGroupName,
-          'Balance': currentBalance ?? balanceRaw ?? null,
+          'Balance': currentBalance ?? balanceRawText ?? null,
         };
 
         const [insertRes] = await conn.query(
@@ -528,7 +529,7 @@ router.put('/:queueId/status', async (req, res) => {
 
     await conn.commit();
     conn.release();
-    res.json({
+    return apiOk(res, {
       message:
         status === 'approved'
           ? 'Status updated to correct'
@@ -543,7 +544,7 @@ router.put('/:queueId/status', async (req, res) => {
       await conn.rollback();
       conn.release();
     }
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -572,17 +573,17 @@ router.put('/:queueId/note', async (req, res) => {
 
     // เช็คว่ามี queue_id นี้ในระบบหรือไม่
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Review queue not found' });
+      return apiErr(res, 404, 'Review queue not found', 'NOT_FOUND');
     }
 
-    res.json({ 
+    return apiOk(res, { 
       message: 'Review note updated successfully',
       queue_id: queueId,
       review_note: review_note || null
     });
   } catch (err) {
     console.error('PUT /lead-group-review-queue/:queueId/note error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -601,7 +602,7 @@ router.post('/apply-to-sheet', async (req, res) => {
   const sheetId = Number(req.body?.excel_sheet_id);
 
   if (!sheetId) {
-    return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+    return apiErr(res, 400, 'Invalid excel_sheet_id', 'INVALID_PARAM');
   }
 
   try {
@@ -630,14 +631,14 @@ router.post('/apply-to-sheet', async (req, res) => {
       [sheetId]
     );
 
-    res.json({
+    return apiOk(res, {
       message: 'Applied FINAL group values to sheet',
       affected_rows: result.affectedRows ?? 0,
       changed_rows: result.changedRows ?? 0,
     });
   } catch (err) {
     console.error('POST /lead-group-review-queue/apply-to-sheet error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -646,7 +647,7 @@ router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
   const sheetId = Number(req.body?.excel_sheet_id);
 
   if (!sheetId) {
-    return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+    return apiErr(res, 400, 'Invalid excel_sheet_id', 'INVALID_PARAM');
   }
 
   try {
@@ -668,7 +669,7 @@ router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
       [sheetId]
     );
 
-    res.json({
+    return apiOk(res, {
       message: 'Successfully applied approved lead accounts to sheet',
       excel_sheet_id: sheetId,
       affected_rows: result.affectedRows ?? 0, // จำนวนแถวที่ตรงเงื่อนไข
@@ -677,7 +678,7 @@ router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
 
   } catch (err) {
     console.error('POST /apply-lead-accounts-to-sheet error:', err);
-    res.status(500).json({ error: 'Internal server error', details: err.message });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR', err.message);
   }
 });
 
@@ -687,7 +688,7 @@ router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
  * ======================================================= */
 router.get('/summary', async (req, res) => {
   const fileId = Number(req.query.excel_file_id);
-  if (!fileId) return res.status(400).json({ error: 'Invalid excel_file_id' });
+  if (!fileId) return apiErr(res, 400, 'Invalid excel_file_id', 'INVALID_PARAM');
 
   try {
     const [rows] = await pool.query(
@@ -712,10 +713,10 @@ router.get('/summary', async (req, res) => {
     // can_generate = ไม่มี pending / edited / rejected ค้างอยู่
     summary.can_generate = summary.pending === 0 && summary.edited === 0 && summary.rejected === 0;
 
-    res.json(summary);
+    return apiOk(res, summary);
   } catch (err) {
     console.error('GET /lead-group-review-queue/summary error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
   }
 });
 
@@ -727,7 +728,7 @@ router.get('/summary', async (req, res) => {
 router.post('/approve-all', async (req, res) => {
   const fileId = Number(req.body?.excel_file_id);
   const username = req.body?.username || 'system';
-  if (!fileId) return res.status(400).json({ error: 'Invalid excel_file_id' });
+  if (!fileId) return apiErr(res, 400, 'Invalid excel_file_id', 'INVALID_PARAM');
 
   let conn;
   try {
@@ -776,11 +777,181 @@ router.post('/approve-all', async (req, res) => {
     }
 
     await conn.commit();
-    res.json({ message: `Approved ${approvedCount} items`, approved: approvedCount });
+    return apiOk(res, { approved: approvedCount }, `Approved ${approvedCount} items`);
   } catch (err) {
     console.error('POST /approve-all error:', err);
     if (conn) await conn.rollback();
-    res.status(500).json({ error: 'Internal server error' });
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
+
+/* =========================================================
+ * POST /apply-and-recompute
+ * Apply final_group จาก queue ที่ approved/correct ลง Lead
+ * แล้ว recompute Sum Lead ในครั้งเดียว
+ * body: { excel_file_id, lead_sheet_id }
+ * ========================================================= */
+router.post('/apply-and-recompute', async (req, res) => {
+  const fileId     = Number(req.body?.excel_file_id);
+  const leadSheetId = Number(req.body?.lead_sheet_id) || null;
+  if (!fileId) return apiErr(res, 400, 'Invalid excel_file_id', 'INVALID_PARAM');
+
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+
+    // 1. ตรวจสอบ queue
+    const [[qCheck]] = await conn.query(
+      `SELECT
+         SUM(CASE WHEN q.status IN ('pending','edited','rejected') THEN 1 ELSE 0 END) AS not_done,
+         COUNT(*) AS total
+       FROM lead_group_review_queue q
+       JOIN lead_group_batch b ON b.batch_id = q.batch_id
+       JOIN excel_sheets s     ON s.id = b.excel_sheet_id
+       WHERE s.file_id = ?`,
+      [fileId]
+    );
+    if (Number(qCheck.not_done) > 0) {
+      await conn.rollback();
+      return apiErr(res, 422, 'ยังมี queue ที่ยังไม่ผ่าน review', 'QUEUE_INCOMPLETE', {
+        not_done: qCheck.not_done,
+      });
+    }
+
+    // 2. หา Lead sheet id
+    let targetLeadSheetId = leadSheetId;
+    if (!targetLeadSheetId) {
+      const [[ls]] = await conn.query(
+        `SELECT id FROM excel_sheets
+         WHERE file_id = ? AND UPPER(TRIM(sheet_name)) = 'LEAD'
+         LIMIT 1`,
+        [fileId]
+      );
+      targetLeadSheetId = ls?.id || null;
+    }
+    if (!targetLeadSheetId) {
+      await conn.rollback();
+      return apiErr(res, 404, 'ไม่พบ Lead sheet', 'NOT_FOUND');
+    }
+
+    // 3. Apply final_group → Lead rows
+    // ✅ FIX: JSON path ต้องใช้ double-quote ล้อมชื่อ field (MySQL JSON syntax)
+    const [applyResult] = await conn.query(
+      `UPDATE excel_rows r
+       JOIN lead_group_review_queue q
+         ON q.account_code = JSON_UNQUOTE(JSON_EXTRACT(r.row_data, '$."Account code"'))
+         AND q.status IN ('approved','correct')
+       JOIN lead_group_batch b ON b.batch_id = q.batch_id
+       JOIN excel_sheets bs    ON bs.id = b.excel_sheet_id
+       SET r.row_data = JSON_SET(
+         r.row_data,
+         '$."Group"',      COALESCE(q.final_group_code, q.suggested_group_code),
+         '$."Group Name"', COALESCE(q.final_group_name, q.suggested_group_name)
+       )
+       WHERE r.sheet_id = ?
+         AND bs.file_id  = ?
+         AND (COALESCE(q.final_group_code, q.suggested_group_code) IS NOT NULL)`,
+      [targetLeadSheetId, fileId]
+    );
+
+    // 4. Recompute Sum Lead จาก Lead
+    // ✅ FIX: รองรับชื่อชีทหลายรูปแบบ
+    const [[sumLeadSheet]] = await conn.query(
+      `SELECT id FROM excel_sheets
+       WHERE file_id = ?
+         AND (
+           LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
+           OR LOWER(REPLACE(TRIM(sheet_name),' ','')) = 'sumlead'
+         )
+       LIMIT 1`,
+      [fileId]
+    );
+
+    let sumLeadResult = { skipped: true, reason: 'no_sum_lead_sheet' };
+
+    if (sumLeadSheet) {
+      // อ่าน Lead rows
+      const [leadRows] = await conn.query(
+        `SELECT row_data FROM excel_rows WHERE sheet_id = ?`,
+        [targetLeadSheetId]
+      );
+
+      const groupMap = new Map();
+      for (const r of leadRows) {
+        let d = r.row_data;
+        if (typeof d === 'string') { try { d = JSON.parse(d); } catch { continue; } }
+        const group     = String(d?.['Group']      || '').trim();
+        const groupName = String(d?.['Group Name'] || '').trim();
+        if (!group) continue;
+
+        const yp2  = n(d?.['YP2']  || d?.['yp2']  || 0);
+        const yp1  = n(d?.['YP1']  || d?.['yp1']  || 0);
+        const py   = n(d?.['PY']   || d?.['py']   || 0);
+        const adj  = n(d?.['ADJ']  || d?.['adj']  || 0);
+        const pyF  = n(d?.['PY(Final)'] || d?.['py_final'] || py + adj);
+
+        if (!groupMap.has(group)) {
+          groupMap.set(group, { group, groupName, yp2: 0, yp1: 0, py: 0, adj: 0, pyFinal: 0 });
+        }
+        const g = groupMap.get(group);
+        g.yp2     += yp2;
+        g.yp1     += yp1;
+        g.py      += py;
+        g.adj     += adj;
+        g.pyFinal += pyF;
+      }
+
+      const items = Array.from(groupMap.values())
+        .sort((a, b) => a.group.localeCompare(b.group))
+        .map(g => ({
+          'Group':           g.group,
+          'Group Name':      g.groupName,
+          'Sum of YP2':      g.yp2,
+          'Sum of YP1':      g.yp1,
+          'Sum of PY':       g.py,
+          'Sum of ADJ':      g.adj,
+          'Sum of PY(Final)':g.pyFinal,
+        }));
+
+      // replace Sum Lead rows
+      await conn.query(`DELETE FROM excel_rows WHERE sheet_id = ?`, [sumLeadSheet.id]);
+      for (let i = 0; i < items.length; i++) {
+        await conn.query(
+          `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES (?, ?, ?)`,
+          [sumLeadSheet.id, i, JSON.stringify(items[i])]
+        );
+      }
+      await conn.query(
+        `UPDATE excel_sheets SET row_count = ? WHERE id = ?`,
+        [items.length, sumLeadSheet.id]
+      );
+      sumLeadResult = { skipped: false, groups: items.length };
+    }
+
+    await conn.commit();
+    return apiOk(res, {
+      message: 'apply-and-recompute สำเร็จ',
+      trace: {
+        excel_file_id: fileId,
+        lead_sheet_id: targetLeadSheetId,
+        queue_total: Number(qCheck.total || 0),
+        queue_not_done: Number(qCheck.not_done || 0),
+        sum_lead_sheet_id: sumLeadSheet?.id || null,
+      },
+      apply: {
+        affectedRows: applyResult.affectedRows ?? 0,
+        changedRows:  applyResult.changedRows  ?? 0,
+      },
+      sumLead: sumLeadResult,
+    });
+  } catch (err) {
+    if (conn) await conn.rollback();
+    console.error('POST /apply-and-recompute error:', err);
+    return apiErr(res, 500, 'Internal server error', 'DB_ERROR', err.message);
   } finally {
     if (conn) conn.release();
   }

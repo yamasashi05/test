@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { io } from 'socket.io-client';
+import getSocket from '../socket';
 import 'animate.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { toast, ToastContainer } from 'react-toastify';
@@ -8,7 +8,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import Select from 'react-select';
 import './LineChat.css';
 
-const socket = io(`${process.env.REACT_APP_API_URL}`);
+const socket = getSocket();
 
 export default function LineChat({ openCompanyId }) {
     // Language support synchronized with Sidebar.js

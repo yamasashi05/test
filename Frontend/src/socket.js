@@ -1,14 +1,58 @@
-import { io } from 'socket.io-client';
+// src/socket.js
+// ─────────────────────────────────────────────────────────────
+// Socket.IO Singleton — ป้องกัน connection ซ้ำซ้อน
+// ใช้ร่วมกันทุก component แทนการ io() ใหม่ทุกครั้ง
+//
+// วิธีใช้ในทุกไฟล์:
+//   import getSocket from "../socket";   // ปรับ path ตามตำแหน่งไฟล์
+//   const socket = getSocket();
+// ─────────────────────────────────────────────────────────────
 
-const socket = io(process.env.REACT_APP_API_URL, {
-  transports: ['websocket'],
-  auth: {
-    token: localStorage.getItem('token'), // หาก backend ใช้ auth
-  },
-  withCredentials: true,
-  autoConnect: true,
- 
+import { io } from "socket.io-client";
 
-});
+let socket = null;
 
-export default socket;
+export function getSocket() {
+  if (socket && socket.connected) return socket;
+
+  // ถ้า disconnect อยู่ให้ destroy ก่อนสร้างใหม่
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+  }
+
+  const token = localStorage.getItem("token");
+  const API_URL =
+    process.env.REACT_APP_API_URL || "http://192.168.0.118:3000";
+
+  socket = io(API_URL, {
+    auth: { token },                          // JWT ส่งตอน handshake
+    transports: ["polling", "websocket"],     // polling ก่อน แล้ว upgrade
+    reconnection: true,
+    reconnectionDelay: 3000,
+    reconnectionAttempts: 5,
+    timeout: 10000,
+  });
+
+  socket.on("connect_error", (err) => {
+    // เงียบ — ไม่ spam console
+    if (process.env.NODE_ENV === "development") {
+      console.warn("[socket] connect_error:", err.message);
+    }
+  });
+
+  return socket;
+}
+
+// อัปเดต token (เช่น หลัง login ใหม่)
+export function refreshSocketToken() {
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+  }
+  return getSocket();
+}
+
+export default getSocket;

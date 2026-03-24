@@ -4,10 +4,10 @@ import { Container, Row, Col, Card, Spinner, Alert, Badge } from 'react-bootstra
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import io from 'socket.io-client';
+import getSocket from '../socket';
 import NavbarWithSidebar from './NavbarWithSidebar'; // Assuming you have a NavbarWithSidebar component
 
-const socket = io(process.env.REACT_APP_API_URL);
+const socket = getSocket();
 
 function CompanyDashboard() {
     const { id } = useParams();

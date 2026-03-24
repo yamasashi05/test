@@ -43,6 +43,10 @@ const io = new Server(server, {
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
     credentials: true,
   },
+  transports: ["polling"],   // ใช้ polling อย่างเดียว ไม่ upgrade WebSocket
+  allowUpgrades: false,      // ปิด upgrade เด็ดขาด
+  pingTimeout: 60000,        // เพิ่ม timeout กัน session หลุดบ่อย
+  pingInterval: 25000,
 });
 app.set("io", io);
 
@@ -53,11 +57,15 @@ io.use((socket, next) => {
     const token =
       socket.handshake.auth?.token ||
       (authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null);
-    if (!token) return next(new Error("unauthorized"));
+    if (!token) {
+      socket.user = null;   // ✅ anonymous ได้ แต่ไม่มี room
+      return next();
+    }
     socket.user = jwt.verify(token, process.env.JWT_SECRET);
     return next();
   } catch (err) {
-    return next(new Error("unauthorized"));
+    socket.user = null;     // ✅ token ผิดก็ไม่ crash
+    return next();
   }
 });
 
@@ -356,6 +364,9 @@ app.use('/api/adj', adjRouter);
 //AILeadreviewqueue
 const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
 
+// n8n Proxy (แก้ CORS: Browser ไม่สามารถยิงตรงไป localhost:5678 ได้)
+const n8nProxyRoutes = require("./routes/n8nProxy");
+
 //Generate Financial Statement
 const generateFinancialStatement = require('./routes/generateFinancialStatement');
 
@@ -363,6 +374,9 @@ const generateFinancialStatement = require('./routes/generateFinancialStatement'
 const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
 const noteExcel = require('./routes/excelNote')
+// ✅ FIX B7: ลบ duplicate mount ออก — mount จริงอยู่ด้านล่าง (app.use('/api/financial', generateFinancialStatement))
+// app.use("/api/financial", require("./routes/generateFinancialStatement")); // REMOVED — duplicate
+
 
 
 // const customerEmailsRouter = require('./routes/customerEmails');
@@ -510,7 +524,13 @@ app.use("/api/compare", compareRoute);
 
 //AILeadreviewqueue
 app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
-app.use('/api/generate-financial', generateFinancialStatement);
+// ✅ เปลี่ยนจาก /api/generate-financial → /api/financial
+// (ไม่ชนกับ /api/financials ที่มีอยู่แล้ว)
+app.use('/api/financial', generateFinancialStatement);
+app.use('/api/document-cover', documentCoverRoutes);
+
+// n8n Proxy — ส่ง FormData ต่อไปยัง n8n โดยไม่มีปัญหา CORS
+app.use("/api/n8n", n8nProxyRoutes);
 
 //AIAGENT
 app.use("/api/files", fileExcel)
@@ -518,7 +538,10 @@ app.use("/api/files", fileExcel)
 
 app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)
-app.use("/api/note-config", noteExcel)
+// ✅ เก็บ /api/note-config ไว้เหมือนเดิม (ไม่ชนกับ /api/notes ที่เป็น task notes)
+// เพิ่ม /api/fin-notes เป็น alias ใหม่สำหรับ financial notes โดยเฉพาะ
+// /api/note-config (เก่า) ย้ายไป /api/fin-notes แล้ว
+app.use("/api/fin-notes", noteExcel)  // financial notes (excelNote.js)
 
 // OCR & Exports
 app.use("/api/ocrKbank", ocrKbankRoute);

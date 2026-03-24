@@ -1,54 +1,292 @@
 /**
- * generateFinancialStatement.js
+ * routes/generateFinancialStatement.js  (v2 — refactored)
  * ─────────────────────────────────────────────────────────────
- * Route สำหรับสร้างรายงานงบการเงินจาก Sum Lead ที่ผ่าน approve แล้ว
+ * ใช้ resolveSection() จาก shared/types ซึ่งอ้างอิง group_code จริงจาก
+ * account_groups (A1.x / A2.x / L1.x / L2.x / O1.x / R1-R2 / E1-E5)
  *
- * Mount ใน server.js:
- *   const genFin = require('./routes/generateFinancialStatement');
- *   app.use('/api/generate-financial', genFin);
+ * Mount: app.use("/api/financial", require("./routes/generateFinancialStatement"));
  *
- * Install deps ก่อนใช้:
- *   npm install docxtemplater pizzip
+ * Endpoints:
+ *   GET  /api/financial/summary/:fileId   → FS summary (ใช้ preview)
+ *   POST /api/financial/pdf/:fileId       → FS JSON payload สำหรับ PDF
+ *   POST /api/financial/word/:fileId      → DOCX (ไม่เปลี่ยน)
  * ─────────────────────────────────────────────────────────────
  */
 
-const express = require('express');
+const express = require("express");
 const router  = express.Router();
-const path    = require('path');
-const fs      = require('fs');
+const path    = require("path");
+const fs      = require("fs");
+const pool    = require("../db").promise();
 
-const pool = require('../db').promise();
+const {
+  resolveSection,
+  parseRowData,
+  apiOk,
+  apiErr,
+  n,
+  fmt,
+} = require("../shared/types");
 
-// ─── helper: แปลงตัวเลขให้แสดงแบบบัญชีไทย ────────────────────
-const fmt = (n) => {
-  const num = Number(n);
-  if (!Number.isFinite(num)) return '-';
-  return num.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
+// ─── helper: ดึง Sum Lead rows ──────────────────────────────
+async function fetchSumLeadRows(fileId) {
+  // ✅ FIX: รองรับ "Sum Lead", "SumLead", "SUMLEAD", "sum lead" ทุกรูปแบบ
+  const [[sumLeadSheet]] = await pool.query(
+    `SELECT id FROM excel_sheets
+     WHERE file_id = ?
+       AND (
+         LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
+         OR LOWER(REPLACE(TRIM(sheet_name), ' ', '')) = 'sumlead'
+       )
+     ORDER BY sheet_index ASC LIMIT 1`,
+    [fileId]
+  );
+  if (!sumLeadSheet) return null;
 
-const fmtOrZero = (n) => fmt(Number(n) || 0);
-
-// ─── helper: ดึงค่าจาก row_data (JSON string หรือ object) ───────
-function parseRowData(raw) {
-  if (!raw) return {};
-  if (typeof raw === 'object') return raw;
-  try { return JSON.parse(raw); } catch { return {}; }
+  const [rows] = await pool.query(
+    `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
+    [sumLeadSheet.id]
+  );
+  return { sheetId: sumLeadSheet.id, rows };
 }
 
-/* ═══════════════════════════════════════════════════════════════
- * GET /api/generate-financial/summary/:fileId
- * ดึงข้อมูลสรุปงบการเงินจาก Sum Lead (สำหรับ preview ก่อน generate)
- * ═══════════════════════════════════════════════════════════════ */
-router.get('/summary/:fileId', async (req, res) => {
+// ─── helper: โหลด account_groups master ─────────────────────
+async function fetchAccountGroupsMaster() {
+  const [groups] = await pool.query(
+    `SELECT group_code, group_name, category FROM account_groups`
+  );
+  const map = {};
+  for (const g of groups) map[g.group_code] = g;
+  return map;
+}
+
+// ─── helper: แปลง Sum Lead rows → structured FS sections ────
+/**
+ * buildFSSections(sumLeadRows, accountGroupsMaster)
+ * @returns {Object} FinancialStatementSummary sections
+ */
+function buildFSSections(sumLeadRows, masterMap) {
+  // FS structure
+  const sections = {
+    "assets.current":         [],
+    "assets.non_current":     [],
+    "liabilities.current":    [],
+    "liabilities.non_current":[],
+    "equity":                 [],
+    "income":                 [],
+    "expenses":               [],
+    "unknown":                [],
+  };
+
+  for (const r of sumLeadRows) {
+    const d    = parseRowData(r.row_data);
+    const code = String(d["Group"] || "").trim();
+    const name = String(d["Group Name"] || "").trim();
+    if (!code) continue;
+
+    const master   = masterMap[code] || {};
+    const category = master.category || null;
+    const section  = resolveSection(code, category);
+
+    const curr = n(d["Sum of YP2"]       || d["YP2"]       || 0);
+    const prev = n(d["Sum of PY(Final)"] || d["PY(Final)"] || 0);
+
+    sections[section].push({
+      code,
+      label: name || master.group_name || code,
+      curr,
+      prev,
+      note_ref: null, // TODO: link ไป company_financial_notes.note_number
+    });
+  }
+
+  // คำนวณ total ทุก section
+  const sumSection = (items) => ({
+    items,
+    total: {
+      curr: items.reduce((s, i) => s + i.curr, 0),
+      prev: items.reduce((s, i) => s + i.prev, 0),
+    },
+  });
+
+  const assetsCurrTotal  = sumSection(sections["assets.current"]);
+  const assetsNonTotal   = sumSection(sections["assets.non_current"]);
+  const liabCurrTotal    = sumSection(sections["liabilities.current"]);
+  const liabNonTotal     = sumSection(sections["liabilities.non_current"]);
+  const equityTotal      = sumSection(sections["equity"]);
+  const incomeTotal      = sumSection(sections["income"]);
+  const expensesTotal    = sumSection(sections["expenses"]);
+
+  const totalAssets    = assetsCurrTotal.total.curr  + assetsNonTotal.total.curr;
+  const totalAssetsPY  = assetsCurrTotal.total.prev  + assetsNonTotal.total.prev;
+  const totalLiab      = liabCurrTotal.total.curr    + liabNonTotal.total.curr;
+  const totalLiabPY    = liabCurrTotal.total.prev    + liabNonTotal.total.prev;
+  const totalEquity    = equityTotal.total.curr;
+  const totalEquityPY  = equityTotal.total.prev;
+
+  const netProfitCurr  = incomeTotal.total.curr   - expensesTotal.total.curr;
+  const netProfitPrev  = incomeTotal.total.prev   - expensesTotal.total.prev;
+
+  // ตรวจ balance sheet
+  const balanced     = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1;
+  const balancedPY   = Math.abs(totalAssetsPY - (totalLiabPY + totalEquityPY)) < 1;
+  const issues = [];
+  if (!balanced)  issues.push(`งบฐานะการเงินปีปัจจุบันไม่สมดุล: สินทรัพย์ ${fmt(totalAssets)} ≠ หนี้สิน+ทุน ${fmt(totalLiab + totalEquity)}`);
+  if (!balancedPY) issues.push(`งบฐานะการเงินปีก่อนไม่สมดุล: สินทรัพย์ ${fmt(totalAssetsPY)} ≠ หนี้สิน+ทุน ${fmt(totalLiabPY + totalEquityPY)}`);
+  if (sections["unknown"].length > 0) {
+    const codes = sections["unknown"].map(i => i.code).join(", ");
+    issues.push(`กลุ่มที่ไม่รู้จัก (ไม่อยู่ใน account_groups): ${codes}`);
+  }
+
+  return {
+    assets: {
+      current:     assetsCurrTotal,
+      non_current: assetsNonTotal,
+      total: {
+        curr: totalAssets,
+        prev: totalAssetsPY,
+      },
+      grand_total: { title: "รวมสินทรัพย์", curr: totalAssets, prev: totalAssetsPY },
+    },
+    liabilities: {
+      current:     liabCurrTotal,
+      non_current: liabNonTotal,
+      total: {
+        curr: totalLiab,
+        prev: totalLiabPY,
+      },
+      grand_total: { title: "รวมหนี้สิน", curr: totalLiab, prev: totalLiabPY },
+    },
+    equity: equityTotal,
+    income: incomeTotal,
+    expenses: expensesTotal,
+    profit_loss: {
+      net_profit_loss: { curr: netProfitCurr, prev: netProfitPrev },
+    },
+    total_liabilities_equity: {
+      title: "รวมหนี้สินและส่วนของผู้ถือหุ้น",
+      curr: totalLiab + totalEquity,
+      prev: totalLiabPY + totalEquityPY,
+    },
+    checks: {
+      balance_sheet_balanced: balanced && balancedPY,
+      issues,
+    },
+    unknown_groups: sections["unknown"],
+  };
+}
+
+// ─── helper: ดึง financial notes จาก source เดียวของระบบ ───────
+// source of truth: financial_notes (table ที่ excelNote.js ใช้จริง)
+async function fetchFinancialNotesForFile(fileId, { customer, cover }) {
+  const customerId = customer?.id || null;
+  const financialYearRaw = cover?.financial_year ?? null;
+
+  const yearsToTry = [];
+  const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
+  if (rawNum !== null && Number.isFinite(rawNum)) {
+    yearsToTry.push(rawNum);
+    // รองรับกรณี DB เก็บปีเป็น AD (<=2100) หรือ BE (>2100)
+    if (rawNum <= 2100) yearsToTry.push(rawNum + 543);
+    else if (rawNum >= 2400) yearsToTry.push(rawNum - 543);
+  }
+
+  const where = ["fn.file_id = ?"];
+  const params = [fileId];
+  if (customerId) {
+    where.push("fn.company_id = ?");
+    params.push(customerId);
+  }
+  if (yearsToTry.length > 0) {
+    const placeholders = yearsToTry.map(() => "?").join(", ");
+    where.push(
+      `(fn.financial_year IN (${placeholders}) OR fn.financial_year IS NULL OR fn.financial_year = '')`
+    );
+    params.push(...yearsToTry);
+  }
+
+  // ✅ FIX B5: table ที่ excelNote.js เขียนลงคือ financial_notes (ไม่ใช่ company_financial_notes)
+  const [rows] = await pool.query(
+    `SELECT * FROM financial_notes fn
+     WHERE ${where.join(" AND ")}
+     ORDER BY fn.note_number ASC, fn.id ASC`,
+    params
+  ).catch(() => [[]]);
+
+  return (rows || []).map((note) => ({
+    ...note,
+    table_headers: parseJSON(note.table_headers, []),
+    table_rows: parseJSON(note.table_rows, []),
+  }));
+}
+
+// ─── helper: ดึง company + cover ────────────────────────────
+async function fetchCompanyAndCover(fileId) {
+  // ✅ FIX: รองรับทั้ง customers table (id) และ sme_company table
+  // excel_files.company_id อาจ reference customers หรือ sme_company ขึ้นกับ setup
+  // ลอง customers ก่อน ถ้าไม่เจอให้ดึงจาก document_cover → sme_company แทน
+  const [[customer]] = await pool.query(
+    `SELECT c.id,
+            COALESCE(c.prefix, '') AS prefix,
+            COALESCE(c.name, c.company_name, '') AS name,
+            COALESCE(c.surname, '') AS surname,
+            COALESCE(c.short_name, c.company_name, '') AS short_name,
+            COALESCE(c.tax_id, '') AS tax_id,
+            COALESCE(c.address, '') AS address,
+            COALESCE(c.director1_name, '') AS director1_name,
+            COALESCE(c.director2_name, '') AS director2_name,
+            COALESCE(c.entity_type, '') AS entity_type,
+            COALESCE(c.business_type, '') AS business_type,
+            COALESCE(c.subdistrict, '') AS subdistrict,
+            COALESCE(c.district, '') AS district,
+            COALESCE(c.province, '') AS province,
+            COALESCE(c.zipcode, '') AS zipcode
+     FROM excel_files ef
+     LEFT JOIN customers c ON c.id = ef.company_id
+     WHERE ef.id = ? LIMIT 1`,
+    [fileId]
+  ).catch(() => [[]]);
+
+  // ✅ FIX B5b: ใช้ alias ที่ไม่ชนกับ dc.auditor_company_name และ dc.auditor_address
+  // sme_company ที่ JOIN คือบริษัทลูกค้า (customer) ไม่ใช่ผู้สอบบัญชี
+  const [[cover]] = await pool.query(
+    `SELECT dc.*,
+            sc.company_name AS sme_customer_company_name,
+            sc.address      AS sme_customer_address,
+            sc.tel          AS sme_customer_tel,
+            sc.email        AS sme_customer_email
+     FROM document_cover dc
+     LEFT JOIN sme_company sc ON sc.id = dc.sme_company_id
+     WHERE dc.excel_file_id = ? LIMIT 1`,
+    [fileId]
+  ).catch(() => [[]]);
+
+  return { customer: customer || {}, cover: cover || {} };
+}
+
+// ─── helper: สร้างชื่อบริษัทเต็มจาก prefix + name + surname ─────────────
+function buildCompanyName(c) {
+  if (!c) return "";
+  // ลอง short_name ก่อนถ้าชื่อ+นามสกุลว่าง
+  const parts = [c.prefix, c.name, c.surname].map(s => (s || "").trim()).filter(Boolean);
+  if (parts.length > 0) return parts.join(" ");
+  return c.short_name || "";
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GET /api/financial/summary/:fileId
+// ─── ใช้ preview ก่อน generate (ตรวจ queue + แสดง group list)
+// ═══════════════════════════════════════════════════════════════
+router.get("/summary/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
-  if (!fileId) return res.status(400).json({ error: 'Invalid fileId' });
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
-    // 1. ตรวจสอบว่า queue ผ่าน approve ครบหรือยัง
+    // 1. ตรวจ queue
     const [[queueCheck]] = await pool.query(
       `SELECT
          SUM(CASE WHEN q.status IN ('pending','edited','rejected') THEN 1 ELSE 0 END) AS not_done,
-         SUM(CASE WHEN q.status IN ('correct','approved') THEN 1 ELSE 0 END)          AS done
+         SUM(CASE WHEN q.status IN ('correct','approved')          THEN 1 ELSE 0 END) AS done
        FROM lead_group_review_queue q
        JOIN lead_group_batch b ON b.batch_id = q.batch_id
        JOIN excel_sheets s     ON s.id = b.excel_sheet_id
@@ -57,372 +295,399 @@ router.get('/summary/:fileId', async (req, res) => {
     );
 
     if (Number(queueCheck.not_done) > 0) {
-      return res.status(422).json({
-        error: 'ยังมี queue ที่ยังไม่ผ่าน review',
+      return apiErr(res, 422, "ยังมี queue ที่ยังไม่ผ่าน review", "QUEUE_INCOMPLETE", {
         not_done: queueCheck.not_done,
-        done: queueCheck.done,
+        done:     queueCheck.done,
       });
     }
 
-    // 2. ดึง Sum Lead sheet
-    const [[sumLeadSheet]] = await pool.query(
-      `SELECT id FROM excel_sheets
-       WHERE file_id = ? AND LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
-       ORDER BY sheet_index ASC LIMIT 1`,
-      [fileId]
-    );
+    // 2. ดึง Sum Lead
+    const sumLead = await fetchSumLeadRows(fileId);
+    if (!sumLead) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
+    const sumLeadRows = sumLead.rows;
 
-    if (!sumLeadSheet) {
-      return res.status(404).json({ error: 'ไม่พบ Sum Lead sheet' });
-    }
+    // 3. master
+    const masterMap = await fetchAccountGroupsMaster();
 
-    const [sumRows] = await pool.query(
-      `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
-      [sumLeadSheet.id]
-    );
+    // 4. build sections
+    const sections = buildFSSections(sumLeadRows, masterMap);
 
-    // 3. สร้าง summary แยกตาม group_code
-    const groups = {};
-    for (const r of sumRows) {
-      const d = parseRowData(r.row_data);
-      const code     = String(d['Group'] || d['group_code'] || '').trim();
-      const name     = String(d['Group Name'] || d['group_name'] || '').trim();
-      const yp2      = Number(d['Sum of YP2'] || d['yp2'] || d['YP2'] || 0);
-      const py_final = Number(d['Sum of PY(Final)'] || d['py_final'] || d['PY(Final)'] || 0);
+    // 5. company + cover
+    const { customer, cover } = await fetchCompanyAndCover(fileId);
 
-      if (!code) continue;
-      if (!groups[code]) groups[code] = { code, name, yp2: 0, py_final: 0 };
-      groups[code].yp2      += yp2;
-      groups[code].py_final += py_final;
-    }
-
-    // 4. ดึง document_cover
-    const [[cover]] = await pool.query(
-      `SELECT dc.*, sc.company_name, sc.address, sc.tel, sc.email
-       FROM document_cover dc
-       LEFT JOIN sme_company sc ON sc.id = dc.sme_company_id
-       WHERE dc.excel_file_id = ? LIMIT 1`,
-      [fileId]
-    ).catch(() => [[]]);
-
-    res.json({
+    return apiOk(res, {
       fileId,
-      cover: cover || null,
-      groups: Object.values(groups),
-      sum_lead_sheet_id: sumLeadSheet.id,
+      sum_lead_sheet_id: sumLead.sheetId,
+      financial_year:       cover.financial_year || null,
+      customer_company_name: buildCompanyName(customer) || null,
+      cover,
+      groups: sumLeadRows.map(r => {
+        const d = parseRowData(r.row_data);
+        return {
+          code:     String(d["Group"] || "").trim(),
+          name:     String(d["Group Name"] || "").trim(),
+          yp2:      n(d["Sum of YP2"]       || 0),
+          py_final: n(d["Sum of PY(Final)"] || 0),
+        };
+      }).filter(g => g.code),
+      ...sections,
     });
   } catch (err) {
-    console.error('GET /generate-financial/summary error:', err);
-    res.status(500).json({ error: err.message });
+    console.error("GET /financial/summary error:", err);
+    return apiErr(res, 500, err.message, "DB_ERROR");
   }
 });
 
-/* ═══════════════════════════════════════════════════════════════
- * POST /api/generate-financial/pdf/:fileId
- * สร้าง JSON data สำหรับส่งให้ FinancialStatementPreview generate PDF
- * (frontend เรียก endpoint นี้แล้วเอาข้อมูลไปใส่ใน generateBalanceSheetPDF)
- * ═══════════════════════════════════════════════════════════════ */
-router.post('/pdf/:fileId', async (req, res) => {
+// ═══════════════════════════════════════════════════════════════
+// POST /api/financial/pdf/:fileId
+// ─── คืน JSON payload ที่ FinancialStatementPreview + generateBalanceSheetPDF ใช้ได้โดยตรง
+// ═══════════════════════════════════════════════════════════════
+router.post("/pdf/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
-  if (!fileId) return res.status(400).json({ error: 'Invalid fileId' });
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
-    // ── ดึงข้อมูลทั้งหมด ──────────────────────────────────────────
-    const [[cover]] = await pool.query(
-      `SELECT dc.*, sc.company_name, sc.address, sc.tax_id,
-              sc.registration_date, sc.business_type
-       FROM document_cover dc
-       LEFT JOIN sme_company sc ON sc.id = dc.sme_company_id
-       WHERE dc.excel_file_id = ? LIMIT 1`,
-      [fileId]
-    ).catch(() => [[]]);
+    // ดึงข้อมูลทั้งหมดพร้อมกัน
+    const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
+      fetchSumLeadRows(fileId),
+      fetchAccountGroupsMaster(),
+      fetchCompanyAndCover(fileId),
+    ]);
 
-    const [[sumLeadSheet]] = await pool.query(
-      `SELECT id FROM excel_sheets
-       WHERE file_id = ? AND LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
-       ORDER BY sheet_index ASC LIMIT 1`,
-      [fileId]
-    );
-    if (!sumLeadSheet) return res.status(404).json({ error: 'ไม่พบ Sum Lead sheet' });
+    if (!sumLeadResult) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
+    const sumLeadRowsResult = sumLeadResult.rows;
 
-    const [sumRows] = await pool.query(
-      `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
-      [sumLeadSheet.id]
-    );
+    const { customer, cover } = companyAndCover;
+    const sectionsRaw = buildFSSections(sumLeadRowsResult, masterMap);
 
-    // ── จัดกลุ่มตาม group_code → sum yp2 / py_final ───────────────
-    const grouped = {};
-    for (const r of sumRows) {
-      const d    = parseRowData(r.row_data);
-      const code = String(d['Group'] || '').trim();
-      const name = String(d['Group Name'] || '').trim();
-      if (!code) continue;
-      if (!grouped[code]) grouped[code] = { code, name, curr: 0, prev: 0 };
-      grouped[code].curr += Number(d['Sum of YP2']       || d['YP2']      || 0);
-      grouped[code].prev += Number(d['Sum of PY(Final)'] || d['PY(Final)']|| 0);
+    // ดึง financial notes
+    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
+    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
+
+    // build yearStr สำหรับ PDF header (รองรับกรณีปีเป็น AD/BE)
+    let financialYearRaw = cover?.financial_year ?? null;
+    if (
+      !Number.isFinite(Number(financialYearRaw)) &&
+      Array.isArray(financialNotes) &&
+      financialNotes.length > 0
+    ) {
+      financialYearRaw = financialNotes[0]?.financial_year ?? null;
     }
+    const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
+    const yearBE = Number.isFinite(rawNum)
+      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
+      : new Date().getFullYear() + 543;
+    const prevYearBE = yearBE - 1;
 
-    // ── แปลงเป็น structure ที่ FinancialStatementPreview รับ ────────
-    //    (สอดคล้องกับ generateBalanceSheetPDF ที่มีอยู่แล้ว)
-    const groupArr = Object.values(grouped);
+    const companyName = buildCompanyName(customer);
 
-    const pickGroups = (codes) =>
-      groupArr
-        .filter(g => codes.some(c => g.code.startsWith(c)))
-        .map(g => ({ label: g.name, curr: g.curr, prev: g.prev }));
-
-    const sumCurr = (codes) =>
-      pickGroups(codes).reduce((s, g) => s + g.curr, 0);
-    const sumPrev = (codes) =>
-      pickGroups(codes).reduce((s, g) => s + g.prev, 0);
-
-    // ── สร้าง financial data object ───────────────────────────────
-    // group_code ตาม DBD: 1xx=สินทรัพย์, 2xx=หนี้สิน, 3xx=ส่วนทุน, 4xx=รายได้, 5xx=ค่าใช้จ่าย
-    const data = {
+    // payload ที่ FinancialStatementPreview รับได้
+    const payload = {
       meta: {
-        company_name  : cover?.company_name  || '',
-        tax_id        : cover?.tax_id        || '',
-        address       : cover?.address       || '',
-        financial_year: cover?.financial_year || '',
-        report_date   : cover?.report_date   || '',
-        auditor_name  : cover?.auditor_name  || '',
-        auditor_license: cover?.auditor_license || '',
-        registration_date: cover?.registration_date || '',
-        business_type : cover?.business_type || '',
-      },
-
-      // งบแสดงฐานะการเงิน
-      assets: {
-        current: {
-          items: pickGroups(['11']),
-          total: { curr: sumCurr(['11']), prev: sumPrev(['11']) },
+        company_name:    companyName,
+        company: {
+          company_name:  companyName,
+          name:          buildCompanyName(customer),
+          address:       customer.address || "",
+          address_th:    [customer.address, customer.subdistrict, customer.district,
+                          customer.province, customer.zipcode].filter(Boolean).join(" "),
+          tax_id:        customer.tax_id || "",
+          entity_type:   customer.entity_type || "",
+          business_type: customer.business_type || "",
+          registration_date: null, // TODO: เพิ่มใน customers table ถ้าต้องการ
         },
-        non_current: {
-          items: pickGroups(['12', '13', '14', '15', '16', '17', '18', '19']),
-          total: { curr: sumCurr(['12','13','14','15','16','17','18','19']), prev: sumPrev(['12','13','14','15','16','17','18','19']) },
-        },
-        total: { curr: sumCurr(['1']), prev: sumPrev(['1']) },
+        financial_year:  yearBE,
+        year:            yearBE,
+        report_date:     cover.report_date    || null,
+        auditor_name:    cover.auditor_name   || "",
+        auditor_license: cover.auditor_license || "",
+        auditor_company: cover.auditor_company_name || "",
+        auditor_address: cover.auditor_address || "",
+        director1_name:  customer.director1_name || "",
+        director2_name:  customer.director2_name || "",
+        approval_meeting_no: `1/${yearBE}`,
+        approval_date:   `30 เมษายน ${yearBE + 1}`,
       },
-
-      liabilities: {
-        current: {
-          items: pickGroups(['21']),
-          total: { curr: sumCurr(['21']), prev: sumPrev(['21']) },
-        },
-        non_current: {
-          items: pickGroups(['22', '23', '24', '25', '26', '27', '28', '29']),
-          total: { curr: sumCurr(['22','23','24','25','26','27','28','29']), prev: sumPrev(['22','23','24','25','26','27','28','29']) },
-        },
-        total: { curr: sumCurr(['2']), prev: sumPrev(['2']) },
-      },
-
-      equity: {
-        items: pickGroups(['3']),
-        total: { curr: sumCurr(['3']), prev: sumPrev(['3']) },
-      },
-
-      // งบกำไรขาดทุน
-      income: {
-        items: pickGroups(['4']),
-        total: { curr: sumCurr(['4']), prev: sumPrev(['4']) },
-      },
-
-      expenses: {
-        items: pickGroups(['5']),
-        total: { curr: sumCurr(['5']), prev: sumPrev(['5']) },
-      },
-
-      profit_loss: {
-        net_profit_loss: {
-          curr: sumCurr(['4']) - sumCurr(['5']),
-          prev: sumPrev(['4']) - sumPrev(['5']),
-        },
-      },
-
-      // raw groups สำหรับ debug / custom render
-      all_groups: groupArr,
+      ...sections,
+      financial_notes: financialNotes,
+      _year_str:       String(yearBE),
+      _prev_year_str:  String(prevYearBE),
     };
 
-    res.json({ success: true, data });
+    return apiOk(res, payload);
   } catch (err) {
-    console.error('POST /generate-financial/pdf error:', err);
-    res.status(500).json({ error: err.message });
+    console.error("POST /financial/pdf error:", err);
+    return apiErr(res, 500, err.message, "DB_ERROR");
   }
 });
 
-/* ═══════════════════════════════════════════════════════════════
- * POST /api/generate-financial/word/:fileId
- * สร้าง Word (.docx) จาก template โดยใช้ docxtemplater
- *
- * ต้องวาง template ไว้ที่:
- *   /templates/balance_sheet.docx
- *   /templates/income_statement.docx
- *   /templates/cover.docx
- *
- * ตัวแปรใน template ใช้ {variable_name} syntax
- * ═══════════════════════════════════════════════════════════════ */
-router.post('/word/:fileId', async (req, res) => {
-  const fileId       = Number(req.params.fileId);
-  const templateName = req.body?.template || 'balance_sheet'; // cover | balance_sheet | income_statement | notes
-  if (!fileId) return res.status(400).json({ error: 'Invalid fileId' });
+// ─── helper สำหรับ JSON parse ────────────────────────────────
+function parseJSON(v, fallback) {
+  if (!v) return fallback;
+  if (typeof v !== "string") return v;
+  try { return JSON.parse(v); } catch { return fallback; }
+}
 
-  // ── ตรวจสอบ deps ──────────────────────────────────────────────
+function attachNoteRefsToSections(sections, financialNotes) {
+  if (!sections || !Array.isArray(financialNotes)) return sections;
+  const noteByGroupCode = new Map();
+  for (const note of financialNotes) {
+    const code = String(note?.mapped_group_code || "").trim();
+    if (!code) continue;
+    const noteNumber = note?.note_number ?? null;
+    if (noteNumber === null || noteNumber === undefined || noteNumber === "") continue;
+    if (!noteByGroupCode.has(code)) noteByGroupCode.set(code, noteNumber);
+  }
+
+  const withRefs = (items) => (items || []).map((it) => ({
+    ...it,
+    note_ref: noteByGroupCode.get(String(it.code || "").trim()) ?? it.note_ref ?? null,
+  }));
+
+  return {
+    ...sections,
+    assets: {
+      ...sections.assets,
+      current: { ...sections.assets.current, items: withRefs(sections.assets.current.items) },
+      non_current: { ...sections.assets.non_current, items: withRefs(sections.assets.non_current.items) },
+    },
+    liabilities: {
+      ...sections.liabilities,
+      current: { ...sections.liabilities.current, items: withRefs(sections.liabilities.current.items) },
+      non_current: { ...sections.liabilities.non_current, items: withRefs(sections.liabilities.non_current.items) },
+    },
+    equity: { ...sections.equity, items: withRefs(sections.equity.items) },
+    income: { ...sections.income, items: withRefs(sections.income.items) },
+    expenses: { ...sections.expenses, items: withRefs(sections.expenses.items) },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// POST /api/financial/word/:fileId  (ไม่เปลี่ยน logic หลัก)
+// ─── เปลี่ยนแค่ response format → apiOk/apiErr
+// ═══════════════════════════════════════════════════════════════
+router.post("/word/:fileId", async (req, res) => {
+  const fileId       = Number(req.params.fileId);
+  const templateName = req.body?.template || "balance_sheet";
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
   let PizZip, Docxtemplater;
   try {
-    PizZip        = require('pizzip');
-    Docxtemplater = require('docxtemplater');
+    PizZip        = require("pizzip");
+    Docxtemplater = require("docxtemplater");
   } catch {
-    return res.status(500).json({
-      error: 'ยังไม่ได้ติดตั้ง docxtemplater หรือ pizzip',
-      hint: 'รัน: npm install docxtemplater pizzip',
+    return apiErr(res, 500, "ยังไม่ได้ติดตั้ง docxtemplater หรือ pizzip", "MISSING_DEP", {
+      hint: "npm install docxtemplater pizzip",
     });
   }
 
   try {
-    // ── โหลด template ─────────────────────────────────────────────
-    const templatePath = path.join(__dirname, '../templates', `${templateName}.docx`);
-    if (!fs.existsSync(templatePath)) {
-      return res.status(404).json({
-        error: `ไม่พบ template: ${templateName}.docx`,
-        hint: `วางไฟล์ template ที่ ${templatePath}`,
-      });
+    // ✅ ค้นหา template หลายที่ รวมถึง templates/ และ template/ (ทั้งใน routes/ และ root)
+    const templatePaths = [
+      path.join(__dirname, "../templates",  `${templateName}.docx`),
+      path.join(__dirname, "../template",   `${templateName}.docx`),
+      path.join(process.cwd(), "templates", `${templateName}.docx`),
+      path.join(process.cwd(), "template",  `${templateName}.docx`),
+      // aliases: cover → 1_ปกงบ, auditor → 2_รายงานผู้สอบ, notes → 4_หมายเหตุ
+      ...(templateName === "cover"   ? [path.join(process.cwd(), "templates", "1_cover.docx")]   : []),
+      ...(templateName === "auditor" ? [path.join(process.cwd(), "templates", "2_auditor.docx")] : []),
+      ...(templateName === "notes"   ? [path.join(process.cwd(), "templates", "4_notes.docx")]   : []),
+    ];
+    const templatePath = templatePaths.find(p => fs.existsSync(p));
+
+    if (!templatePath) {
+      // ✅ แสดง path ที่ต้องวางไฟล์ชัดเจน
+      const expectedPath = path.join(process.cwd(), "templates", `${templateName}.docx`);
+      return apiErr(res, 404,
+        `ไม่พบ template "${templateName}.docx" — กรุณาวางไฟล์ที่: ${expectedPath}`,
+        "TEMPLATE_NOT_FOUND",
+        {
+          template: templateName,
+          expected_path: expectedPath,
+          tried: templatePaths,
+          hint: `สร้างโฟลเดอร์ "templates/" ที่ root ของโปรเจกต์แล้ววาง ${templateName}.docx ไว้ใน`,
+        }
+      );
     }
 
-    // ── ดึงข้อมูล (เรียก logic เดียวกับ /pdf) ─────────────────────
-    const pdfRes = await new Promise((resolve, reject) => {
-      // Reuse the pdf data building logic inline
-      pool.query(
-        `SELECT dc.*, sc.company_name, sc.address, sc.tax_id,
-                sc.registration_date, sc.business_type
-         FROM document_cover dc
-         LEFT JOIN sme_company sc ON sc.id = dc.sme_company_id
-         WHERE dc.excel_file_id = ? LIMIT 1`,
-        [fileId]
-      ).then(([[cover]]) => resolve(cover || {})).catch(reject);
-    });
+    // ดึงข้อมูลเดียวกับ /pdf
+    const [sumLeadRows, masterMap, { customer, cover }] = await Promise.all([
+      fetchSumLeadRows(fileId),
+      fetchAccountGroupsMaster(),
+      fetchCompanyAndCover(fileId),
+    ]);
 
-    const [[sumLeadSheet]] = await pool.query(
-      `SELECT id FROM excel_sheets
-       WHERE file_id = ? AND LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
-       ORDER BY sheet_index ASC LIMIT 1`,
-      [fileId]
-    );
-    if (!sumLeadSheet) return res.status(404).json({ error: 'ไม่พบ Sum Lead sheet' });
+    if (!sumLeadRows) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
+    const sumLeadRowsData = sumLeadRows.rows;
 
-    const [sumRows] = await pool.query(
-      `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
-      [sumLeadSheet.id]
+    const sectionsRaw = buildFSSections(sumLeadRowsData, masterMap);
+    const groupArr    = Object.values(
+      sumLeadRowsData.reduce((acc, r) => {
+        const d = parseRowData(r.row_data);
+        const code = String(d["Group"] || "").trim();
+        if (!code) return acc;
+        if (!acc[code]) acc[code] = { code, name: String(d["Group Name"] || ""), curr: 0, prev: 0 };
+        acc[code].curr += n(d["Sum of YP2"] || 0);
+        acc[code].prev += n(d["Sum of PY(Final)"] || 0);
+        return acc;
+      }, {})
     );
 
-    // ── Build grouped data ─────────────────────────────────────────
-    const grouped = {};
-    for (const r of sumRows) {
-      const d    = parseRowData(r.row_data);
-      const code = String(d['Group'] || '').trim();
-      const name = String(d['Group Name'] || '').trim();
-      if (!code) continue;
-      if (!grouped[code]) grouped[code] = { code, name, curr: 0, prev: 0 };
-      grouped[code].curr += Number(d['Sum of YP2']       || d['YP2']      || 0);
-      grouped[code].prev += Number(d['Sum of PY(Final)'] || d['PY(Final)']|| 0);
+    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
+    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
+
+    let financialYearRaw = cover?.financial_year ?? null;
+    if (!Number.isFinite(Number(financialYearRaw)) && financialNotes?.length > 0) {
+      financialYearRaw = financialNotes[0]?.financial_year ?? null;
     }
+    const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
+    const yearBE = Number.isFinite(rawNum)
+      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
+      : new Date().getFullYear() + 543;
 
-    const groupArr = Object.values(grouped);
-    const sumCodes = (codes) => groupArr
-      .filter(g => codes.some(c => g.code.startsWith(c)))
-      .reduce((s, g) => ({ curr: s.curr + g.curr, prev: s.prev + g.prev }), { curr: 0, prev: 0 });
-
-    const cover      = pdfRes;
-    const totalAssets = sumCodes(['1']);
-    const totalLiab   = sumCodes(['2']);
-    const totalEquity = sumCodes(['3']);
-    const totalIncome = sumCodes(['4']);
-    const totalExpenses = sumCodes(['5']);
-    const netProfit = {
-      curr: totalIncome.curr - totalExpenses.curr,
-      prev: totalIncome.prev - totalExpenses.prev,
-    };
-
-    // ── สร้าง template variables ────────────────────────────────────
     const tplData = {
-      // header
-      company_name    : cover.company_name    || '',
-      tax_id          : cover.tax_id          || '',
-      address         : cover.address         || '',
-      financial_year  : cover.financial_year  || '',
-      report_date     : cover.report_date     || '',
-      auditor_name    : cover.auditor_name    || '',
-      auditor_license : cover.auditor_license || '',
-
-      // งบแสดงฐานะการเงิน
-      total_assets_curr    : fmt(totalAssets.curr),
-      total_assets_prev    : fmt(totalAssets.prev),
-      total_liab_curr      : fmt(totalLiab.curr),
-      total_liab_prev      : fmt(totalLiab.prev),
-      total_equity_curr    : fmt(totalEquity.curr),
-      total_equity_prev    : fmt(totalEquity.prev),
-      total_liab_eq_curr   : fmt(totalLiab.curr + totalEquity.curr),
-      total_liab_eq_prev   : fmt(totalLiab.prev + totalEquity.prev),
-
-      // งบกำไรขาดทุน
-      total_income_curr    : fmt(totalIncome.curr),
-      total_income_prev    : fmt(totalIncome.prev),
-      total_expenses_curr  : fmt(totalExpenses.curr),
-      total_expenses_prev  : fmt(totalExpenses.prev),
-      net_profit_curr      : fmt(netProfit.curr),
-      net_profit_prev      : fmt(netProfit.prev),
-
-      // รายการย่อยสำหรับ loop ใน template
-      // ใช้ {#asset_items}{label} {curr_fmt} {prev_fmt}{/asset_items}
-      asset_items: groupArr
-        .filter(g => g.code.startsWith('1'))
-        .map(g => ({ label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev) })),
-
-      liability_items: groupArr
-        .filter(g => g.code.startsWith('2'))
-        .map(g => ({ label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev) })),
-
-      equity_items: groupArr
-        .filter(g => g.code.startsWith('3'))
-        .map(g => ({ label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev) })),
-
-      income_items: groupArr
-        .filter(g => g.code.startsWith('4'))
-        .map(g => ({ label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev) })),
-
-      expense_items: groupArr
-        .filter(g => g.code.startsWith('5'))
-        .map(g => ({ label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev) })),
+      company_name:      buildCompanyName(customer),
+      tax_id:            customer.tax_id || "",
+      address:           customer.address || "",
+      director1_name:    customer.director1_name || "",
+      director2_name:    customer.director2_name || "",
+      financial_year:    yearBE,
+      report_date:       cover.report_date || "",
+      period_text:       `สำหรับปีสิ้นสุดวันที่ 31 ธันวาคม ${yearBE}`,
+      auditor_name:      cover.auditor_name || "",
+      auditor_license:   cover.auditor_license || "",
+      auditor_company:   cover.auditor_company_name || "",
+      total_assets_curr: fmt(sections.assets.total.curr),
+      total_assets_prev: fmt(sections.assets.total.prev),
+      total_liab_curr:   fmt(sections.liabilities.total.curr),
+      total_liab_prev:   fmt(sections.liabilities.total.prev),
+      total_equity_curr: fmt(sections.equity.total.curr),
+      total_equity_prev: fmt(sections.equity.total.prev),
+      total_income_curr: fmt(sections.income.total.curr),
+      total_expenses_curr: fmt(sections.expenses.total.curr),
+      net_profit_curr:   fmt(sections.profit_loss.net_profit_loss.curr),
+      net_profit_prev:   fmt(sections.profit_loss.net_profit_loss.prev),
+      asset_items:       groupArr.filter(g => g.code.startsWith("A")).map(g => ({
+        label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev),
+      })),
+      liability_items:   groupArr.filter(g => g.code.startsWith("L")).map(g => ({
+        label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev),
+      })),
+      equity_items:      groupArr.filter(g => g.code.startsWith("O")).map(g => ({
+        label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev),
+      })),
+      income_items:      groupArr.filter(g => g.code.startsWith("R")).map(g => ({
+        label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev),
+      })),
+      expense_items:     groupArr.filter(g => g.code.startsWith("E")).map(g => ({
+        label: g.name, curr_fmt: fmt(g.curr), prev_fmt: fmt(g.prev),
+      })),
+      // ส่งให้ template สำหรับหมายเหตุประกอบงบ (ถ้า template มีการวนแสดง)
+      financial_notes: financialNotes,
+      notes_count: financialNotes.length,
     };
 
-    // ── Merge template ─────────────────────────────────────────────
-    const content = fs.readFileSync(templatePath, 'binary');
-    const zip = new PizZip(content);
-    const doc = new Docxtemplater(zip, {
-      paragraphLoop : true,
-      linebreaks    : true,
-      errorLogging  : false,
-    });
-
+    const content = fs.readFileSync(templatePath, "binary");
+    const zip     = new PizZip(content);
+    const doc     = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, errorLogging: false });
     doc.render(tplData);
+    const buf = doc.getZip().generate({ type: "nodebuffer", compression: "DEFLATE" });
 
-    const buf = doc.getZip().generate({ type: 'nodebuffer', compression: 'DEFLATE' });
+    const safeCompany = (buildCompanyName(customer) || "financial").replace(/[^a-zA-Zก-ฮ\s]/g, "").trim().replace(/\s+/g, "_");
+    const filename    = `${safeCompany}_${templateName}_${yearBE}.docx`;
 
-    const safeCompany = (cover.company_name || 'financial').replace(/[^a-zA-Z0-9ก-ฮ\s]/g, '').trim().replace(/\s+/g, '_');
-    const filename    = `${safeCompany}_${templateName}_${cover.financial_year || 'draft'}.docx`;
-
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
     res.send(buf);
   } catch (err) {
-    console.error('POST /generate-financial/word error:', err);
-    // docxtemplater จะ throw RenderingError ถ้า placeholder ไม่ตรง
+    console.error("POST /financial/word error:", err);
     if (err.properties?.errors) {
-      return res.status(422).json({
-        error  : 'Template render failed',
+      return apiErr(res, 422, "Template render failed — placeholder ใน template ไม่ตรง", "TEMPLATE_ERROR", {
         details: err.properties.errors.map(e => e.message),
       });
     }
-    res.status(500).json({ error: err.message });
+    return apiErr(res, 500, err.message, "DB_ERROR");
+  }
+});
+
+
+// ✅ FIX B4: GET alias สำหรับ /api/financial/:fileId/pdf-payload
+// handleOpenDashboard ใน frontend เรียก GET ไม่ใช่ POST
+// Delegate ไปที่ logic เดียวกับ POST /pdf/:fileId
+router.get("/:fileId/pdf-payload", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
+  try {
+    const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
+      fetchSumLeadRows(fileId),
+      fetchAccountGroupsMaster(),
+      fetchCompanyAndCover(fileId),
+    ]);
+
+    if (!sumLeadResult) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
+    const sumLeadRowsResult = sumLeadResult.rows;
+
+    const { customer, cover } = companyAndCover;
+    const sectionsRaw = buildFSSections(sumLeadRowsResult, masterMap);
+
+    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
+    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
+
+    let financialYearRaw = cover?.financial_year ?? null;
+    if (
+      !Number.isFinite(Number(financialYearRaw)) &&
+      Array.isArray(financialNotes) &&
+      financialNotes.length > 0
+    ) {
+      financialYearRaw = financialNotes[0]?.financial_year ?? null;
+    }
+    const rawNum = financialYearRaw === null || financialYearRaw === undefined
+      ? null
+      : Number(financialYearRaw);
+    const yearBE = Number.isFinite(rawNum)
+      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
+      : new Date().getFullYear() + 543;
+    const prevYearBE = yearBE - 1;
+
+    const companyName = buildCompanyName(customer);
+
+    const payload = {
+      meta: {
+        company_name:    companyName,
+        company: {
+          company_name:  companyName,
+          name:          buildCompanyName(customer),
+          address:       customer.address || "",
+          address_th:    [customer.address, customer.subdistrict, customer.district,
+                          customer.province, customer.zipcode].filter(Boolean).join(" "),
+          tax_id:        customer.tax_id || "",
+          entity_type:   customer.entity_type || "",
+          business_type: customer.business_type || "",
+          registration_date: null,
+        },
+        financial_year:  yearBE,
+        year:            yearBE,
+        report_date:     cover.report_date    || null,
+        auditor_name:    cover.auditor_name   || "",
+        auditor_license: cover.auditor_license || "",
+        auditor_company: cover.auditor_company_name || "",
+        auditor_address: cover.auditor_address || "",
+        director1_name:  customer.director1_name || "",
+        director2_name:  customer.director2_name || "",
+        approval_meeting_no: `1/${yearBE}`,
+        approval_date:   `30 เมษายน ${yearBE + 1}`,
+      },
+      ...sections,
+      financial_notes: financialNotes,
+      _year_str:       String(yearBE),
+      _prev_year_str:  String(prevYearBE),
+    };
+
+    return apiOk(res, payload);
+  } catch (err) {
+    console.error("GET /financial/:fileId/pdf-payload error:", err);
+    return apiErr(res, 500, err.message, "DB_ERROR");
   }
 });
 

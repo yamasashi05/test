@@ -1,367 +1,342 @@
-/* ========================================================= */
-/* ✅ Financial Preview Styles (Prefix: fin-preview-) */
-/* ========================================================= */
+/* =========================================================
+   Financial Preview Styles (ซิงค์กับ Office Accounting v2)
+   Prefix: fin-preview-
+   ========================================================= */
 
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --fp-navy:       #0d1b2a;
+  --fp-gold:       #e8a838;
+  --fp-blue:       #2563eb;
+  --fp-green:      #059669;
+  --fp-red:        #e11d48;
+  --fp-text:       #0f172a;
+  --fp-text-sub:   #64748b;
+  --fp-bg:         #525659;
+  --fp-surface:    #ffffff;
+  --fp-border:     #e2e8f0;
+  --fp-shadow-xl:  0 20px 60px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.1);
+  --fp-r:          6px;
+}
+
+/* ===== OVERLAY ===== */
 .fin-preview-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.7);
-    /* พื้นหลังเข้มขึ้นเพื่อให้กระดาษเด่น */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 10000;
-    backdrop-filter: blur(4px);
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  justify-content: stretch;
+  align-items: stretch;
+  z-index: 10000;
+  backdrop-filter: blur(4px);
 }
 
+/* ===== SCROLL CONTENT (PDF viewer) ===== */
 .fin-preview-content {
-    flex: 1;
-    width: 100%;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 40px;
-    padding: 40px 0;
-    background: #525659;
-    /* PDF Viewer Background */
+  flex: 1;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  padding: 40px 0;
+  background: var(--fp-bg);
 }
 
-/* Top Bar / Control Bar */
+/* ===== TOP BAR ===== */
 .fin-preview-top-bar {
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-    background: #2c3e50;
-    width: 100%;
-    padding: 10px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-    color: white;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: var(--fp-navy);
+  width: 100%;
+  padding: 10px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+  color: #fff;
 }
 
 .fin-preview-top-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.fin-preview-icon {
-    font-size: 20px;
-}
+.fin-preview-icon { font-size: 20px; }
 
 .fin-preview-top-bar .fin-preview-title {
-    font-size: 16px;
-    font-weight: 500;
-    color: #ecf0f1;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  font-family: 'Sarabun', sans-serif;
 }
 
 .fin-preview-actions {
-    display: flex;
-    gap: 12px;
+  display: flex;
+  gap: 10px;
 }
 
 .fin-preview-btn-pdf {
-    background: #e67e22;
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 14px;
-    transition: background 0.2s;
+  background: var(--fp-gold);
+  color: var(--fp-navy);
+  border: none;
+  padding: 7px 16px;
+  border-radius: var(--fp-r);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Sarabun', sans-serif;
+  transition: all 0.2s;
 }
 
 .fin-preview-btn-pdf:hover {
-    background: #d35400;
+  background: #d4921e;
+  transform: translateY(-1px);
 }
 
 .fin-preview-btn-close {
-    background: #95a5a6;
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 14px;
+  background: rgba(255,255,255,0.12);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 7px 14px;
+  border-radius: var(--fp-r);
+  cursor: pointer;
+  font-size: 13px;
+  font-family: 'Sarabun', sans-serif;
+  transition: background 0.2s;
 }
 
 .fin-preview-btn-close:hover {
-    background: #7f8c8d;
+  background: rgba(255,255,255,0.22);
 }
 
 .fin-preview-title {
-    font-size: 18px;
-    font-weight: bold;
-    color: #333;
+  font-size: 18px;
+  font-weight: bold;
+  color: #333;
 }
 
-/* กระดาษ A4 */
+/* ===== A4 PAPER ===== */
 .fin-preview-paper {
-    background: white;
-    width: 210mm;
-    min-height: 297mm;
-    padding: 20mm 25mm;
-    /* ขอบกระดาษมาตรฐาน (ซ้ายขวา 2.5cm) */
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-    color: #000;
-    font-family: "Sarabun", "TH Sarabun New", sans-serif;
-    /* ตรวจสอบว่าโหลดฟอนต์มาแล้ว */
-    font-size: 16px;
-    line-height: 1.6;
-    box-sizing: border-box;
-    position: relative;
-    z-index: 2;
+  background: white;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 25mm;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.35);
+  color: #000;
+  font-family: "TH Sarabun New", "Sarabun", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 2;
 }
 
-/* Styles สำหรับข้อความทั่วไป */
-.fin-preview-text-center {
-    text-align: center;
-}
+/* ===== TEXT UTILS ===== */
+.fin-preview-text-center { text-align: center; }
+.fin-preview-text-right  { text-align: right; }
+.fin-preview-text-bold   { font-weight: bold; }
+.fin-preview-font-xl     { font-size: 24px; }
+.fin-preview-font-lg     { font-size: 20px; }
+.fin-preview-font-md     { font-size: 18px; }
+.fin-preview-mt-10       { margin-top: 100px; }
+.fin-preview-mt-5        { margin-top: 50px; }
+.fin-preview-mb-2        { margin-bottom: 20px; }
 
-.fin-preview-text-right {
-    text-align: right;
-}
-
-.fin-preview-text-bold {
-    font-weight: bold;
-}
-
-.fin-preview-font-xl {
-    font-size: 24px;
-}
-
-.fin-preview-font-lg {
-    font-size: 20px;
-}
-
-.fin-preview-font-md {
-    font-size: 18px;
-}
-
-.fin-preview-mt-10 {
-    margin-top: 100px;
-}
-
-.fin-preview-mt-5 {
-    margin-top: 50px;
-}
-
-.fin-preview-mb-2 {
-    margin-bottom: 20px;
-}
-
-/* จัดย่อหน้าในรายงานผู้สอบบัญชี */
+/* ===== AUDITOR TEXT ===== */
 .fin-preview-auditor-text p {
-    text-indent: 40px;
-    margin-bottom: 10px;
-    text-align: justify;
+  text-indent: 40px;
+  margin-bottom: 10px;
+  text-align: justify;
 }
 
 .fin-preview-signature-block {
-    margin-top: 60px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+  margin-top: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
-/* ================= Cover Page Styles ================= */
+/* ===== COVER PAGE ===== */
 .fin-preview-cover-page {
-    position: relative;
-    padding: 2.5cm !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    align-items: flex-start !important;
+  position: relative;
+  padding: 2.5cm !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
 }
 
 .fin-preview-cover-decoration {
-    position: absolute;
-    top: 80mm;
-    left: 75mm;
+  position: absolute;
+  top: 80mm;
+  left: 75mm;
 }
 
 .fin-preview-cover-line-v {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 3.5pt;
-    height: 135mm;
-    background-color: #000;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3.5pt;
+  height: 135mm;
+  background-color: #000;
 }
 
 .fin-preview-cover-line-h {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100mm;
-    height: 0.5pt;
-    background-color: #000;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100mm;
+  height: 0.5pt;
+  background-color: #000;
 }
 
 .fin-preview-cover-content {
-    margin-top: 82mm;
-    /* Offset from top to match PDF's cornerY + text offset */
-    margin-left: 60mm;
-    /* Offset from left to match cornerX + indent */
-    text-align: left;
-    max-width: 110mm;
+  margin-top: 82mm;
+  margin-left: 60mm;
+  text-align: left;
+  max-width: 110mm;
 }
 
 .fin-preview-cover-company {
-    font-size: 28px;
-    /* Approx 22pt */
-    font-weight: bold;
-    margin-bottom: 25px;
-    /* Spacing between lines */
-    color: #000;
-    line-height: 1.2;
+  font-size: 28px;
+  font-weight: bold;
+  margin-bottom: 25px;
+  color: #000;
+  line-height: 1.2;
 }
 
 .fin-preview-cover-title {
-    font-size: 21px;
-    /* Approx 16pt */
-    font-weight: bold;
-    margin-bottom: 15px;
-    color: #000;
-    line-height: 1.2;
+  font-size: 21px;
+  font-weight: bold;
+  margin-bottom: 15px;
+  color: #000;
+  line-height: 1.2;
 }
 
 .fin-preview-cover-period {
-    font-size: 21px;
-    /* Approx 16pt */
-    font-weight: normal;
-    color: #000;
+  font-size: 21px;
+  font-weight: normal;
+  color: #000;
 }
 
-/* ================= Table & Header Styles ================= */
+/* ===== TABLE HEADER ===== */
 .fin-preview-header {
-    margin-bottom: 15px;
+  margin-bottom: 15px;
 }
 
 .fin-preview-company-name-small {
-    font-size: 18px;
-    font-weight: bold;
-    margin: 0;
+  font-size: 18px;
+  font-weight: bold;
+  margin: 0;
 }
 
 .fin-preview-sheet-title {
-    font-size: 16px;
-    font-weight: normal;
-    margin: 5px 0;
+  font-size: 16px;
+  font-weight: normal;
+  margin: 5px 0;
 }
 
 .fin-preview-date {
-    font-size: 14px;
-    margin: 0;
+  font-size: 14px;
+  margin: 0;
 }
 
 .fin-preview-unit-label {
-    text-align: right;
-    font-size: 14px;
-    margin-bottom: 5px;
+  text-align: right;
+  font-size: 14px;
+  margin-bottom: 5px;
 }
 
+/* ===== FINANCIAL TABLE ===== */
 .fin-preview-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-    /* ปรับขนาดตัวอักษรในตาราง */
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
 }
 
 .fin-preview-table th {
-    border-top: 1px solid #000;
-    border-bottom: 1px solid #000;
-    padding: 8px;
-    font-weight: bold;
-    vertical-align: bottom;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 8px;
+  font-weight: bold;
+  vertical-align: bottom;
+  font-size: 14px;
 }
 
 .fin-preview-table td {
-    padding: 6px 8px;
-    vertical-align: top;
+  padding: 5px 8px;
+  vertical-align: top;
+  font-size: 14px;
 }
 
 .fin-preview-amount {
-    text-align: right;
-    white-space: nowrap;
+  text-align: right;
+  white-space: nowrap;
 }
 
-/* Indentation Helpers */
-.fin-preview-indent-1 {
-    padding-left: 20px !important;
-}
+/* ===== INDENTATION ===== */
+.fin-preview-indent-1 { padding-left: 20px !important; }
+.fin-preview-indent-2 { padding-left: 40px !important; }
 
-.fin-preview-indent-2 {
-    padding-left: 40px !important;
-}
+/* ===== ACCOUNTING LINES ===== */
+.fin-preview-total-line  { border-bottom: 1px solid #000; }
+.fin-preview-double-line { border-bottom: 3px double #000; }
 
-/* Line Styles */
-.fin-preview-total-line {
-    border-bottom: 1px solid #000;
-}
+/* ===== SPACERS ===== */
+.fin-preview-spacer    { height: 10px; }
+.fin-preview-spacer-lg { height: 25px; }
 
-.fin-preview-double-line {
-    border-bottom: 3px double #000;
-    /* เส้นคู่ */
-}
-
-/* Spacer */
-.fin-preview-spacer {
-    height: 10px;
-}
-
-.fin-preview-spacer-lg {
-    height: 25px;
-}
-
-/* ================= Footer in Sheets ================= */
+/* ===== SHEET FOOTER ===== */
 .fin-preview-sheet-footer {
-    margin-top: 40px;
-    font-size: 14px;
+  margin-top: 40px;
+  font-size: 14px;
 }
 
-.fin-preview-sheet-footer p {
-    margin: 5px 0;
-}
+.fin-preview-sheet-footer p { margin: 5px 0; }
 
 .fin-preview-signature-area {
-    margin-top: 25px;
-    margin-bottom: 25px;
+  margin-top: 25px;
+  margin-bottom: 25px;
 }
 
-/* ================= Buttons ================= */
+/* ===== BUTTONS (in-page) ===== */
 .fin-preview-btn-primary {
-    background: #000;
-    color: white;
-    border: 1px solid #000;
-    padding: 8px 16px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
-    font-weight: bold;
-    transition: all 0.2s;
+  background: var(--fp-navy);
+  color: white;
+  border: 1px solid var(--fp-navy);
+  padding: 8px 18px;
+  border-radius: var(--fp-r);
+  cursor: pointer;
+  font-family: 'Sarabun', sans-serif;
+  font-weight: bold;
+  font-size: 13px;
+  transition: all 0.2s;
 }
 
 .fin-preview-btn-primary:hover {
-    background: #333;
-    transform: translateY(-1px);
+  background: #1a2d42;
+  transform: translateY(-1px);
 }
 
 .fin-preview-btn-secondary {
-    background: #fff;
-    color: #333;
-    border: 1px solid #ccc;
-    padding: 8px 16px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.2s;
+  background: #fff;
+  color: #333;
+  border: 1px solid var(--fp-border);
+  padding: 8px 16px;
+  border-radius: var(--fp-r);
+  cursor: pointer;
+  font-family: 'Sarabun', sans-serif;
+  font-size: 13px;
+  transition: all 0.2s;
 }
 
 .fin-preview-btn-secondary:hover {
-    background: #f5f5f5;
+  background: var(--fp-bg);
 }
