@@ -30,16 +30,19 @@ const N8N_BASE_URL = process.env.N8N_BASE_URL || "http://localhost:5678";
  */
 async function proxyToN8n(targetUrl, req, res) {
   try {
+    const contentType = req.headers["content-type"] || "";
+    const isJson = contentType.includes("application/json");
+
     const response = await fetch(targetUrl, {
       method: "POST",
-      body: req,
+      body: isJson ? JSON.stringify(req.body || {}) : req,
       headers: {
-        "content-type":  req.headers["content-type"]  || "",
-        "x-user-id":     req.headers["x-user-id"]     || "",
-        "x-auth-token":  req.headers["x-auth-token"]  || "",
+        "content-type": isJson ? "application/json" : contentType,
+        "x-user-id": req.headers["x-user-id"] || "",
+        "x-auth-token": req.headers["x-auth-token"] || "",
         "authorization": req.headers["authorization"] || "",
       },
-      duplex: "half", // Node 18+ ต้องใส่เมื่อ body เป็น readable stream
+      ...(isJson ? {} : { duplex: "half" }),
     });
 
     const text = await response.text();

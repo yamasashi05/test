@@ -223,8 +223,8 @@ async function fetchFinancialNotesForFile(fileId, { customer, cover }) {
 // ─── helper: ดึง company + cover ────────────────────────────
 async function fetchCompanyAndCover(fileId) {
   // ✅ FIX: รองรับทั้ง customers table (id) และ sme_company table
-  // excel_files.company_id อาจ reference customers หรือ sme_company ขึ้นกับ setup
-  // ลอง customers ก่อน ถ้าไม่เจอให้ดึงจาก document_cover → sme_company แทน
+  // excel_files.customer_id ใช้ชี้ไป customers เท่านั้น
+  // ส่วนข้อมูลบริษัทสำนักงาน/ผู้สอบ ใช้ document_cover.sme_company_id
   const [[customer]] = await pool.query(
     `SELECT c.id,
             COALESCE(c.prefix, '') AS prefix,
@@ -242,7 +242,7 @@ async function fetchCompanyAndCover(fileId) {
             COALESCE(c.province, '') AS province,
             COALESCE(c.zipcode, '') AS zipcode
      FROM excel_files ef
-     LEFT JOIN customers c ON c.id = ef.company_id
+     LEFT JOIN customers c ON c.id = ef.customer_id
      WHERE ef.id = ? LIMIT 1`,
     [fileId]
   ).catch(() => [[]]);

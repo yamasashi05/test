@@ -271,16 +271,27 @@ app.use(
 // -------------------------------
 app.use((req, res, next) => {
   const authHeader = req.headers["authorization"] || "";
+  const xAuthToken = req.headers["x-auth-token"] || "";
+
+  let token = null;
+
   if (authHeader.startsWith("Bearer ")) {
-    try {
-      const token = authHeader.split(" ")[1];
-      req.user = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (err) {
-      req.user = { role: "guest" };
-    }
-  } else {
+    token = authHeader.split(" ")[1];
+  } else if (xAuthToken) {
+    token = xAuthToken;
+  }
+
+  if (!token) {
+    req.user = { role: "guest" };
+    return next();
+  }
+
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (err) {
     req.user = { role: "guest" };
   }
+
   next();
 });
 
@@ -535,6 +546,8 @@ app.use("/api/n8n", n8nProxyRoutes);
 //AIAGENT
 app.use("/api/files", fileExcel)
 
+// ถ้ายังไม่มี route /api/companies สำหรับ sme_company CRUD
+app.use("/api/companies", require("./routes/companies")); // เพิ่มใหม่
 
 app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)

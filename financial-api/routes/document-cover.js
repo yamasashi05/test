@@ -174,9 +174,7 @@ router.get("/:fileId/company-list", verifyToken, async (req, res) => {
          id,
          company_name,
          tax_id,
-         address,
-         director1_name,
-         director2_name
+         address
        FROM sme_company
        ORDER BY company_name ASC`
     );

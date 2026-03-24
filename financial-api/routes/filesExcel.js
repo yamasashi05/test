@@ -147,13 +147,25 @@ router.post("/", upload.single("file"), async (req, res) => {
     if (!file) return apiErr(res, 400, "No file uploaded", "INVALID_PARAM");
 
     const userId = req.user?.id ?? null;
-    const companyId = req.body.company_id ? Number(req.body.company_id) : null;
-    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
+    const customerId =
+      req.body.customer_id != null
+        ? Number(req.body.customer_id)
+        : req.body.company_id != null
+        ? Number(req.body.company_id)
+        : null;
+
+    const originalNameUtf8 = (() => {
+      try {
+        return Buffer.from(file.originalname, "latin1").toString("utf8");
+      } catch {
+        return file.originalname;
+      }
+    })();
 
     const [result] = await db.query(
-      `INSERT INTO excel_files (user_id, company_id, original_name, storage_path, file_size, status)
+      `INSERT INTO excel_files (user_id, customer_id, original_name, storage_path, file_size, status)
        VALUES (?, ?, ?, ?, ?, 'uploaded')`,
-      [userId, companyId, originalNameUtf8, file.path, file.size]
+      [userId, customerId, originalNameUtf8, file.path, file.size]
     );
 
     await parseExcel(result.insertId, file.path);
@@ -169,10 +181,25 @@ router.post("/", upload.single("file"), async (req, res) => {
 router.get("/", async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT id, user_id, original_name, storage_path, file_size, status, parse_error, created_at, updated_at
-       FROM excel_files
-       ORDER BY created_at DESC`
-    );
+  `SELECT
+      ef.id,
+      ef.user_id,
+      ef.customer_id,
+      ef.financial_year,
+      ef.tb_mode,
+      ef.original_name,
+      ef.storage_path,
+      ef.file_size,
+      ef.status,
+      ef.parse_error,
+      ef.created_at,
+      ef.updated_at,
+      COALESCE(c.name, c.short_name) AS customer_name,
+      c.short_name
+   FROM excel_files ef
+   LEFT JOIN customers c ON c.id = ef.customer_id
+   ORDER BY ef.created_at DESC`
+);
     return apiOk(res, rows);
   } catch (err) {
     console.error("GET /api/files error:", err);
