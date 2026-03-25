@@ -19,7 +19,7 @@ import QuotationSidebar from "./QuotationSidebar";
 import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../socket";
+import getSocket from "../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 
@@ -34,6 +34,7 @@ function QuotationPage({
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
+  const socket = getSocket();
 
   const isCompanySelected = companyId && companyId !== "all";
 
@@ -158,11 +159,11 @@ function QuotationPage({
   useEffect(() => {
     socket.on("connect", () => console.log("📡 Connected"));
     socket.on("disconnect", () => console.log("⚠️ Disconnected"));
-    socket.io.on("reconnect", () => console.log("📡 Reconnected"));
+    socket.io?.on("reconnect", () => console.log("📡 Reconnected"));
     return () => {
       socket.off("connect");
       socket.off("disconnect");
-      socket.io.off("reconnect");
+      socket.io?.off("reconnect");
     };
   }, []);
 

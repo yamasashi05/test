@@ -20,7 +20,7 @@ import QuotationSidebar from "./QuotationSidebar";
 import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../socket";
+import getSocket from "../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
@@ -29,6 +29,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart , readO
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
+  const socket = getSocket();
 
   // State
   const [user, setUser] = useState(null);
@@ -88,11 +89,11 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart , readO
   useEffect(() => {
     socket.on("connect", () => console.log("📡 Connected"));
     socket.on("disconnect", () => console.log("⚠️ Disconnected"));
-    socket.io.on("reconnect", () => console.log("📡 Reconnected"));
+    socket.io?.on("reconnect", () => console.log("📡 Reconnected"));
     return () => {
       socket.off("connect");
       socket.off("disconnect");
-      socket.io.off("reconnect");
+      socket.io?.off("reconnect");
     };
   }, []);
 

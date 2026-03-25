@@ -29,25 +29,109 @@ const {
 } = require("../shared/types");
 
 // ─── helper: ดึง Sum Lead rows ──────────────────────────────
+function resolveGroupCodeFromAccountCode(accountCode = '') {
+  const c = String(accountCode || '').trim();
+  if (!c) return null;
+
+  // แบบจำลองคร่าว ๆ ของโครงสร้าง chart of accounts ธนาคารไทย
+  if (c.startsWith('11') || c.startsWith('12') || c.startsWith('13')) return 'A1'; // สินทรัพย์หมุนเวียน
+  if (c.startsWith('14') || c.startsWith('15') || c.startsWith('16') || c.startsWith('17')) return 'A2'; // สินทรัพย์ไม่หมุนเวียน
+  if (c.startsWith('21') || c.startsWith('22') || c.startsWith('23')) return 'L1'; // หนี้สินหมุนเวียน
+  if (c.startsWith('24') || c.startsWith('25') || c.startsWith('26') || c.startsWith('27')) return 'L2'; // หนี้สินไม่หมุนเวียน
+  if (c.startsWith('31') || c.startsWith('32') || c.startsWith('33')) return 'O1'; // ส่วนของผู้ถือหุ้น
+  if (c.startsWith('41') || c.startsWith('42') || c.startsWith('43') || c.startsWith('44')) return 'R1'; // รายได้
+  if (/^[5-7]/.test(c)) return 'E1'; // ค่าใช้จ่าย
+  return null;
+}
+
+function convertAccountRowsToSumLead(rows = []) {
+  const map = new Map();
+
+  for (const r of rows) {
+    const d = JSON.parse(typeof r.row_data === 'string' ? r.row_data : JSON.stringify(r.row_data));
+    const accountCode = String(d['Account code'] || d['AccountCode'] || d['account_code'] || '').trim();
+    const accountName = String(d['Account name'] || d['AccountName'] || d['account_name'] || '').trim();
+    const group = String(d['Group'] || d['group'] || resolveGroupCodeFromAccountCode(accountCode) || '').trim();
+    if (!group) continue;
+
+    const groupName = String(d['Group Name'] || d['group_name'] || accountName || group).trim();
+    const curr = n(d['Current balance'] || d['Current Balance'] || d['balance'] || d['amount'] || 0);
+    const prev = n(d['PY(Final)'] || d['PY'] || d['previous_balance'] || d['YP1'] || d['Previous balance'] || 0);
+
+    const key = group;
+    if (!map.has(key)) {
+      map.set(key, { Group: group, 'Group Name': groupName, 'Sum of YP2': 0, 'Sum of PY(Final)': 0 });
+    }
+    const aggregated = map.get(key);
+    aggregated['Sum of YP2'] += curr;
+    aggregated['Sum of PY(Final)'] += prev;
+  }
+
+  return Array.from(map.values()).map((item) => ({ row_data: item }));
+}
+
 async function fetchSumLeadRows(fileId) {
-  // ✅ FIX: รองรับ "Sum Lead", "SumLead", "SUMLEAD", "sum lead" ทุกรูปแบบ
+  // หาชีท Sum Lead (หรือชีทที่เป็น Trial Balance / Input)
   const [[sumLeadSheet]] = await pool.query(
-    `SELECT id FROM excel_sheets
+    `SELECT id, sheet_name FROM excel_sheets
      WHERE file_id = ?
        AND (
          LOWER(TRIM(sheet_name)) LIKE '%sum%lead%'
          OR LOWER(REPLACE(TRIM(sheet_name), ' ', '')) = 'sumlead'
+         OR LOWER(TRIM(sheet_name)) LIKE '%tb%2567%'
+         OR LOWER(TRIM(sheet_name)) LIKE '%trial%balance%'
+         OR LOWER(TRIM(sheet_name)) = 'input'
        )
      ORDER BY sheet_index ASC LIMIT 1`,
     [fileId]
   );
-  if (!sumLeadSheet) return null;
 
+  if (sumLeadSheet) {
+    const [rows] = await pool.query(
+      `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
+      [sumLeadSheet.id]
+    );
+
+    // ถ้าเป็น Sum Lead แบบมีคอลัมน์ Group แล้ว return ตรง ๆ
+    if (rows.length > 0) {
+      const first = rows[0].row_data;
+      const obj = typeof first === 'string' ? JSON.parse(first) : first;
+      if (obj && (obj['Group'] || obj['Group Name'] || obj['Sum of YP2'])) {
+        return { sheetId: sumLeadSheet.id, rows };
+      }
+
+      // ถ้าเป็น Account-level ให้ convert
+      const converted = convertAccountRowsToSumLead(rows);
+      if (converted.length > 0) {
+        return { sheetId: sumLeadSheet.id, rows: converted };
+      }
+    }
+  }
+
+  // fallback: หา sheet ไหนมี Account code แล้วแปลง
+  const [candidateSheets] = await pool.query(
+    `SELECT s.id FROM excel_sheets s
+     JOIN excel_rows r ON r.sheet_id = s.id
+     WHERE s.file_id = ?
+       AND (r.row_data LIKE '%"Account code"%' OR r.row_data LIKE '%"account_code"%')
+     GROUP BY s.id
+     ORDER BY s.sheet_index ASC
+     LIMIT 1`,
+    [fileId]
+  );
+
+  if (!candidateSheets.length) return null;
+
+  const candidateId = candidateSheets[0].id;
   const [rows] = await pool.query(
     `SELECT row_data FROM excel_rows WHERE sheet_id = ? ORDER BY row_index ASC`,
-    [sumLeadSheet.id]
+    [candidateId]
   );
-  return { sheetId: sumLeadSheet.id, rows };
+
+  const converted = convertAccountRowsToSumLead(rows);
+  if (converted.length === 0) return null;
+
+  return { sheetId: candidateId, rows: converted };
 }
 
 // ─── helper: โหลด account_groups master ─────────────────────
@@ -79,7 +163,7 @@ function buildFSSections(sumLeadRows, masterMap) {
   };
 
   for (const r of sumLeadRows) {
-    const d    = parseRowData(r.row_data);
+    const d = parseRowData(r.row_data || r);
     const code = String(d["Group"] || "").trim();
     const name = String(d["Group Name"] || "").trim();
     if (!code) continue;
@@ -88,8 +172,8 @@ function buildFSSections(sumLeadRows, masterMap) {
     const category = master.category || null;
     const section  = resolveSection(code, category);
 
-    const curr = n(d["Sum of YP2"]       || d["YP2"]       || 0);
-    const prev = n(d["Sum of PY(Final)"] || d["PY(Final)"] || 0);
+    const curr = n(d["Sum of YP2"]       || d["YP2"]       || d["Current balance"] || d["current_balance"] || 0);
+    const prev = n(d["Sum of PY(Final)"] || d["PY(Final)"] || d["PY"] || d["previous_balance"] || d["YP1"] || 0);
 
     sections[section].push({
       code,
@@ -227,6 +311,9 @@ async function fetchCompanyAndCover(fileId) {
   // ส่วนข้อมูลบริษัทสำนักงาน/ผู้สอบ ใช้ document_cover.sme_company_id
   const [[customer]] = await pool.query(
     `SELECT c.id,
+            ef.customer_id AS file_customer_id,
+            ef.financial_year AS file_financial_year,
+            ef.original_name AS file_original_name,
             COALESCE(c.prefix, '') AS prefix,
             COALESCE(c.name, c.company_name, '') AS name,
             COALESCE(c.surname, '') AS surname,
@@ -273,6 +360,186 @@ function buildCompanyName(c) {
   return c.short_name || "";
 }
 
+function normalizeFinancialYear(raw) {
+  const year = Number(raw);
+  if (!Number.isFinite(year)) return null;
+  return year;
+}
+
+function parseFinancialYearFromFilename(filename) {
+  const name = String(filename || "").trim();
+  if (!name) return null;
+
+  const matches = name.match(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g);
+  if (!matches?.length) return null;
+
+  const yearMatch = matches[matches.length - 1].match(/(25\d{2}|20\d{2})/);
+  const year = Number(yearMatch?.[1] || 0);
+  return Number.isFinite(year) ? year : null;
+}
+
+function deriveSnapshotCompanyId(customer, cover) {
+  return Number(
+    customer?.id ||
+    customer?.file_customer_id ||
+    cover?.sme_company_id ||
+    0
+  ) || null;
+}
+
+function deriveSnapshotFinancialYear(customer, cover) {
+  return (
+    normalizeFinancialYear(cover?.financial_year) ??
+    normalizeFinancialYear(customer?.file_financial_year) ??
+    parseFinancialYearFromFilename(customer?.file_original_name)
+  );
+}
+
+async function fetchPriorYearSnapshot(companyId, financialYear) {
+  if (!companyId || !financialYear) return null;
+
+  try {
+    const [[row]] = await pool.query(
+      `SELECT id, company_id, financial_year, source_file_id, status, summary_json, cover_json, notes_json, approved_at, created_at, updated_at
+       FROM financial_statement_snapshots
+       WHERE company_id = ?
+         AND financial_year = ?
+         AND status = 'approved'
+       LIMIT 1`,
+      [companyId, financialYear]
+    );
+
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      company_id: row.company_id,
+      financial_year: row.financial_year,
+      source_file_id: row.source_file_id,
+      status: row.status,
+      approved_at: row.approved_at,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      summary: parseJSON(row.summary_json, null),
+      cover: parseJSON(row.cover_json, null),
+      notes: parseJSON(row.notes_json, []),
+    };
+  } catch (err) {
+    if (err?.code === "ER_NO_SUCH_TABLE") return null;
+    throw err;
+  }
+}
+
+async function upsertFinancialSnapshot({
+  companyId,
+  financialYear,
+  sourceFileId,
+  summary,
+  cover,
+  notes,
+  status = "approved",
+}) {
+  if (!companyId || !financialYear || !summary) {
+    return { saved: false, reason: "missing_required_fields" };
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO financial_statement_snapshots
+         (company_id, financial_year, source_file_id, status, summary_json, cover_json, notes_json, approved_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+       ON DUPLICATE KEY UPDATE
+         source_file_id = VALUES(source_file_id),
+         summary_json = VALUES(summary_json),
+         cover_json = VALUES(cover_json),
+         notes_json = VALUES(notes_json),
+         approved_at = VALUES(approved_at),
+         updated_at = NOW()`,
+      [
+        companyId,
+        financialYear,
+        sourceFileId || null,
+        status,
+        JSON.stringify(summary),
+        JSON.stringify(cover || {}),
+        JSON.stringify(notes || []),
+      ]
+    );
+
+    return { saved: true };
+  } catch (err) {
+    if (err?.code === "ER_NO_SUCH_TABLE") {
+      return { saved: false, reason: "missing_table" };
+    }
+    throw err;
+  }
+}
+
+async function ensureDocumentCoverDefaults(fileId, { companyId, financialYear, cover }) {
+  if (!fileId || (!companyId && !financialYear)) return;
+
+  const nextCompanyId = Number(companyId || cover?.sme_company_id || 0) || null;
+  const nextFinancialYear =
+    normalizeFinancialYear(financialYear) ??
+    normalizeFinancialYear(cover?.financial_year);
+
+  const reportDate = cover?.report_date || null;
+  const auditorName = cover?.auditor_name || null;
+  const auditorLicense = cover?.auditor_license || null;
+  const auditorCompanyName = cover?.auditor_company_name || null;
+  const auditorAddress = cover?.auditor_address || null;
+
+  const [[existing]] = await pool.query(
+    `SELECT id, sme_company_id, financial_year
+     FROM document_cover
+     WHERE excel_file_id = ?
+     LIMIT 1`,
+    [fileId]
+  ).catch(() => [[]]);
+
+  if (existing?.id) {
+    await pool.query(
+      `UPDATE document_cover
+       SET sme_company_id = COALESCE(sme_company_id, ?),
+           financial_year = COALESCE(financial_year, ?),
+           report_date = COALESCE(report_date, ?),
+           auditor_name = COALESCE(auditor_name, ?),
+           auditor_license = COALESCE(auditor_license, ?),
+           auditor_company_name = COALESCE(auditor_company_name, ?),
+           auditor_address = COALESCE(auditor_address, ?),
+           updated_at = NOW()
+       WHERE excel_file_id = ?`,
+      [
+        nextCompanyId,
+        nextFinancialYear,
+        reportDate,
+        auditorName,
+        auditorLicense,
+        auditorCompanyName,
+        auditorAddress,
+        fileId,
+      ]
+    );
+    return;
+  }
+
+  await pool.query(
+    `INSERT INTO document_cover
+       (excel_file_id, sme_company_id, financial_year, report_date, auditor_name, auditor_license, auditor_company_name, auditor_address, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+    [
+      fileId,
+      nextCompanyId,
+      nextFinancialYear,
+      reportDate,
+      auditorName,
+      auditorLicense,
+      auditorCompanyName,
+      auditorAddress,
+    ]
+  ).catch(() => null);
+}
+
 // ═══════════════════════════════════════════════════════════════
 // GET /api/financial/summary/:fileId
 // ─── ใช้ preview ก่อน generate (ตรวจ queue + แสดง group list)
@@ -314,23 +581,32 @@ router.get("/summary/:fileId", async (req, res) => {
 
     // 5. company + cover
     const { customer, cover } = await fetchCompanyAndCover(fileId);
+    const snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
+    const currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
+    const previousSnapshot = await fetchPriorYearSnapshot(
+      snapshotCompanyId,
+      currentFinancialYear != null ? currentFinancialYear - 1 : null
+    );
 
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     return apiOk(res, {
       fileId,
       sum_lead_sheet_id: sumLead.sheetId,
-      financial_year:       cover.financial_year || null,
+      company_id: snapshotCompanyId,
+      financial_year: currentFinancialYear,
       customer_company_name: buildCompanyName(customer) || null,
       cover,
-      groups: sumLeadRows.map(r => {
-        const d = parseRowData(r.row_data);
+      previous_snapshot: previousSnapshot,
+      ...sections,
+      groups: sumLeadRows.map((r) => {
+        const d = parseRowData(r.row_data || r);
         return {
           code:     String(d["Group"] || "").trim(),
           name:     String(d["Group Name"] || "").trim(),
           yp2:      n(d["Sum of YP2"]       || 0),
           py_final: n(d["Sum of PY(Final)"] || 0),
         };
-      }).filter(g => g.code),
-      ...sections,
+      }).filter((g) => g.code),
     });
   } catch (err) {
     console.error("GET /financial/summary error:", err);
@@ -342,6 +618,96 @@ router.get("/summary/:fileId", async (req, res) => {
 // POST /api/financial/pdf/:fileId
 // ─── คืน JSON payload ที่ FinancialStatementPreview + generateBalanceSheetPDF ใช้ได้โดยตรง
 // ═══════════════════════════════════════════════════════════════
+router.post("/snapshot/:fileId", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
+  try {
+    const [sumLead, masterMap, companyAndCover] = await Promise.all([
+      fetchSumLeadRows(fileId),
+      fetchAccountGroupsMaster(),
+      fetchCompanyAndCover(fileId),
+    ]);
+
+    if (!sumLead) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
+
+    const { customer, cover } = companyAndCover;
+    const companyId =
+      Number(req.body?.company_id || 0) ||
+      deriveSnapshotCompanyId(customer, cover);
+    const financialYear =
+      normalizeFinancialYear(req.body?.financial_year) ??
+      deriveSnapshotFinancialYear(customer, cover);
+
+    if (!companyId || !financialYear) {
+      const missing = [];
+      if (!companyId) missing.push("company_id");
+      if (!financialYear) missing.push("financial_year");
+
+      return apiErr(
+        res,
+        422,
+        `${missing.join(" and ")} are required before saving snapshot`,
+        "VALIDATION_ERROR",
+        {
+          missing_fields: missing,
+          derived_company_id: companyId,
+          derived_financial_year: financialYear,
+          file_customer_id: customer?.file_customer_id || null,
+          file_financial_year: customer?.file_financial_year || null,
+          file_original_name: customer?.file_original_name || null,
+          cover_company_id: cover?.sme_company_id || null,
+          cover_financial_year: cover?.financial_year || null,
+        }
+      );
+    }
+
+    const sections = buildFSSections(sumLead.rows, masterMap);
+    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
+    const normalizedCover = {
+      ...(cover || {}),
+      sme_company_id: companyId,
+      financial_year: financialYear,
+    };
+
+    await ensureDocumentCoverDefaults(fileId, {
+      companyId,
+      financialYear,
+      cover: normalizedCover,
+    });
+
+    const summaryPayload = {
+      fileId,
+      company_id: companyId,
+      financial_year: financialYear,
+      customer_company_name: buildCompanyName(customer) || null,
+      cover: normalizedCover,
+      ...sections,
+    };
+
+    const result = await upsertFinancialSnapshot({
+      companyId,
+      financialYear,
+      sourceFileId: fileId,
+      summary: summaryPayload,
+      cover: normalizedCover,
+      notes: financialNotes,
+      status: "approved",
+    });
+
+    return apiOk(res, {
+      saved: !!result?.saved,
+      reason: result?.reason || null,
+      company_id: companyId,
+      financial_year: financialYear,
+      source_file_id: fileId,
+    }, "financial_snapshot_saved");
+  } catch (err) {
+    console.error("POST /financial/snapshot/:fileId error:", err);
+    return apiErr(res, 500, err.message, "DB_ERROR");
+  }
+});
+
 router.post("/pdf/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");

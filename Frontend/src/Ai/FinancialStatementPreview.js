@@ -1462,9 +1462,9 @@ export const generateBalanceSheetPDF = async (
 
     assetsFooterY += 20;
     doc.setFont("THSarabun", "normal");
-    const dir1a = data.meta?.director1_name || "(นายประเสริฐ ไวยารัมย์)";
+    const dir1a = data.meta?.director1_name || "(........................................)";
     doc.text(dir1a, 60, assetsFooterY, { align: "center" });
-    const dir2a = data.meta?.director2_name || "(นายกฤต เต็มพิริยะกิจ)";
+    const dir2a = data.meta?.director2_name || "(........................................)";
     doc.text(dir2a, 150, assetsFooterY, { align: "center" });
 
     assetsFooterY += 8;
@@ -1640,9 +1640,9 @@ export const generateBalanceSheetPDF = async (
 
     finalY += 20;
     doc.setFont("THSarabun", "normal");
-    const dir1L = data.meta?.director1_name || "(นายประเสริฐ ไวยารัมย์)";
+    const dir1L = data.meta?.director1_name ||"(........................................)";
     doc.text(dir1L, 60, finalY, { align: "center" });
-    const dir2L = data.meta?.director2_name || "(นายกฤต เต็มพิริยะกิจ)";
+    const dir2L = data.meta?.director2_name ||"(........................................)";
     doc.text(dir2L, 150, finalY, { align: "center" });
 
     finalY += 8;
@@ -1872,9 +1872,9 @@ export const generateBalanceSheetPDF = async (
 
     plFooterY += 25;
     doc.setFont("THSarabun", "normal");
-    const director1b = data.meta?.director1_name || "(นายประเสริฐ ไวยารัมย์)";
+    const director1b = data.meta?.director1_name || "(........................................)";
     doc.text(director1b, 60, plFooterY, { align: "center" });
-    const director2b = data.meta?.director2_name || "(นายกฤต เต็มพิริยะกิจ)";
+    const director2b = data.meta?.director2_name || "(........................................)";
     doc.text(director2b, 150, plFooterY, { align: "center" });
 
     plFooterY += 8;
@@ -2355,8 +2355,8 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                     <div style={{ textAlign: 'center', marginTop: '30px' }}>
                         <p style={{ fontWeight: 'bold' }}>ขอรับรองว่าถูกต้อง</p>
                         <div style={{ display: 'flex', justifyContent: 'center', gap: '80px', marginTop: '25px' }}>
-                            <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
-                            <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                            <p>( {data.meta?.director1_name || "........................................"} )</p>
+                            <p>( {data.meta?.director2_name || "........................................"} )</p>
                         </div>
                         <p style={{ fontWeight: 'bold' }}>กรรมการ</p>
                     </div>
@@ -2572,8 +2572,8 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                         marginTop: "30px",
                     }}
                 >
-                    <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
-                    <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                    <p>( {data.meta?.director1_name || "........................................"} )</p>
+                    <p>( {data.meta?.director2_name || "........................................"} )</p>
                 </div>
                 <p style={{ fontWeight: "bold" }}>กรรมการ</p>
                 <p style={{ marginTop: "20px", textAlign: "left" }}>
@@ -2775,7 +2775,7 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                             marginTop: "30px",
                         }}
                     >
-                        <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
+                        <p>( {data.meta?.director1_name || "........................................"} )</p>
                         <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
                     </div>
                     <p style={{ fontWeight: "bold" }}>กรรมการ</p>
@@ -3002,10 +3002,10 @@ const FinancialStatementPreview = ({ data, onClose, onConfirm }) => {
                         }}
                     >
                         <div style={{ textAlign: "center" }}>
-                            <p>( {data.meta?.director1_name || "นายประเสริฐ ไวยารัมย์"} )</p>
+                            <p>( {data.meta?.director1_name || "........................................"} )</p>
                         </div>
                         <div style={{ textAlign: "center" }}>
-                            <p>( {data.meta?.director2_name || "นายกฤต เต็มพิริยะกิจ"} )</p>
+                            <p>( {data.meta?.director2_name || "........................................"} )</p>
                         </div>
                     </div>
                     <p style={{ fontWeight: "bold", marginTop: "8px" }}>กรรมการ</p>

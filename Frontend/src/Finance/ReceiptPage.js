@@ -19,7 +19,7 @@ import QuotationSidebar from "./QuotationSidebar";
 import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../socket";
+import getSocket from "../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 
@@ -33,6 +33,7 @@ function ReceiptPage({
 }) {
   const { companyId } = useParams();
   const token = localStorage.getItem("token");
+  const socket = getSocket();
   const [user, setUser] = useState(null);
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
@@ -143,11 +144,11 @@ function ReceiptPage({
   useEffect(() => {
     socket.on("connect", () => console.log("📡 Connected"));
     socket.on("disconnect", () => console.log("⚠️ Disconnected"));
-    socket.io.on("reconnect", () => console.log("📡 Reconnected"));
+    socket.io?.on("reconnect", () => console.log("📡 Reconnected"));
     return () => {
       socket.off("connect");
       socket.off("disconnect");
-      socket.io.off("reconnect");
+      socket.io?.off("reconnect");
     };
   }, []);
 

@@ -55,4 +55,29 @@ export function refreshSocketToken() {
   return getSocket();
 }
 
+// รองรับทั้ง 2 รูปแบบเดิมในโค้ด:
+// 1. import getSocket from "../socket"; const socket = getSocket();
+// 2. import socket from "../socket"; socket.on(...)
+getSocket.on = (...args) => getSocket().on(...args);
+getSocket.off = (...args) => getSocket().off(...args);
+getSocket.emit = (...args) => getSocket().emit(...args);
+getSocket.once = (...args) => getSocket().once(...args);
+getSocket.connect = (...args) => getSocket().connect(...args);
+getSocket.disconnect = (...args) => getSocket().disconnect(...args);
+Object.defineProperty(getSocket, "io", {
+  get() {
+    return getSocket().io;
+  },
+});
+Object.defineProperty(getSocket, "connected", {
+  get() {
+    return getSocket().connected;
+  },
+});
+Object.defineProperty(getSocket, "id", {
+  get() {
+    return getSocket().id;
+  },
+});
+
 export default getSocket;

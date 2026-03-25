@@ -385,9 +385,6 @@ const generateFinancialStatement = require('./routes/generateFinancialStatement'
 const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
 const noteExcel = require('./routes/excelNote')
-// ✅ FIX B7: ลบ duplicate mount ออก — mount จริงอยู่ด้านล่าง (app.use('/api/financial', generateFinancialStatement))
-// app.use("/api/financial", require("./routes/generateFinancialStatement")); // REMOVED — duplicate
-
 
 
 // const customerEmailsRouter = require('./routes/customerEmails');
@@ -465,6 +462,16 @@ app.use((req, res, next) => {
   next();
 });
 
+// AI Lead Review / Financial Statement / Document Cover / Excel
+app.use("/api/lead-group-review-queue", leadGroupReviewQueue);
+app.use("/api/financial", generateFinancialStatement);
+app.use("/api/document-cover", documentCoverRoutes);
+app.use("/api/n8n", n8nProxyRoutes);
+app.use("/api/files", fileExcel);
+app.use("/api", sheetsExcel);
+app.use("/api/sheets", sheetsExcel);
+app.use("/api/fin-notes", noteExcel);
+
 // -------------------------------
 // Protected routes (ทั้งหมดวางหลัง Gate)
 // -------------------------------
@@ -533,28 +540,11 @@ app.use("/api/financials", financialRoutes);
 app.use("/api/merge", mergeRoutes);
 app.use("/api/compare", compareRoute);
 
-//AILeadreviewqueue
-app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
-// ✅ เปลี่ยนจาก /api/generate-financial → /api/financial
-// (ไม่ชนกับ /api/financials ที่มีอยู่แล้ว)
-app.use('/api/financial', generateFinancialStatement);
-app.use('/api/document-cover', documentCoverRoutes);
 
-// n8n Proxy — ส่ง FormData ต่อไปยัง n8n โดยไม่มีปัญหา CORS
-app.use("/api/n8n", n8nProxyRoutes);
 
-//AIAGENT
-app.use("/api/files", fileExcel)
 
-// ถ้ายังไม่มี route /api/companies สำหรับ sme_company CRUD
-app.use("/api/companies", require("./routes/companies")); // เพิ่มใหม่
 
-app.use("/api", sheetsExcel); 
-app.use("/api/sheets", sheetsExcel)
-// ✅ เก็บ /api/note-config ไว้เหมือนเดิม (ไม่ชนกับ /api/notes ที่เป็น task notes)
-// เพิ่ม /api/fin-notes เป็น alias ใหม่สำหรับ financial notes โดยเฉพาะ
-// /api/note-config (เก่า) ย้ายไป /api/fin-notes แล้ว
-app.use("/api/fin-notes", noteExcel)  // financial notes (excelNote.js)
+
 
 // OCR & Exports
 app.use("/api/ocrKbank", ocrKbankRoute);
@@ -745,6 +735,6 @@ app.use((err, req, res, next) => {
 });
 
 
-server.listen(PORT, () => {
-  printBanner({ port: PORT, allowOrigins, hasSocket: true });
+server.listen(PORT, "0.0.0.0", () => {
+    printBanner({ port: PORT, allowOrigins, hasSocket: true });
 });

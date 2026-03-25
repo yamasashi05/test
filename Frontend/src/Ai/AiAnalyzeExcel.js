@@ -82,6 +82,22 @@ const fmt = (n) =>
   n == null || n === 0 ? "–"
   : Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const pctBadge = (cur, prev) => {
+  if (!prev || prev === 0) return null;
+  const v = ((cur - prev) / Math.abs(prev)) * 100;
+  const up = v >= 0;
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 2, fontSize: 11, fontWeight: 700,
+      padding: "2px 7px", borderRadius: 20,
+      color: up ? T.green : T.red,
+      background: up ? T.greenLight : T.redLight,
+    }}>
+      {up ? "↑" : "↓"} {Math.abs(v).toFixed(1)}%
+    </span>
+  );
+};
+
 const fmtDate = (s) => {
   if (!s) return "–";
   try {
@@ -280,10 +296,10 @@ function Dashboard({ setPage }) {
   }, []);
 
   const cards = [
-    { label: "ไฟล์งบทดลอง", value: stats?.files, icon: "📋", color: T.blueLight, link: "files" },
-    { label: "บริษัทลูกค้า", value: stats?.companies, icon: "🏢", color: T.greenLight, link: "companies" },
-    { label: "รอ AI ตรวจสอบ", value: stats?.pending, icon: "⏳", color: T.amberLight, link: "queue" },
-    { label: "ออกงบการเงิน", value: "→", icon: "⚖", color: T.purpleLight, link: "financial" },
+    { label: "ไฟล์งบทดลอง", value: stats?.files, icon: "📋", color: T.blue, bg: T.blueLight, link: "files" },
+    { label: "บริษัทลูกค้า", value: stats?.companies, icon: "🏢", color: T.green, bg: T.greenLight, link: "companies" },
+    { label: "รอ AI ตรวจสอบ", value: stats?.pending, icon: "⏳", color: T.amber, bg: T.amberLight, link: "queue" },
+    { label: "ออกงบการเงิน", value: "→", icon: "⚖", color: T.purple, bg: T.purpleLight, link: "financial" },
   ];
 
   const steps = [
@@ -305,15 +321,14 @@ function Dashboard({ setPage }) {
             onClick={() => c.link && setPage(c.link)}
             onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = T.shadowMd; }}
             onMouseLeave={(e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = T.shadow; }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <div style={{ width: 44, height: 44, background: c.color, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{c.icon}</div>
-              <div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: T.text, lineHeight: 1 }}>
-                  {loading ? <Spinner size={20} /> : c.value ?? "–"}
-                </div>
-                <div style={{ fontSize: 12, color: T.textSub, marginTop: 3, fontWeight: 600 }}>{c.label}</div>
-              </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
+              <div style={{ width: 44, height: 44, background: c.bg, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{c.icon}</div>
+              <span style={{ fontSize: 10, color: c.color, background: c.bg, padding: "3px 8px", borderRadius: 20, fontWeight: 700 }}>ระบบ</span>
             </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: T.text, lineHeight: 1, fontFamily: T.mono }}>
+              {loading ? <Spinner size={20} /> : c.value ?? "–"}
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: T.text, marginTop: 2 }}>{c.label}</div>
           </Card>
         ))}
       </div>
@@ -349,37 +364,79 @@ function Dashboard({ setPage }) {
 // PAGE: บริษัทลูกค้า (sme_company)
 // ══════════════════════════════════════════════════════════════
 function CompaniesPage() {
+  const emptyForm = {
+    company_name: "",
+    tax_id: "",
+    business_type: "",
+    contact_name: "",
+    email: "",
+    address: "",
+    subdistrict: "",
+    district: "",
+    province: "",
+    zipcode: "",
+    prefix: "",
+  };
+
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ company_name: "", tax_id: "", address: "", tel: "", email: "", director1_name: "", director2_name: "", prefix: "" });
+  const [form, setForm] = useState(emptyForm);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await API.get("/document-cover/1/company-list");
-const payload = data?.data ?? data;
-setCompanies(Array.isArray(payload) ? payload : []);
-    } catch { setCompanies([]); }
+      const payload = data?.data ?? data;
+      setCompanies(Array.isArray(payload) ? payload : []);
+    } catch {
+      setCompanies([]);
+    }
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const filtered = useMemo(() =>
-    companies.filter((c) =>
-      !search ||
-      (c.company_name || "").toLowerCase().includes(search.toLowerCase()) ||
-      (c.tax_id || "").includes(search)
-    ), [companies, search]);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return companies.filter((c) => {
+      if (!q) return true;
+      return (
+        (c.company_name || "").toLowerCase().includes(q) ||
+        (c.tax_id || "").includes(q) ||
+        (c.address || "").toLowerCase().includes(q) ||
+        (c.business_type || "").toLowerCase().includes(q) ||
+        (c.contact_name || "").toLowerCase().includes(q)
+      );
+    });
+  }, [companies, search]);
 
   const openAdd = () => {
-    setForm({ company_name: "", tax_id: "", address: "", tel: "", email: "", director1_name: "", director2_name: "", prefix: "" });
+    setForm(emptyForm);
     setModal("add");
   };
-  const openEdit = (c) => { setForm({ ...c }); setModal(c); };
+
+  const openEdit = (c) => {
+    setForm({
+      company_name: c.company_name || "",
+      tax_id: c.tax_id || "",
+      business_type: c.business_type || "",
+      contact_name: c.contact_name || "",
+      email: c.email || "",
+      address: c.address || "",
+      subdistrict: c.subdistrict || "",
+      district: c.district || "",
+      province: c.province || "",
+      zipcode: c.zipcode || "",
+      prefix: c.prefix || "",
+      id: c.id,
+    });
+    setModal(c);
+  };
 
   const save = async () => {
     setSaving(true);
@@ -403,53 +460,104 @@ setCompanies(Array.isArray(payload) ? payload : []);
     <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
       <PageHeader
         title="บริษัทลูกค้า"
-        subtitle="จัดการข้อมูล sme_company สำหรับออกงบการเงิน"
+        subtitle="จัดการข้อมูล customers สำหรับออกงบการเงิน"
         badge={`${companies.length} บริษัท`}
         actions={<Btn variant="primary" onClick={openAdd}>＋ เพิ่มบริษัท</Btn>}
       />
 
       <div style={{ marginBottom: 16 }}>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 ค้นหาชื่อบริษัท หรือเลขนิติบุคคล..."
-          style={{ width: "100%", maxWidth: 420, border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "9px 14px", fontSize: 13, fontFamily: T.font, outline: "none", boxSizing: "border-box" }}
-          onFocus={(e) => e.target.style.border = `1.5px solid ${T.blue}`}
-          onBlur={(e) => e.target.style.border = `1.5px solid ${T.border}`}
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="🔍 ค้นหาชื่อบริษัท เลขนิติบุคคล ที่อยู่ หรือประเภทธุรกิจ..."
+          style={{
+            width: "100%",
+            maxWidth: 520,
+            border: `1.5px solid ${T.border}`,
+            borderRadius: T.r,
+            padding: "9px 14px",
+            fontSize: 13,
+            fontFamily: T.font,
+            outline: "none",
+            boxSizing: "border-box",
+          }}
+          onFocus={(e) => (e.target.style.border = `1.5px solid ${T.blue}`)}
+          onBlur={(e) => (e.target.style.border = `1.5px solid ${T.border}`)}
         />
       </div>
 
-      <Card>
+      <Card style={{ overflowX: "auto" }}>
         {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 48 }}><Spinner size={32} /></div>
+          <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
+            <Spinner size={32} />
+          </div>
         ) : filtered.length === 0 ? (
           <Empty icon="🏢" title="ยังไม่มีบริษัทในระบบ" desc="กดปุ่ม 'เพิ่มบริษัท' เพื่อเริ่มต้น" />
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1200 }}>
             <thead>
               <tr>
                 <Th>#</Th>
                 <Th>ชื่อบริษัท</Th>
                 <Th>เลขนิติบุคคล</Th>
-                <Th>กรรมการ</Th>
-                <Th>เบอร์โทร</Th>
+                <Th>ประเภทธุรกิจ</Th>
+                <Th>ที่อยู่</Th>
+                <Th>ผู้ติดต่อ</Th>
                 <Th>อีเมล</Th>
                 <Th>จัดการ</Th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((c, i) => (
-                <tr key={c.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = T.blueLight}
-                  onMouseLeave={(e) => e.currentTarget.style.background = i % 2 === 0 ? "#fff" : "#fafbfc"}>
-                  <td style={{ padding: "10px 14px", fontSize: 13, color: T.textMuted, borderBottom: `1px solid ${T.border}` }}>{i + 1}</td>
+                <tr
+                  key={c.id}
+                  style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = T.blueLight)}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "#fff" : "#fafbfc")}
+                >
+                  <td style={{ padding: "10px 14px", fontSize: 13, color: T.textMuted, borderBottom: `1px solid ${T.border}` }}>
+                    {i + 1}
+                  </td>
+
                   <td style={{ padding: "10px 14px", fontSize: 13, fontWeight: 700, color: T.text, borderBottom: `1px solid ${T.border}` }}>
-                    {c.prefix && <span style={{ fontSize: 11, background: T.goldLight, color: T.amber, padding: "1px 6px", borderRadius: 8, marginRight: 6, fontWeight: 700 }}>{c.prefix}</span>}
-                    {c.company_name}
+                    {c.prefix && (
+                      <span
+                        style={{
+                          fontSize: 11,
+                          background: T.goldLight,
+                          color: T.amber,
+                          padding: "1px 6px",
+                          borderRadius: 8,
+                          marginRight: 6,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {c.prefix}
+                      </span>
+                    )}
+                    {c.company_name || "–"}
                   </td>
-                  <td style={{ padding: "10px 14px", fontSize: 12, fontFamily: T.mono, color: T.blue, borderBottom: `1px solid ${T.border}` }}>{c.tax_id || "–"}</td>
+
+                  <td style={{ padding: "10px 14px", fontSize: 12, fontFamily: T.mono, color: T.blue, borderBottom: `1px solid ${T.border}` }}>
+                    {c.tax_id || "–"}
+                  </td>
+
                   <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}` }}>
-                    {[c.director1_name, c.director2_name].filter(Boolean).join(", ") || "–"}
+                    {c.business_type || "–"}
                   </td>
-                  <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}` }}>{c.tel || "–"}</td>
-                  <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}` }}>{c.email || "–"}</td>
+
+                  <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}`, maxWidth: 420, lineHeight: 1.45 }}>
+                    {c.address || "–"}
+                  </td>
+
+                  <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}` }}>
+                    {c.contact_name || "–"}
+                  </td>
+
+                  <td style={{ padding: "10px 14px", fontSize: 12, color: T.textSub, borderBottom: `1px solid ${T.border}` }}>
+                    {c.email || "–"}
+                  </td>
+
                   <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>
                     <Btn size="sm" onClick={() => openEdit(c)}>✏ แก้ไข</Btn>
                   </td>
@@ -461,38 +569,120 @@ setCompanies(Array.isArray(payload) ? payload : []);
       </Card>
 
       {modal !== null && (
-        <div onClick={() => setModal(null)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 20 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: T.surface, borderRadius: T.rXl, width: "100%", maxWidth: 560, boxShadow: T.shadowLg, overflow: "hidden" }}>
-            <div style={{ background: `linear-gradient(135deg,${T.navy},${T.navyLight})`, padding: "18px 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div
+          onClick={() => setModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15,23,42,0.55)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: T.surface,
+              borderRadius: T.rXl,
+              width: "100%",
+              maxWidth: 720,
+              boxShadow: T.shadowLg,
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                background: `linear-gradient(135deg,${T.navy},${T.navyLight})`,
+                padding: "18px 24px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
               <div style={{ color: "#fff", fontWeight: 800, fontSize: 16 }}>
                 {modal === "add" ? "➕ เพิ่มบริษัทใหม่" : `✏ แก้ไข: ${modal.company_name}`}
               </div>
-              <button onClick={() => setModal(null)} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 32, height: 32, borderRadius: "50%", cursor: "pointer", fontSize: 16 }}>✕</button>
+              <button
+                onClick={() => setModal(null)}
+                style={{
+                  background: "rgba(255,255,255,0.1)",
+                  border: "none",
+                  color: "#fff",
+                  width: 32,
+                  height: 32,
+                  borderRadius: "50%",
+                  cursor: "pointer",
+                  fontSize: 16,
+                }}
+              >
+                ✕
+              </button>
             </div>
+
             <div style={{ padding: "24px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
               {[
                 { label: "ชื่อบริษัท *", key: "company_name", full: true },
                 { label: "Prefix (ชื่อย่อ)", key: "prefix" },
                 { label: "เลขนิติบุคคล", key: "tax_id" },
-                { label: "ที่อยู่", key: "address", full: true },
-                { label: "กรรมการคนที่ 1", key: "director1_name" },
-                { label: "กรรมการคนที่ 2", key: "director2_name" },
-                { label: "เบอร์โทรศัพท์", key: "tel" },
+                { label: "ประเภทธุรกิจ", key: "business_type" },
+                { label: "ผู้ติดต่อ", key: "contact_name" },
                 { label: "อีเมล", key: "email" },
+                { label: "ที่อยู่", key: "address", full: true },
+                { label: "แขวง/ตำบล", key: "subdistrict" },
+                { label: "เขต/อำเภอ", key: "district" },
+                { label: "จังหวัด", key: "province" },
+                { label: "รหัสไปรษณีย์", key: "zipcode" },
               ].map((f) => (
-                <div key={f.key} style={{ gridColumn: f.full ? "1/-1" : "auto" }}>
-                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>{f.label}</label>
-                  <input value={form[f.key] || ""} onChange={(e) => setF(f.key, e.target.value)}
-                    style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", boxSizing: "border-box" }}
-                    onFocus={(e) => e.target.style.border = `1.5px solid ${T.blue}`}
-                    onBlur={(e) => e.target.style.border = `1.5px solid ${T.border}`}
+                <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
+                  <label
+                    style={{
+                      display: "block",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: T.textSub,
+                      marginBottom: 5,
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {f.label}
+                  </label>
+                  <input
+                    value={form[f.key] || ""}
+                    onChange={(e) => setF(f.key, e.target.value)}
+                    style={{
+                      width: "100%",
+                      border: `1.5px solid ${T.border}`,
+                      borderRadius: T.r,
+                      padding: "8px 12px",
+                      fontSize: 13,
+                      fontFamily: T.font,
+                      outline: "none",
+                      boxSizing: "border-box",
+                    }}
+                    onFocus={(e) => (e.target.style.border = `1.5px solid ${T.blue}`)}
+                    onBlur={(e) => (e.target.style.border = `1.5px solid ${T.border}`)}
                   />
                 </div>
               ))}
             </div>
-            <div style={{ padding: "14px 24px", borderTop: `1px solid ${T.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+
+            <div
+              style={{
+                padding: "14px 24px",
+                borderTop: `1px solid ${T.border}`,
+                display: "flex",
+                gap: 10,
+                justifyContent: "flex-end",
+              }}
+            >
               <Btn onClick={() => setModal(null)}>ยกเลิก</Btn>
-              <Btn variant="primary" onClick={save} disabled={saving}>{saving ? "⏳ กำลังบันทึก..." : "💾 บันทึก"}</Btn>
+              <Btn variant="primary" onClick={save} disabled={saving}>
+                {saving ? "⏳ กำลังบันทึก..." : "💾 บันทึก"}
+              </Btn>
             </div>
           </div>
         </div>
@@ -851,7 +1041,7 @@ function QueuePage() {
       // 1) ส่ง n8n process-sheet
       await API.post("/n8n/process-sheet", {
         excel_file_id: selectedFileId,
-        sheet_name: "Lead",
+        sheet_name: "Input",
       });
       addLog("✅ AI ประมวลผลสำเร็จ — กำลังดึงผลลัพธ์...", "success");
       setAiPhase("processing");
@@ -1306,8 +1496,10 @@ function FinancialPage() {
   const [files, setFiles] = useState([]);
   const [fileId, setFileId] = useState("");
   const [summary, setSummary] = useState(null);
+  const [prevSummary, setPrevSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [recomputing, setRecomputing] = useState(false);
+  const [savingSnapshot, setSavingSnapshot] = useState(false);
   const [coverData, setCoverData] = useState(null);
   const [tab, setTab] = useState("bs");
 
@@ -1315,16 +1507,40 @@ function FinancialPage() {
     API.get("/files").then(({ data }) => setFiles(Array.isArray(data) ? data : data.data || []));
   }, []);
 
+  useEffect(() => {
+    const savedFileId = localStorage.getItem("excel_selected_file_id");
+    if (savedFileId) setFileId(savedFileId);
+  }, []);
+
+  useEffect(() => {
+    if (fileId) localStorage.setItem("excel_selected_file_id", String(fileId));
+  }, [fileId]);
+
+  const selectedFile = useMemo(
+    () => files.find((f) => String(f.id) === String(fileId)) || null,
+    [files, fileId]
+  );
+
+  const deriveYearFromFileName = useCallback((name) => {
+    const matches = String(name || "").match(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g);
+    if (!matches?.length) return "";
+    const yearMatch = matches[matches.length - 1].match(/(25\d{2}|20\d{2})/);
+    return yearMatch?.[1] || "";
+  }, []);
+
   const load = useCallback(async (id) => {
     if (!id) return;
     setLoading(true);
     setSummary(null);
+    setPrevSummary(null);
     try {
       const [sumRes, coverRes] = await Promise.allSettled([
         API.get(`/financial/summary/${id}`),
         API.get(`/document-cover/${id}`),
       ]);
-      setSummary(sumRes.value?.data?.data || sumRes.value?.data || null);
+      const summaryData = sumRes.value?.data?.data || sumRes.value?.data || null;
+      setSummary(summaryData);
+      setPrevSummary(summaryData?.previous_snapshot?.summary || null);
       setCoverData(coverRes.value?.data?.data || null);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -1341,27 +1557,194 @@ function FinancialPage() {
     setRecomputing(false);
   };
 
+  const saveSnapshot = async () => {
+    if (!fileId) return;
+    setSavingSnapshot(true);
+    try {
+      const selectedCompanyId = localStorage.getItem("excel_selected_company_id");
+      const payload = {
+        company_id:
+          coverData?.sme_company_id ||
+          coverData?.company?.id ||
+          summary?.company_id ||
+          selectedFile?.customer_id ||
+          selectedCompanyId ||
+          undefined,
+        financial_year:
+          coverData?.financial_year ||
+          summary?.financial_year ||
+          selectedFile?.financial_year ||
+          deriveYearFromFileName(selectedFile?.original_name) ||
+          undefined,
+      };
+      await API.post(`/financial/snapshot/${fileId}`, payload);
+      await load(fileId);
+    } catch (e) {
+      const error = e.response?.data;
+      const missingFields = error?.details?.missing_fields;
+      const message = Array.isArray(missingFields) && missingFields.length
+        ? `ขาดข้อมูล ${missingFields.join(", ")} ก่อนบันทึก snapshot`
+        : (error?.error || e.message);
+      alert(`บันทึกงบปีนี้ไม่สำเร็จ: ${message}`);
+      setSavingSnapshot(false);
+      return;
+      alert("บันทึกงบปีนี้ไม่สำเร็จ: " + (e.response?.data?.error || e.message));
+    }
+    setSavingSnapshot(false);
+  };
+
+  const showPrev = !!prevSummary;
+
+  const profitLossSections = useMemo(() => {
+    const expenseItems = summary?.expenses?.items || [];
+    const isCogsItem = (item) => {
+      const text = `${item?.label || ""} ${item?.code || ""}`.toLowerCase();
+      return text.includes("ต้นทุน") || text.includes("cost");
+    };
+    const sumTotals = (items) => ({
+      curr: items.reduce((sum, item) => sum + Number(item?.curr || 0), 0),
+      prev: items.reduce((sum, item) => sum + Number(item?.prev || 0), 0),
+    });
+
+    const cogsItems = expenseItems.filter(isCogsItem);
+    const operatingExpenseItems = expenseItems.filter((item) => !isCogsItem(item));
+
+    return {
+      cogs: {
+        items: cogsItems,
+        total: sumTotals(cogsItems),
+      },
+      operatingExpenses: {
+        items: operatingExpenseItems,
+        total: sumTotals(operatingExpenseItems),
+      },
+    };
+  }, [summary]);
+
+  const normalizeCompareKey = useCallback(
+    (item) => String(item?.code || item?.label || "")
+      .trim()
+      .toLowerCase(),
+    []
+  );
+
+  const buildPrevItemMap = useCallback((items) => {
+    const map = new Map();
+    (items || []).forEach((item) => {
+      map.set(normalizeCompareKey(item), item);
+    });
+    return map;
+  }, [normalizeCompareKey]);
+
+  const getComparedItems = useCallback((items, prevItems) => {
+    const prevMap = buildPrevItemMap(prevItems);
+    return (items || []).map((item) => {
+      const prevItem = prevMap.get(normalizeCompareKey(item));
+      return {
+        ...item,
+        prev: prevItem?.curr ?? 0,
+      };
+    });
+  }, [buildPrevItemMap, normalizeCompareKey]);
+
+  const getComparedTotal = useCallback((items, prevItems, fallbackTotal) => {
+    const comparedItems = getComparedItems(items, prevItems);
+    return {
+      curr: fallbackTotal?.curr ?? comparedItems.reduce((sum, item) => sum + Number(item?.curr || 0), 0),
+      prev: comparedItems.reduce((sum, item) => sum + Number(item?.prev || 0), 0),
+    };
+  }, [getComparedItems]);
+
+  const comparedData = useMemo(() => ({
+    assetsCurrentItems: getComparedItems(summary?.assets?.current?.items, prevSummary?.assets?.current?.items),
+    assetsCurrentTotal: getComparedTotal(summary?.assets?.current?.items, prevSummary?.assets?.current?.items, summary?.assets?.current?.total),
+    assetsNonCurrentItems: getComparedItems(summary?.assets?.non_current?.items, prevSummary?.assets?.non_current?.items),
+    assetsNonCurrentTotal: getComparedTotal(summary?.assets?.non_current?.items, prevSummary?.assets?.non_current?.items, summary?.assets?.non_current?.total),
+    liabilitiesCurrentItems: getComparedItems(summary?.liabilities?.current?.items, prevSummary?.liabilities?.current?.items),
+    liabilitiesCurrentTotal: getComparedTotal(summary?.liabilities?.current?.items, prevSummary?.liabilities?.current?.items, summary?.liabilities?.current?.total),
+    liabilitiesNonCurrentItems: getComparedItems(summary?.liabilities?.non_current?.items, prevSummary?.liabilities?.non_current?.items),
+    liabilitiesNonCurrentTotal: getComparedTotal(summary?.liabilities?.non_current?.items, prevSummary?.liabilities?.non_current?.items, summary?.liabilities?.non_current?.total),
+    equityItems: getComparedItems(summary?.equity?.items, prevSummary?.equity?.items),
+    equityTotal: getComparedTotal(summary?.equity?.items, prevSummary?.equity?.items, summary?.equity?.total),
+    incomeItems: getComparedItems(summary?.income?.items, prevSummary?.income?.items),
+    incomeTotal: getComparedTotal(summary?.income?.items, prevSummary?.income?.items, summary?.income?.total),
+    cogsItems: getComparedItems(profitLossSections.cogs.items, prevSummary?.expenses?.items),
+    cogsTotal: getComparedTotal(profitLossSections.cogs.items, prevSummary?.expenses?.items, profitLossSections.cogs.total),
+    operatingExpenseItems: getComparedItems(profitLossSections.operatingExpenses.items, prevSummary?.expenses?.items),
+    operatingExpenseTotal: getComparedTotal(profitLossSections.operatingExpenses.items, prevSummary?.expenses?.items, profitLossSections.operatingExpenses.total),
+  }), [getComparedItems, getComparedTotal, prevSummary, profitLossSections, summary]);
+
+  // ── KPI Cards ──────────────────────────────────────────────
+  const kpiCards = useMemo(() => {
+    if (!summary) return [];
+    const tA = summary.assets?.total?.curr || 0;
+    const rev = summary.income?.total?.curr || 0;
+    const gp = rev - (profitLossSections.cogs.total?.curr || 0);
+    const net = summary.profit_loss?.net_profit_loss?.curr || 0;
+    return [
+      { label: "รายได้รวม", value: rev, icon: "💰", color: T.blue, bg: T.blueLight },
+      { label: "กำไรขั้นต้น", value: gp, icon: "📈", color: T.green, bg: T.greenLight },
+      { label: "กำไรสุทธิ", value: net, icon: "💎", color: net >= 0 ? T.green : T.red, bg: net >= 0 ? T.greenLight : T.redLight },
+      { label: "สินทรัพย์รวม", value: tA, icon: "🏦", color: T.amber, bg: T.amberLight },
+    ];
+  }, [profitLossSections, summary]);
+
+  // ── Section renderer ───────────────────────────────────────
   const renderSection = (title, color, items, total) => (
     <div style={{ marginBottom: 4 }}>
-      <div style={{ padding: "8px 14px", fontWeight: 700, color, fontSize: 13, background: color + "12" }}>{title}</div>
+      {title && (
+        <div style={{ padding: "8px 14px 6px", fontWeight: 800, color, fontSize: 12,
+          background: color + "10", letterSpacing: 0.5, textTransform: "uppercase" }}>
+          {title}
+        </div>
+      )}
       {(items || []).map((item, i) => (
-        <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 14px 7px 28px", fontSize: 13, borderBottom: `1px solid ${T.border}`, background: i % 2 === 0 ? "#fff" : "#fafbfc" }}>
+        <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 14px 7px 28px",
+          fontSize: 13, borderBottom: `1px solid ${T.border}`, background: i % 2 === 0 ? "#fff" : "#fafbfc",
+          transition: "background 0.1s" }}
+          onMouseEnter={e => e.currentTarget.style.background = T.blueLight}
+          onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? "#fff" : "#fafbfc"}
+        >
           <span style={{ color: T.text }}>{item.label || item.code}</span>
-          <div style={{ display: "flex", gap: 32 }}>
-            <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.text }}>{fmt(item.curr)}</span>
-            <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.textSub }}>{fmt(item.prev)}</span>
+          <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+            <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.text, fontWeight: 600 }}>{fmt(item.curr)}</span>
+            {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub }}>{fmt(item.prev)}</span>}
+            {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(item.curr, item.prev)}</span>}
           </div>
         </div>
       ))}
       {total && (
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 14px", background: color + "10", borderTop: `2px solid ${color}` }}>
-          <span style={{ fontWeight: 800, color, fontSize: 13 }}>รวม{title}</span>
-          <div style={{ display: "flex", gap: 32 }}>
-            <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", fontWeight: 800, color }}>{fmt(total.curr)}</span>
-            <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", fontWeight: 800, color: T.textSub }}>{fmt(total.prev)}</span>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 14px 9px 28px",
+          background: color + "12", borderTop: `1.5px solid ${color}40` }}>
+          <span style={{ fontWeight: 700, color, fontSize: 13 }}>รวม{title}</span>
+          <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+            <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 800, color }}>{fmt(total.curr)}</span>
+            {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 700, color: T.textSub }}>{fmt(total.prev)}</span>}
+            {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(total.curr, total.prev)}</span>}
           </div>
         </div>
       )}
+    </div>
+  );
+
+  const GrandTotal = ({ label, curr, prev, color }) => (
+    <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 14px",
+      background: color + "18", borderTop: `2px solid ${color}`, fontWeight: 900, fontSize: 14, color }}>
+      <span>{label}</span>
+      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+        <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right" }}>{fmt(curr)}</span>
+        {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontWeight: 700, fontSize: 13 }}>{fmt(prev)}</span>}
+        {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(curr, prev)}</span>}
+      </div>
+    </div>
+  );
+
+  const colHeader = (
+    <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 14px",
+      borderBottom: `1.5px solid ${T.border}`, gap: 16 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, color: T.textSub, minWidth: 120, textAlign: "right" }}>ปีปัจจุบัน (บาท)</span>
+      {showPrev && <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, minWidth: 120, textAlign: "right" }}>ปีเปรียบเทียบ (บาท)</span>}
+      {showPrev && <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, minWidth: 70, textAlign: "right" }}>เปลี่ยนแปลง</span>}
     </div>
   );
 
@@ -1369,30 +1752,54 @@ function FinancialPage() {
     <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
       <PageHeader
         title="งบการเงิน"
-        subtitle="แสดงงบฐานะการเงิน งบกำไรขาดทุน จาก Sum Lead"
+        subtitle="แสดงงบฐานะการเงิน งบกำไรขาดทุน และงบเปลี่ยนแปลงส่วนของผู้ถือหุ้น จาก Sum Lead"
         actions={
           <div style={{ display: "flex", gap: 8 }}>
-            {fileId && <Btn onClick={recompute} disabled={recomputing}>{recomputing ? <Spinner size={14} /> : "🔄"} คำนวณใหม่</Btn>}
+            {fileId && (
+              <Btn onClick={recompute} disabled={recomputing}>
+                {recomputing ? <Spinner size={14} /> : "🔄"} คำนวณใหม่
+              </Btn>
+            )}
+            {fileId && (
+              <Btn onClick={saveSnapshot} disabled={savingSnapshot}>
+                {savingSnapshot ? <Spinner size={14} /> : "💾"} บันทึกงบปีนี้
+              </Btn>
+            )}
+            <Btn variant="default">📄 ส่งออก PDF</Btn>
           </div>
         }
       />
 
-      <Card style={{ padding: "18px 22px", marginBottom: 20 }}>
+      {/* File selectors */}
+      <Card style={{ padding: "16px 22px", marginBottom: 20 }}>
         <div style={{ display: "flex", gap: 16, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>เลือกไฟล์</label>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase", letterSpacing: 0.5 }}>
+              ปีปัจจุบัน
+            </label>
             <select value={fileId} onChange={(e) => setFileId(e.target.value)}
-              style={{ width: "100%", border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: fileId ? T.blueLight : "#fff" }}>
+              style={{ width: "100%", border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r,
+                padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none",
+                background: fileId ? T.blueLight : "#fff" }}>
               <option value="">— เลือกไฟล์งบทดลอง —</option>
               {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}</option>)}
             </select>
           </div>
           {coverData && (
-            <div style={{ fontSize: 13, color: T.textSub }}>
+            <div style={{ fontSize: 13, color: T.textSub, paddingBottom: 2 }}>
               <strong style={{ color: T.text }}>{coverData.company?.name}</strong>
-              {coverData.financial_year && <span> · ปี {coverData.financial_year}</span>}
+              {coverData.financial_year && (
+                <span style={{ marginLeft: 6, background: T.goldLight, color: T.amber, padding: "2px 8px", borderRadius: 20, fontSize: 11, fontWeight: 700 }}>
+                  ปี {coverData.financial_year}
+                </span>
+              )}
             </div>
           )}
+        </div>
+        <div style={{ marginTop: 10, fontSize: 12, color: T.textSub }}>
+          {showPrev
+            ? `ระบบดึงยอดเปรียบเทียบอัตโนมัติจาก snapshot งบปี ${prevSummary?.financial_year || "-"}`
+            : "ยังไม่พบ snapshot งบปีก่อนของบริษัทนี้ ระบบจะแสดงเฉพาะปีปัจจุบันจนกว่าจะบันทึกงบของปีก่อน"}
         </div>
       </Card>
 
@@ -1404,102 +1811,169 @@ function FinancialPage() {
         <Alert type="warning">ไม่พบข้อมูล Sum Lead สำหรับไฟล์นี้ กรุณา 'คำนวณใหม่' หรือตรวจสอบชีทในไฟล์</Alert>
       ) : (
         <>
+          {/* Balance check alert */}
           {summary.checks && (
-            <div style={{ marginBottom: 16 }}>
+            <div style={{ marginBottom: 20 }}>
               {summary.checks.balance_sheet_balanced
-                ? <Alert type="success">✅ งบดุลสมดุล (สินทรัพย์ = หนี้สิน + ทุน)</Alert>
+                ? <Alert type="success">✅ งบดุลสมดุล — สินทรัพย์ = หนี้สิน + ส่วนของผู้ถือหุ้น</Alert>
                 : <Alert type="warning">⚠ {summary.checks.issues?.join(" | ")}</Alert>}
             </div>
           )}
 
+          {/* KPI Cards */}
+          {kpiCards.length > 0 && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 24 }}>
+              {kpiCards.map((k) => (
+                <Card key={k.label} style={{ padding: "18px 20px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                    <div style={{ width: 44, height: 44, background: k.bg, borderRadius: 12,
+                      display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>
+                      {k.icon}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: k.color, fontFamily: T.mono, lineHeight: 1 }}>
+                        {k.value === 0 ? "–" : (Math.abs(k.value) >= 1e6
+                          ? `${(k.value / 1e6).toFixed(1)} ล้าน`
+                          : fmt(k.value))}
+                      </div>
+                      <div style={{ fontSize: 11, color: T.textSub, marginTop: 3, fontWeight: 600 }}>{k.label}</div>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* Tab bar */}
           <div style={{ display: "flex", gap: 4, borderBottom: `2px solid ${T.border}`, marginBottom: 16 }}>
-            {[["bs", "⚖ งบฐานะการเงิน"], ["pl", "💲 งบกำไรขาดทุน"], ["equity", "↔ ส่วนของผู้ถือหุ้น"]].map(([k, label]) => (
+            {[["bs", "⚖ งบฐานะการเงิน"], ["pl", "💲 งบกำไรขาดทุน"], ["equity", "◈ ส่วนของผู้ถือหุ้น"]].map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} style={{
-                padding: "8px 18px", fontSize: 13, fontWeight: tab === k ? 700 : 600, cursor: "pointer",
+                padding: "9px 20px", fontSize: 13, fontWeight: tab === k ? 700 : 600, cursor: "pointer",
                 background: "none", border: "none", borderBottom: tab === k ? `2px solid ${T.blue}` : "2px solid transparent",
                 color: tab === k ? T.blue : T.textSub, fontFamily: T.font, marginBottom: -2, transition: "all 0.15s",
               }}>{label}</button>
             ))}
           </div>
 
-          <Card>
-            <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 14px", borderBottom: `1.5px solid ${T.border}`, gap: 32 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: T.textSub, minWidth: 110, textAlign: "right" }}>ปีปัจจุบัน (บาท)</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: T.textMuted, minWidth: 110, textAlign: "right" }}>ปีก่อน (บาท)</span>
+          {/* Balance Sheet — 2-column layout */}
+          {tab === "bs" && summary.assets && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+              {/* Assets */}
+              <Card>
+                <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}`,
+                  display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 18 }}>🏦</span>
+                  <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>สินทรัพย์</span>
+                  <span style={{ marginLeft: "auto", fontFamily: T.mono, fontWeight: 800, fontSize: 14, color: T.blue }}>
+                    {fmt(summary.assets.total?.curr)}
+                  </span>
+                </div>
+                {colHeader}
+                {renderSection("สินทรัพย์หมุนเวียน", T.blue, comparedData.assetsCurrentItems, comparedData.assetsCurrentTotal)}
+                {renderSection("สินทรัพย์ไม่หมุนเวียน", "#0284c7", comparedData.assetsNonCurrentItems, comparedData.assetsNonCurrentTotal)}
+                <GrandTotal label="รวมสินทรัพย์" curr={summary.assets.total?.curr} prev={(comparedData.assetsCurrentTotal.prev || 0) + (comparedData.assetsNonCurrentTotal.prev || 0)} color={T.blue} />
+              </Card>
+
+              {/* Liabilities + Equity */}
+              <Card>
+                <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}`,
+                  display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 18 }}>⚖</span>
+                  <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>หนี้สินและส่วนของผู้ถือหุ้น</span>
+                  <span style={{ marginLeft: "auto", fontFamily: T.mono, fontWeight: 800, fontSize: 14, color: T.red }}>
+                    {fmt((summary.liabilities?.total?.curr || 0) + (summary.equity?.total?.curr || 0))}
+                  </span>
+                </div>
+                {colHeader}
+                {renderSection("หนี้สินหมุนเวียน", T.red, comparedData.liabilitiesCurrentItems, comparedData.liabilitiesCurrentTotal)}
+                {renderSection("หนี้สินไม่หมุนเวียน", "#be123c", comparedData.liabilitiesNonCurrentItems, comparedData.liabilitiesNonCurrentTotal)}
+                <GrandTotal label="รวมหนี้สิน" curr={summary.liabilities?.total?.curr} prev={(comparedData.liabilitiesCurrentTotal.prev || 0) + (comparedData.liabilitiesNonCurrentTotal.prev || 0)} color={T.red} />
+                <div style={{ height: 6 }} />
+                {renderSection("ส่วนของผู้ถือหุ้น", T.green, comparedData.equityItems, null)}
+                <GrandTotal label="รวมส่วนของผู้ถือหุ้น" curr={summary.equity?.total?.curr} prev={comparedData.equityTotal.prev} color={T.green} />
+                <GrandTotal
+                  label="รวมหนี้สินและส่วนของผู้ถือหุ้น"
+                  curr={(summary.liabilities?.total?.curr || 0) + (summary.equity?.total?.curr || 0)}
+                  prev={(comparedData.liabilitiesCurrentTotal.prev || 0) + (comparedData.liabilitiesNonCurrentTotal.prev || 0) + (comparedData.equityTotal.prev || 0)}
+                  color={T.green}
+                />
+              </Card>
             </div>
+          )}
 
-            {tab === "bs" && summary.assets && (
-              <>
-                <div style={{ padding: "10px 14px 4px", fontWeight: 900, color: T.blue, fontSize: 14 }}>สินทรัพย์</div>
-                {renderSection("สินทรัพย์หมุนเวียน", T.blue, summary.assets.current?.items, summary.assets.current?.total)}
-                {renderSection("สินทรัพย์ไม่หมุนเวียน", T.blue, summary.assets.non_current?.items, summary.assets.non_current?.total)}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 14px", background: "#dbeafe", fontWeight: 900, fontSize: 14, color: T.blue }}>
-                  <span>รวมสินทรัพย์</span>
-                  <div style={{ display: "flex", gap: 32 }}>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right" }}>{fmt(summary.assets.total?.curr)}</span>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.textSub }}>{fmt(summary.assets.total?.prev)}</span>
-                  </div>
-                </div>
-                <div style={{ padding: "10px 14px 4px", fontWeight: 900, color: T.red, fontSize: 14 }}>หนี้สิน</div>
-                {renderSection("หนี้สินหมุนเวียน", T.red, summary.liabilities?.current?.items, summary.liabilities?.current?.total)}
-                {renderSection("หนี้สินไม่หมุนเวียน", T.red, summary.liabilities?.non_current?.items, summary.liabilities?.non_current?.total)}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 14px", background: "#fee2e2", fontWeight: 900, fontSize: 14, color: T.red }}>
-                  <span>รวมหนี้สิน</span>
-                  <div style={{ display: "flex", gap: 32 }}>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right" }}>{fmt(summary.liabilities?.total?.curr)}</span>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.textSub }}>{fmt(summary.liabilities?.total?.prev)}</span>
-                  </div>
-                </div>
-                <div style={{ padding: "10px 14px 4px", fontWeight: 900, color: T.green, fontSize: 14 }}>ส่วนของผู้ถือหุ้น</div>
-                {renderSection("", T.green, summary.equity?.items, null)}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 14px", background: "#dcfce7", fontWeight: 900, fontSize: 14, color: T.green }}>
-                  <span>รวมส่วนของผู้ถือหุ้น</span>
-                  <div style={{ display: "flex", gap: 32 }}>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right" }}>{fmt(summary.equity?.total?.curr)}</span>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.textSub }}>{fmt(summary.equity?.total?.prev)}</span>
-                  </div>
-                </div>
-              </>
-            )}
+          {/* Income Statement */}
+          {tab === "pl" && (
+            <Card>
+              {colHeader}
+              {renderSection("รายได้", T.green, comparedData.incomeItems, comparedData.incomeTotal)}
+              {renderSection("ต้นทุนขาย", T.red, comparedData.cogsItems, comparedData.cogsTotal)}
 
-            {tab === "pl" && (
-              <>
-                {renderSection("รายได้", T.green, summary.income?.items, summary.income?.total)}
-                {renderSection("ค่าใช้จ่าย", T.red, summary.expenses?.items, summary.expenses?.total)}
-                <div style={{ display: "flex", justifyContent: "space-between", padding: "14px", background: "#dbeafe", fontWeight: 900, fontSize: 14, color: T.blue }}>
-                  <span>กำไร(ขาดทุน)สุทธิ</span>
-                  <div style={{ display: "flex", gap: 32 }}>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right" }}>{fmt(summary.profit_loss?.net_profit_loss?.curr)}</span>
-                    <span style={{ fontFamily: T.mono, minWidth: 110, textAlign: "right", color: T.textSub }}>{fmt(summary.profit_loss?.net_profit_loss?.prev)}</span>
+              {/* Gross Profit row */}
+              {summary.income?.total && (() => {
+                const gp = (summary.income.total.curr || 0) - (profitLossSections.cogs.total?.curr || 0);
+                const gpPrev = (comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0);
+                return (
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px",
+                    background: T.greenLight, borderTop: `1.5px solid ${T.green}`, borderBottom: `1px solid ${T.border}` }}>
+                    <span style={{ fontWeight: 800, color: T.green, fontSize: 13 }}>กำไรขั้นต้น</span>
+                    <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+                      <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 800, color: T.green }}>{fmt(gp)}</span>
+                      {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontWeight: 700 }}>{fmt(gpPrev)}</span>}
+                      {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(gp, gpPrev)}</span>}
+                    </div>
                   </div>
-                </div>
-              </>
-            )}
+                );
+              })()}
 
-            {tab === "equity" && (
-              <div style={{ padding: 24 }}>
+              {renderSection("ค่าใช้จ่ายในการดำเนินงาน", T.amber, comparedData.operatingExpenseItems, comparedData.operatingExpenseTotal)}
+
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "14px",
+                background: "#dbeafe", borderTop: `2px solid ${T.blue}`, fontWeight: 900, fontSize: 14, color: T.blue }}>
+                <span>กำไร(ขาดทุน)สุทธิ</span>
+                <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+                  <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right" }}>{fmt(summary.profit_loss?.net_profit_loss?.curr)}</span>
+                  {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontSize: 13 }}>{fmt((comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0) - (comparedData.operatingExpenseTotal.prev || 0))}</span>}
+                  {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(summary.profit_loss?.net_profit_loss?.curr, (comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0) - (comparedData.operatingExpenseTotal.prev || 0))}</span>}
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Equity Changes */}
+          {tab === "equity" && (
+            <Card>
+              <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}` }}>
+                <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>◈ งบแสดงการเปลี่ยนแปลงส่วนของผู้ถือหุ้น</span>
+              </div>
+              <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead>
-                    <tr style={{ background: T.bg }}>
-                      {["รายการ", "ทุนชำระแล้ว", "กำไรสะสม", "รวม"].map((h) => (
-                        <th key={h} style={{ padding: "9px 14px", fontWeight: 700, color: T.textSub, fontSize: 11, textAlign: h === "รายการ" ? "left" : "right", borderBottom: `1.5px solid ${T.border}` }}>{h}</th>
+                    <tr>
+                      {["รายการ", "ทุนที่ออกและชำระแล้ว", "กำไร(ขาดทุน)สะสม", "รวมส่วนของผู้ถือหุ้น"].map((h) => (
+                        <th key={h} style={{ padding: "9px 14px", background: T.bg, fontWeight: 700, color: T.textSub,
+                          fontSize: 11, textAlign: h === "รายการ" ? "left" : "right",
+                          borderBottom: `1.5px solid ${T.border}`, whiteSpace: "nowrap" }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {(summary.equity?.items || []).map((item, i) => (
-                      <tr key={i}>
-                        <td style={{ padding: "9px 14px", color: T.text, borderBottom: `1px solid ${T.border}` }}>{item.label}</td>
-                        <td style={{ padding: "9px 14px", textAlign: "right", fontFamily: T.mono, borderBottom: `1px solid ${T.border}` }}>–</td>
-                        <td style={{ padding: "9px 14px", textAlign: "right", fontFamily: T.mono, borderBottom: `1px solid ${T.border}` }}>{fmt(item.curr)}</td>
-                        <td style={{ padding: "9px 14px", textAlign: "right", fontFamily: T.mono, fontWeight: 700, borderBottom: `1px solid ${T.border}` }}>{fmt(item.curr)}</td>
-                      </tr>
-                    ))}
+                    {(summary.equity?.items || []).map((item, i) => {
+                      const isClose = item.label?.includes("ปิด") || item.label?.includes("สิ้น");
+                      const isOpen  = item.label?.includes("เปิด") || item.label?.includes("ต้น");
+                      return (
+                        <tr key={i} style={{ background: isClose ? T.navy : isOpen ? T.bg : "#fff" }}>
+                          <td style={{ padding: "11px 14px", color: isClose ? "#fff" : T.text, fontWeight: isClose || isOpen ? 700 : 400, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{item.label}</td>
+                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.textSub, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>–</td>
+                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.text, fontWeight: isClose || isOpen ? 700 : 400, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{fmt(item.curr)}</td>
+                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.text, fontWeight: 800, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{fmt(item.curr)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-            )}
-          </Card>
+            </Card>
+          )}
         </>
       )}
     </div>
@@ -1510,6 +1984,8 @@ function FinancialPage() {
 // PAGE: หมายเหตุประกอบงบการเงิน
 // ══════════════════════════════════════════════════════════════
 function NotesPage() {
+  return <NotesExplorerPage />;
+/*
   const [files, setFiles] = useState([]);
   const [fileId, setFileId] = useState("");
   const [notes, setNotes] = useState([]);
@@ -1755,11 +2231,306 @@ const loadNotes = useCallback(async (id) => {
       )}
     </div>
   );
+*/
 }
 
 // ══════════════════════════════════════════════════════════════
 // PAGE: ตั้งค่า (Document Cover + Company)
 // ══════════════════════════════════════════════════════════════
+function NotesExplorerPage() {
+  const [files, setFiles] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [fileId, setFileId] = useState("");
+  const [compareFileId, setCompareFileId] = useState("");
+  const [summaryRows, setSummaryRows] = useState([]);
+  const [compareSummaryRows, setCompareSummaryRows] = useState([]);
+  const [selectedGroupCode, setSelectedGroupCode] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [compareDetail, setCompareDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [aiResult, setAiResult] = useState("");
+  const [modal, setModal] = useState(false);
+  const [form, setForm] = useState({ mapped_group_code: "", note_title: "", note_type: "STANDARD_TABLE", description_top: "", description_bottom: "" });
+  const [saving, setSaving] = useState(false);
+
+  const deriveYearFromFileName = useCallback((name) => {
+    const matches = String(name || "").match(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g);
+    if (!matches?.length) return "";
+    const yearMatch = matches[matches.length - 1].match(/(25\d{2}|20\d{2})/);
+    return yearMatch?.[1] || "";
+  }, []);
+
+  useEffect(() => {
+    API.get("/files").then(({ data }) => setFiles(Array.isArray(data) ? data : data.data || [])).catch(() => setFiles([]));
+    API.get("/fin-notes/1/group-codes")
+      .then(({ data }) => {
+        const payload = data?.data ?? data;
+        setGroups(Array.isArray(payload) ? payload : payload?.rows || []);
+      })
+      .catch(() => setGroups([]));
+  }, []);
+
+  const selectedFile = useMemo(() => files.find((f) => String(f.id) === String(fileId)) || null, [files, fileId]);
+  const selectedCompareFile = useMemo(() => files.find((f) => String(f.id) === String(compareFileId)) || null, [files, compareFileId]);
+
+  const loadSummary = useCallback(async (id, setter) => {
+    if (!id) return setter([]);
+    const { data } = await API.get(`/fin-notes/${id}/summary`);
+    setter(Array.isArray(data) ? data : data.data || []);
+  }, []);
+
+  useEffect(() => {
+    if (!fileId) return setSummaryRows([]);
+    setLoading(true);
+    loadSummary(fileId, setSummaryRows).catch(() => setSummaryRows([])).finally(() => setLoading(false));
+  }, [fileId, loadSummary]);
+
+  useEffect(() => {
+    if (!compareFileId) return setCompareSummaryRows([]);
+    loadSummary(compareFileId, setCompareSummaryRows).catch(() => setCompareSummaryRows([]));
+  }, [compareFileId, loadSummary]);
+
+  useEffect(() => {
+    if (!fileId || !files.length || compareFileId) return;
+    const currentYear = Number(deriveYearFromFileName(selectedFile?.original_name) || selectedFile?.financial_year || 0);
+    if (!currentYear) return;
+    const fallback = files.find((f) => {
+      if (String(f.id) === String(fileId)) return false;
+      const year = Number(deriveYearFromFileName(f.original_name) || f.financial_year || 0);
+      return year === currentYear - 1;
+    });
+    if (fallback) setCompareFileId(String(fallback.id));
+  }, [fileId, files, compareFileId, deriveYearFromFileName, selectedFile]);
+
+  useEffect(() => {
+    if (summaryRows.length && !summaryRows.find((row) => row.group_code === selectedGroupCode)) {
+      setSelectedGroupCode(summaryRows[0].group_code);
+    }
+  }, [summaryRows, selectedGroupCode]);
+
+  useEffect(() => {
+    if (!fileId || !selectedGroupCode) {
+      setDetail(null);
+      setCompareDetail(null);
+      return;
+    }
+    setDetailLoading(true);
+    Promise.allSettled([
+      API.get(`/fin-notes/${fileId}/detail/${encodeURIComponent(selectedGroupCode)}`),
+      compareFileId ? API.get(`/fin-notes/${compareFileId}/detail/${encodeURIComponent(selectedGroupCode)}`) : Promise.resolve({ data: { data: null } }),
+    ]).then(([currentRes, prevRes]) => {
+      setDetail(currentRes.value?.data?.data || null);
+      setCompareDetail(prevRes.value?.data?.data || null);
+    }).finally(() => setDetailLoading(false));
+  }, [fileId, compareFileId, selectedGroupCode]);
+
+  const compareMap = useMemo(() => new Map(compareSummaryRows.map((row) => [row.group_code, row])), [compareSummaryRows]);
+  const selectedSummary = useMemo(() => summaryRows.find((row) => row.group_code === selectedGroupCode) || null, [summaryRows, selectedGroupCode]);
+
+  const mergedAccounts = useMemo(() => {
+    const map = new Map();
+    (detail?.accounts || []).forEach((item) => {
+      const key = item.account_code || item.account_name;
+      map.set(key, { account_code: item.account_code, account_name: item.account_name, current_amount: Number(item.current_amount || 0), compare_amount: 0 });
+    });
+    (compareDetail?.accounts || []).forEach((item) => {
+      const key = item.account_code || item.account_name;
+      const next = map.get(key) || { account_code: item.account_code, account_name: item.account_name, current_amount: 0, compare_amount: 0 };
+      next.compare_amount = Number(item.current_amount || 0);
+      map.set(key, next);
+    });
+    return Array.from(map.values());
+  }, [detail, compareDetail]);
+
+  const generateAI = async () => {
+    if (!fileId) return alert("กรุณาเลือกไฟล์");
+    setGenerating(true);
+    setAiResult("");
+    try {
+      const { data } = await API.post("/n8n/note-balancesheet", { excel_file_id: fileId });
+      setAiResult(JSON.stringify(data, null, 2));
+      await loadSummary(fileId, setSummaryRows);
+    } catch (e) {
+      setAiResult("❌ เกิดข้อผิดพลาด: " + (e.response?.data?.error || e.message));
+    }
+    setGenerating(false);
+  };
+
+  const openAdd = () => {
+    setForm({
+      mapped_group_code: selectedGroupCode || "",
+      note_title: selectedSummary?.note_title || selectedSummary?.group_name || "",
+      note_type: "STANDARD_TABLE",
+      description_top: selectedSummary?.description_top || "",
+      description_bottom: selectedSummary?.description_bottom || "",
+    });
+    setModal(true);
+  };
+
+  const saveNote = async () => {
+    if (!form.mapped_group_code || !form.note_title) return alert("กรุณากรอกข้อมูลให้ครบ");
+    setSaving(true);
+    try {
+      await API.post(`/fin-notes/${fileId}`, form);
+      setModal(false);
+      await loadSummary(fileId, setSummaryRows);
+    } catch (e) {
+      alert("บันทึกไม่สำเร็จ: " + (e.response?.data?.error || e.message));
+    }
+    setSaving(false);
+  };
+
+  const setF = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+
+  return (
+    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+      <PageHeader
+        title="หมายเหตุประกอบงบการเงิน"
+        subtitle={`Notes to Financial Statements${selectedFile ? ` — ปีบัญชี ${deriveYearFromFileName(selectedFile.original_name) || selectedFile.financial_year || "-"}` : ""}`}
+        actions={<div style={{ display: "flex", gap: 8 }}>{fileId && <Btn onClick={openAdd}>＋ เพิ่มหมายเหตุ</Btn>}<Btn variant="primary" onClick={generateAI} disabled={generating || !fileId} style={{ background: `linear-gradient(135deg,${T.blue},${T.purple})`, border: "none" }}>{generating ? <><Spinner size={14} /> กำลังสร้าง...</> : "✨ สร้างด้วย AI"}</Btn></div>}
+      />
+
+      <Card style={{ padding: "16px 20px", marginBottom: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปัจจุบัน</label>
+            <select value={fileId} onChange={(e) => setFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: fileId ? T.blueLight : "#fff" }}>
+              <option value="">— เลือกไฟล์ —</option>
+              {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}{deriveYearFromFileName(f.original_name) ? ` (${deriveYearFromFileName(f.original_name)})` : ""}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปีเปรียบเทียบ</label>
+            <select value={compareFileId} onChange={(e) => setCompareFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${compareFileId ? T.amber : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: compareFileId ? "#fff7ed" : "#fff" }}>
+              <option value="">— ไม่บังคับ —</option>
+              {files.filter((f) => String(f.id) !== String(fileId)).map((f) => <option key={f.id} value={f.id}>{f.original_name}{deriveYearFromFileName(f.original_name) ? ` (${deriveYearFromFileName(f.original_name)})` : ""}</option>)}
+            </select>
+          </div>
+        </div>
+      </Card>
+
+      {aiResult && <div style={{ marginBottom: 16 }}><Alert type={aiResult.startsWith("❌") ? "error" : "success"}>{aiResult.startsWith("❌") ? aiResult : "✅ AI สร้างหมายเหตุสำเร็จแล้ว"}</Alert></div>}
+
+      {!fileId ? (
+        <Card><Empty icon="📝" title="เลือกไฟล์เพื่อดูหมายเหตุ" /></Card>
+      ) : loading ? (
+        <div style={{ display: "flex", justifyContent: "center", padding: 60 }}><Spinner size={32} /></div>
+      ) : summaryRows.length === 0 ? (
+        <Card><Empty icon="📄" title="ยังไม่มีรายละเอียดหมายเหตุ" desc="ไฟล์นี้ยังไม่มีข้อมูลหมวดบัญชีหรือยังไม่ได้จัดกลุ่มบัญชี" /></Card>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", gap: 18 }}>
+          <Card style={{ padding: 12, alignSelf: "start", maxHeight: "calc(100vh - 240px)", overflowY: "auto" }}>
+            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 12 }}>เลือกหมวดบัญชี</div>
+            {summaryRows.map((row, idx) => {
+              const compareRow = compareMap.get(row.group_code);
+              const active = row.group_code === selectedGroupCode;
+              return (
+                <div key={row.group_code} onClick={() => setSelectedGroupCode(row.group_code)} style={{ border: `1.5px solid ${active ? T.blue : T.border}`, borderRadius: T.r, padding: "10px 12px", marginBottom: 8, cursor: "pointer", background: active ? T.blueLight : "#fff" }}>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <div style={{ width: 22, height: 22, borderRadius: 7, background: active ? T.blue : T.purple, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{row.note_number || idx + 1}</div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 800, fontSize: 13, color: T.text }}>{row.note_title || row.group_name}</div>
+                      <div style={{ fontFamily: T.mono, color: T.textSub, fontSize: 11, marginTop: 3 }}>{fmt(row.current_total)} บาท</div>
+                      {compareRow && <div style={{ fontFamily: T.mono, color: T.textMuted, fontSize: 11 }}>{fmt(compareRow.current_total)} บาท</div>}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+
+          <Card style={{ padding: 18 }}>
+            {selectedSummary && (
+              <>
+                <div style={{ fontWeight: 900, fontSize: 16, marginBottom: 14 }}>{selectedSummary.note_title || selectedSummary.group_name}</div>
+                <Alert type="info" style={{ marginBottom: 16 }}>{selectedSummary.description_top || "คำอธิบายหมายเหตุยังไม่มี ระบบจะแสดงรายละเอียดจากบัญชีที่ถูกจัดกลุ่มแทน"}</Alert>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 16 }}>
+                  {[{ label: "ยอดปีปัจจุบัน", value: detail?.current_total }, { label: "ยอดปีก่อน", value: compareDetail?.current_total ?? compareMap.get(selectedGroupCode)?.current_total ?? 0 }, { label: "จำนวนบัญชีย่อย", value: `${detail?.account_count || 0} รหัส` }].map((item) => (
+                    <div key={item.label} style={{ padding: "12px 14px", borderRadius: T.r, background: T.blueLight, border: `1px solid ${T.border}` }}>
+                      <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>{item.label}</div>
+                      <div style={{ marginTop: 4, fontWeight: 800, color: T.blue, fontFamily: T.mono }}>{typeof item.value === "number" ? fmt(item.value) : item.value}</div>
+                    </div>
+                  ))}
+                </div>
+                {detailLoading ? (
+                  <div style={{ display: "flex", justifyContent: "center", padding: 50 }}><Spinner size={28} /></div>
+                ) : (
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                      <thead>
+                        <tr>
+                          <Th>รายการ</Th>
+                          <Th right>{deriveYearFromFileName(selectedFile?.original_name) || selectedFile?.financial_year || "ปีปัจจุบัน"} (บาท)</Th>
+                          <Th right>{deriveYearFromFileName(selectedCompareFile?.original_name) || selectedCompareFile?.financial_year || "ปีเปรียบเทียบ"} (บาท)</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mergedAccounts.map((row, i) => (
+                          <tr key={`${row.account_code}-${i}`} style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}>
+                            <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}><div style={{ fontWeight: 700 }}>{row.account_name}</div>{row.account_code && <div style={{ fontFamily: T.mono, fontSize: 11, color: T.textSub }}>{row.account_code}</div>}</td>
+                            <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{fmt(row.current_amount)}</td>
+                            <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono, color: T.textSub }}>{fmt(row.compare_amount)}</td>
+                          </tr>
+                        ))}
+                        <tr style={{ background: "#eef2ff" }}>
+                          <td style={{ padding: "10px 14px", fontWeight: 900, color: T.blue }}>รวม</td>
+                          <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>{fmt(detail?.current_total)}</td>
+                          <td style={{ padding: "10px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>{fmt(compareDetail?.current_total ?? compareMap.get(selectedGroupCode)?.current_total ?? 0)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {selectedSummary.description_bottom && <p style={{ fontSize: 13, color: T.textSub, marginTop: 14 }}>{selectedSummary.description_bottom}</p>}
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {modal && (
+        <div onClick={() => setModal(false)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", backdropFilter: "blur(6px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 20 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: T.surface, borderRadius: T.rXl, width: "100%", maxWidth: 600, maxHeight: "90vh", overflow: "auto", boxShadow: T.shadowLg }}>
+            <div style={{ background: `linear-gradient(135deg,${T.navy},${T.navyLight})`, padding: "18px 24px", display: "flex", justifyContent: "space-between" }}>
+              <div style={{ color: "#fff", fontWeight: 800, fontSize: 16 }}>เพิ่มหมายเหตุ</div>
+              <button onClick={() => setModal(false)} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 32, height: 32, borderRadius: "50%", cursor: "pointer" }}>×</button>
+            </div>
+            <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+              {[{ label: "หมวดบัญชี (group_code) *", key: "mapped_group_code", type: "select" }, { label: "ชื่อหมายเหตุ *", key: "note_title" }, { label: "ประเภท", key: "note_type", type: "select2" }, { label: "คำอธิบายบน", key: "description_top", multiline: true }, { label: "คำอธิบายล่าง", key: "description_bottom", multiline: true }].map((f) => (
+                <div key={f.key}>
+                  <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>{f.label}</label>
+                  {f.type === "select" ? (
+                    <select value={form[f.key] || ""} onChange={(e) => setF(f.key, e.target.value)} style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none" }}>
+                      <option value="">— เลือก —</option>
+                      {groups.map((g) => <option key={g.group_code} value={g.group_code}>{g.group_code} — {g.group_name}</option>)}
+                    </select>
+                  ) : f.type === "select2" ? (
+                    <select value={form[f.key] || "STANDARD_TABLE"} onChange={(e) => setF(f.key, e.target.value)} style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none" }}>
+                      <option value="TEXT_ONLY">TEXT_ONLY</option>
+                      <option value="STANDARD_TABLE">STANDARD_TABLE</option>
+                      <option value="COMPLEX_TABLE">COMPLEX_TABLE</option>
+                    </select>
+                  ) : f.multiline ? (
+                    <textarea value={form[f.key] || ""} onChange={(e) => setF(f.key, e.target.value)} rows={3} style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", boxSizing: "border-box", resize: "vertical" }} />
+                  ) : (
+                    <input value={form[f.key] || ""} onChange={(e) => setF(f.key, e.target.value)} style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", boxSizing: "border-box" }} />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div style={{ padding: "14px 24px", borderTop: `1px solid ${T.border}`, display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <Btn onClick={() => setModal(false)}>ยกเลิก</Btn>
+              <Btn variant="primary" onClick={saveNote} disabled={saving}>{saving ? "..." : "บันทึก"}</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SettingsPage() {
   const [files, setFiles] = useState([]);
   const [fileId, setFileId] = useState("");
@@ -1850,7 +2621,7 @@ function SettingsPage() {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
           <Card style={{ padding: "22px 26px" }}>
             <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 18, display: "flex", alignItems: "center", gap: 8 }}>🏢 ข้อมูลบริษัทลูกค้า</div>
-            <FieldRow label="บริษัทลูกค้า" k="sme_company_id" options={companies.map((c) => ({ value: c.id, label: c.company_name }))} />
+            <FieldRow label="บริษัทลูกค้า" k="sme_company_id" options={companies.map((c) => ({ value: c.id, label: `${c.company_name || "-"}${c.tax_id ? ` — ${c.tax_id}` : ""}`, }))}/>
             <FieldRow label="ปีบัญชี (เช่น 2567)" k="financial_year" />
             <FieldRow label="วันที่รับรองงบ" k="report_date" type="date" />
           </Card>

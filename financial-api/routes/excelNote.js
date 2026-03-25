@@ -26,6 +26,10 @@ const { apiOk, apiErr, parseRowData } = require("../shared/types");
 // ─────────────────────────────────────────────────────────────
 const VALID_NOTE_TYPES = ["TEXT_ONLY", "STANDARD_TABLE", "COMPLEX_TABLE"];
 
+function isMissingFinancialNotesTable(err) {
+  return err?.code === "ER_NO_SUCH_TABLE" || err?.code === "ER_BAD_TABLE_ERROR";
+}
+
 // ─────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────
@@ -69,12 +73,233 @@ async function assertGroupCode(code) {
 
 /** auto-next note_number */
 async function nextNoteNumber(fileId) {
-  const [[row]] = await db.query(
-    `SELECT COALESCE(MAX(note_number), 0) AS mx
-     FROM financial_notes WHERE file_id = ?`,
+  try {
+    const [[row]] = await db.query(
+      `SELECT COALESCE(MAX(note_number), 0) AS mx
+       FROM financial_notes WHERE file_id = ?`,
+      [fileId]
+    );
+    return (row?.mx || 0) + 1;
+  } catch (err) {
+    if (isMissingFinancialNotesTable(err)) return 1;
+    throw err;
+  }
+}
+
+function resolveGroupCodeFromAccountCode(accountCode = "") {
+  const c = String(accountCode || "").trim();
+  if (!c) return null;
+  if (c.startsWith("11") || c.startsWith("12") || c.startsWith("13")) return "A1";
+  if (c.startsWith("14") || c.startsWith("15") || c.startsWith("16") || c.startsWith("17")) return "A2";
+  if (c.startsWith("21") || c.startsWith("22") || c.startsWith("23")) return "L1";
+  if (c.startsWith("24") || c.startsWith("25") || c.startsWith("26") || c.startsWith("27")) return "L2";
+  if (c.startsWith("31") || c.startsWith("32") || c.startsWith("33")) return "O1";
+  if (c.startsWith("41") || c.startsWith("42") || c.startsWith("43") || c.startsWith("44")) return "R1";
+  if (/^[5-7]/.test(c)) return "E1";
+  return null;
+}
+
+async function fetchAccountGroupsMap() {
+  const [rows] = await db.query(
+    `SELECT group_code, group_name, category
+     FROM account_groups`
+  );
+  return new Map((rows || []).map((row) => [String(row.group_code || "").trim(), row]));
+}
+
+async function fetchAccountLevelRows(fileId) {
+  const [candidateSheets] = await db.query(
+    `SELECT s.id
+     FROM excel_sheets s
+     JOIN excel_rows r ON r.sheet_id = s.id
+     WHERE s.file_id = ?
+       AND (
+         r.row_data LIKE '%"Account code"%'
+         OR r.row_data LIKE '%"account_code"%'
+       )
+     GROUP BY s.id
+     ORDER BY s.sheet_index ASC
+     LIMIT 1`,
     [fileId]
   );
-  return (row?.mx || 0) + 1;
+
+  if (!candidateSheets.length) return [];
+
+  const [rows] = await db.query(
+    `SELECT row_data
+     FROM excel_rows
+     WHERE sheet_id = ?
+     ORDER BY row_index ASC`,
+    [candidateSheets[0].id]
+  );
+
+  return (rows || []).map((row) => parseRowData(row.row_data)).filter(Boolean);
+}
+
+function getRowGroupCode(row) {
+  return String(
+    row["Group"] ||
+    row["group"] ||
+    row["group_code"] ||
+    resolveGroupCodeFromAccountCode(row["Account code"] || row["account_code"] || "")
+  ).trim();
+}
+
+function getRowGroupName(row, fallbackCode) {
+  return String(
+    row["Group Name"] ||
+    row["group_name"] ||
+    row["Account name"] ||
+    row["account_name"] ||
+    fallbackCode ||
+    ""
+  ).trim();
+}
+
+function toAmountPair(value) {
+  const amount = Number(value || 0);
+  if (amount >= 0) return { debit: amount, credit: 0 };
+  return { debit: 0, credit: Math.abs(amount) };
+}
+
+async function fetchNotesIndex(fileId) {
+  try {
+    const [rows] = await db.query(
+      `SELECT id, note_number, mapped_group_code, note_title, description_top, description_bottom, table_headers, table_rows
+       FROM financial_notes
+       WHERE file_id = ?`,
+      [fileId]
+    );
+    return new Map(
+      (rows || []).map((row) => [String(row.mapped_group_code || "").trim(), norm(row)])
+    );
+  } catch (err) {
+    if (isMissingFinancialNotesTable(err)) return new Map();
+    throw err;
+  }
+}
+
+async function buildNotesSummary(fileId) {
+  const [accountRows, accountGroupsMap, notesIndex] = await Promise.all([
+    fetchAccountLevelRows(fileId),
+    fetchAccountGroupsMap(),
+    fetchNotesIndex(fileId),
+  ]);
+
+  const grouped = new Map();
+
+  for (const row of accountRows) {
+    const groupCode = getRowGroupCode(row);
+    if (!groupCode) continue;
+
+    const currentAmount = Number(
+      row["Current balance"] ||
+      row["Current Balance"] ||
+      row["balance"] ||
+      row["amount"] ||
+      0
+    );
+    const previousAmount = Number(
+      row["PY(Final)"] ||
+      row["PY"] ||
+      row["previous_balance"] ||
+      row["YP1"] ||
+      row["Previous balance"] ||
+      0
+    );
+
+    if (!grouped.has(groupCode)) {
+      const note = notesIndex.get(groupCode);
+      const master = accountGroupsMap.get(groupCode);
+      grouped.set(groupCode, {
+        group_code: groupCode,
+        group_name: getRowGroupName(row, master?.group_name || groupCode),
+        note_id: note?.id || null,
+        note_number: note?.note_number || null,
+        note_title: note?.note_title || master?.group_name || groupCode,
+        description_top: note?.description_top || "",
+        description_bottom: note?.description_bottom || "",
+        table_headers: note?.table_headers || [],
+        table_rows: note?.table_rows || [],
+        current_total: 0,
+        previous_total: 0,
+        account_count: 0,
+      });
+    }
+
+    const entry = grouped.get(groupCode);
+    entry.current_total += currentAmount;
+    entry.previous_total += previousAmount;
+    entry.account_count += 1;
+  }
+
+  return Array.from(grouped.values()).sort((a, b) => {
+    if (a.note_number && b.note_number) return Number(a.note_number) - Number(b.note_number);
+    return String(a.group_code).localeCompare(String(b.group_code));
+  });
+}
+
+async function buildGroupDetail(fileId, groupCode) {
+  const [accountRows, accountGroupsMap] = await Promise.all([
+    fetchAccountLevelRows(fileId),
+    fetchAccountGroupsMap(),
+  ]);
+
+  const detailMap = new Map();
+
+  for (const row of accountRows) {
+    const rowGroupCode = getRowGroupCode(row);
+    if (rowGroupCode !== groupCode) continue;
+
+    const accountCode = String(row["Account code"] || row["account_code"] || "").trim();
+    const accountName = String(row["Account name"] || row["account_name"] || accountCode).trim();
+    const currentAmount = Number(
+      row["Current balance"] ||
+      row["Current Balance"] ||
+      row["balance"] ||
+      row["amount"] ||
+      0
+    );
+    const previousAmount = Number(
+      row["PY(Final)"] ||
+      row["PY"] ||
+      row["previous_balance"] ||
+      row["YP1"] ||
+      row["Previous balance"] ||
+      0
+    );
+
+    if (!detailMap.has(accountCode || accountName)) {
+      detailMap.set(accountCode || accountName, {
+        account_code: accountCode,
+        account_name: accountName,
+        current_amount: 0,
+        previous_amount: 0,
+      });
+    }
+
+    const item = detailMap.get(accountCode || accountName);
+    item.current_amount += currentAmount;
+    item.previous_amount += previousAmount;
+  }
+
+  const accounts = Array.from(detailMap.values()).map((item) => {
+    const { debit, credit } = toAmountPair(item.current_amount);
+    return {
+      ...item,
+      debit,
+      credit,
+    };
+  });
+
+  return {
+    group_code: groupCode,
+    group_name: accountGroupsMap.get(groupCode)?.group_name || groupCode,
+    current_total: accounts.reduce((sum, item) => sum + Number(item.current_amount || 0), 0),
+    previous_total: accounts.reduce((sum, item) => sum + Number(item.previous_amount || 0), 0),
+    account_count: accounts.length,
+    accounts,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -92,6 +317,33 @@ router.get("/:fileId/group-codes", async (req, res) => {
     return apiOk(res, rows);
   } catch (err) {
     return apiErr(res, 500, "Cannot load group codes", "DB_ERROR", err.message);
+  }
+});
+
+router.get("/:fileId/summary", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
+  try {
+    const rows = await buildNotesSummary(fileId);
+    return apiOk(res, rows);
+  } catch (err) {
+    console.error("[excelNote] GET /:fileId/summary", err);
+    return apiErr(res, 500, "Cannot load note summary", "DB_ERROR", err.message);
+  }
+});
+
+router.get("/:fileId/detail/:groupCode", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  const groupCode = String(req.params.groupCode || "").trim();
+  if (!fileId || !groupCode) return apiErr(res, 400, "Invalid params", "INVALID_PARAM");
+
+  try {
+    const detail = await buildGroupDetail(fileId, groupCode);
+    return apiOk(res, detail);
+  } catch (err) {
+    console.error("[excelNote] GET /:fileId/detail/:groupCode", err);
+    return apiErr(res, 500, "Cannot load note detail", "DB_ERROR", err.message);
   }
 });
 
@@ -125,6 +377,15 @@ router.post("/:fileId/reorder", async (req, res) => {
     return apiOk(res, { reordered: order.length }, "Notes reordered");
   } catch (err) {
     await conn.rollback();
+    if (isMissingFinancialNotesTable(err)) {
+      return apiErr(
+        res,
+        503,
+        "financial_notes table is missing",
+        "MISSING_TABLE",
+        "Run the financial_notes migration before reordering notes"
+      );
+    }
     return apiErr(res, 500, "Cannot reorder notes", "DB_ERROR", err.message);
   } finally {
     conn.release();
@@ -153,6 +414,9 @@ router.get("/:fileId", async (req, res) => {
     );
     return apiOk(res, rows.map(norm));
   } catch (err) {
+    if (isMissingFinancialNotesTable(err)) {
+      return apiOk(res, [], "financial_notes_table_missing");
+    }
     console.error("[excelNote] GET /:fileId", err);
     return apiErr(res, 500, "Cannot load notes", "DB_ERROR", err.message);
   }
@@ -180,6 +444,9 @@ router.get("/:fileId/:noteId", async (req, res) => {
     if (!row) return apiErr(res, 404, "Note not found", "NOT_FOUND");
     return apiOk(res, norm(row));
   } catch (err) {
+    if (isMissingFinancialNotesTable(err)) {
+      return apiErr(res, 404, "Note not found", "NOT_FOUND");
+    }
     return apiErr(res, 500, "Cannot load note", "DB_ERROR", err.message);
   }
 });
@@ -252,6 +519,15 @@ router.post("/:fileId", async (req, res) => {
 
     return apiOk(res, norm(created), "Note created");
   } catch (err) {
+    if (isMissingFinancialNotesTable(err)) {
+      return apiErr(
+        res,
+        503,
+        "financial_notes table is missing",
+        "MISSING_TABLE",
+        "Run the financial_notes migration before creating notes"
+      );
+    }
     console.error("[excelNote] POST /:fileId", err);
     return apiErr(res, 500, "Cannot create note", "DB_ERROR", err.message);
   }
@@ -337,6 +613,15 @@ router.put("/:fileId/:noteId", async (req, res) => {
 
     return apiOk(res, norm(updated), "Note updated");
   } catch (err) {
+    if (isMissingFinancialNotesTable(err)) {
+      return apiErr(
+        res,
+        503,
+        "financial_notes table is missing",
+        "MISSING_TABLE",
+        "Run the financial_notes migration before updating notes"
+      );
+    }
     console.error("[excelNote] PUT /:fileId/:noteId", err);
     return apiErr(res, 500, "Cannot update note", "DB_ERROR", err.message);
   }
@@ -358,6 +643,15 @@ router.delete("/:fileId/:noteId", async (req, res) => {
     if (!result.affectedRows) return apiErr(res, 404, "Note not found", "NOT_FOUND");
     return apiOk(res, { deleted: noteId }, "Note deleted");
   } catch (err) {
+    if (isMissingFinancialNotesTable(err)) {
+      return apiErr(
+        res,
+        503,
+        "financial_notes table is missing",
+        "MISSING_TABLE",
+        "Run the financial_notes migration before deleting notes"
+      );
+    }
     return apiErr(res, 500, "Cannot delete note", "DB_ERROR", err.message);
   }
 });

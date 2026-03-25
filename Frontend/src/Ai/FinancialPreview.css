@@ -6,18 +6,26 @@
 @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
 
 :root {
+  /* ซิงค์กับ office-accounting.html ทุกค่า */
   --fp-navy:       #0d1b2a;
+  --fp-navy-light: #1a2d42;
   --fp-gold:       #e8a838;
   --fp-blue:       #2563eb;
   --fp-green:      #059669;
   --fp-red:        #e11d48;
+  --fp-amber:      #d97706;
   --fp-text:       #0f172a;
   --fp-text-sub:   #64748b;
   --fp-bg:         #525659;
   --fp-surface:    #ffffff;
   --fp-border:     #e2e8f0;
   --fp-shadow-xl:  0 20px 60px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.1);
-  --fp-r:          6px;
+  --fp-r:          10px;
+  --fp-r-lg:       14px;
+  --fp-r-xl:       20px;
+  --fp-font-base:  'Sarabun', 'Prompt', sans-serif;
+  --fp-font-mono:  'JetBrains Mono', 'Fira Code', monospace;
+  --fp-transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ===== OVERLAY ===== */
@@ -73,7 +81,7 @@
   font-size: 15px;
   font-weight: 700;
   color: #fff;
-  font-family: 'Sarabun', sans-serif;
+  font-family: var(--fp-font-base);
 }
 
 .fin-preview-actions {
@@ -90,8 +98,8 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 700;
-  font-family: 'Sarabun', sans-serif;
-  transition: all 0.2s;
+  font-family: var(--fp-font-base);
+  transition: all var(--fp-transition);
 }
 
 .fin-preview-btn-pdf:hover {
@@ -107,8 +115,8 @@
   border-radius: var(--fp-r);
   cursor: pointer;
   font-size: 13px;
-  font-family: 'Sarabun', sans-serif;
-  transition: background 0.2s;
+  font-family: var(--fp-font-base);
+  transition: background var(--fp-transition);
 }
 
 .fin-preview-btn-close:hover {
@@ -314,14 +322,14 @@
   padding: 8px 18px;
   border-radius: var(--fp-r);
   cursor: pointer;
-  font-family: 'Sarabun', sans-serif;
+  font-family: var(--fp-font-base);
   font-weight: bold;
   font-size: 13px;
-  transition: all 0.2s;
+  transition: all var(--fp-transition);
 }
 
 .fin-preview-btn-primary:hover {
-  background: #1a2d42;
+  background: var(--fp-navy-light);
   transform: translateY(-1px);
 }
 
@@ -332,9 +340,9 @@
   padding: 8px 16px;
   border-radius: var(--fp-r);
   cursor: pointer;
-  font-family: 'Sarabun', sans-serif;
+  font-family: var(--fp-font-base);
   font-size: 13px;
-  transition: all 0.2s;
+  transition: all var(--fp-transition);
 }
 
 .fin-preview-btn-secondary:hover {
