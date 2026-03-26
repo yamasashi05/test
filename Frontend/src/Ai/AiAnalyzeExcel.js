@@ -1800,6 +1800,8 @@ function FinancialPage() {
   const [savingSnapshot, setSavingSnapshot] = useState(false);
   const [coverData, setCoverData] = useState(null);
   const [tab, setTab] = useState("bs");
+  const [accountDetailModal, setAccountDetailModal] = useState(null);
+  const [accountDetailLoading, setAccountDetailLoading] = useState(false);
 
   useEffect(() => {
     API.get("/files").then(({ data }) => setFiles(Array.isArray(data) ? data : data.data || []));
@@ -1972,6 +1974,47 @@ function FinancialPage() {
     operatingExpenseTotal: getComparedTotal(profitLossSections.operatingExpenses.items, prevSummary?.expenses?.items, profitLossSections.operatingExpenses.total),
   }), [getComparedItems, getComparedTotal, prevSummary, profitLossSections, summary]);
 
+  const openAccountDetail = useCallback(async (groupCode, groupLabel, sectionLabel) => {
+    if (!fileId || !groupCode) return;
+    setAccountDetailLoading(true);
+    setAccountDetailModal({ groupCode, groupLabel, sectionLabel, detail: null });
+    try {
+      const { data } = await API.get(`/fin-notes/${fileId}/detail/${encodeURIComponent(groupCode)}`);
+      setAccountDetailModal({ groupCode, groupLabel, sectionLabel, detail: data?.data || null });
+    } catch (e) {
+      setAccountDetailModal({
+        groupCode,
+        groupLabel,
+        sectionLabel,
+        detail: { error: e.response?.data?.error || e.message || "โหลดรายละเอียดไม่สำเร็จ" },
+      });
+    }
+    setAccountDetailLoading(false);
+  }, [fileId]);
+
+  const closeAccountDetail = useCallback(() => {
+    setAccountDetailModal(null);
+    setAccountDetailLoading(false);
+  }, []);
+
+  const currentYearLabel = deriveYearFromFileName(selectedFile?.original_name) || summary?.financial_year || selectedFile?.financial_year || "ปีปัจจุบัน";
+  const previousYearLabel = prevSummary?.financial_year || (Number(currentYearLabel) ? Number(currentYearLabel) - 1 : "ปีก่อน");
+
+  const accountDetailRows = useMemo(() => {
+    const accounts = accountDetailModal?.detail?.accounts || [];
+    return accounts.map((item) => {
+      const currentAmount = Number(item?.current_amount || 0);
+      const previousAmount = Number(item?.previous_amount || 0);
+      return {
+        ...item,
+        currentDebit: currentAmount >= 0 ? currentAmount : 0,
+        currentCredit: currentAmount < 0 ? Math.abs(currentAmount) : 0,
+        previousDebit: previousAmount >= 0 ? previousAmount : 0,
+        previousCredit: previousAmount < 0 ? Math.abs(previousAmount) : 0,
+      };
+    });
+  }, [accountDetailModal]);
+
   // ── KPI Cards ──────────────────────────────────────────────
   const kpiCards = useMemo(() => {
     if (!summary) return [];
@@ -2003,7 +2046,30 @@ function FinancialPage() {
           onMouseEnter={e => e.currentTarget.style.background = T.blueLight}
           onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? "#fff" : "#fafbfc"}
         >
-          <span style={{ color: T.text }}>{item.label || item.code}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            <span style={{ color: T.text }}>{item.label || item.code}</span>
+            {item.code && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openAccountDetail(item.code, item.label || item.code, title);
+                }}
+                style={{
+                  border: "none",
+                  background: "#eef2ff",
+                  color: T.blue,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  borderRadius: 999,
+                  padding: "4px 10px",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ดูรายละเอียด
+              </button>
+            )}
+          </div>
           <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
             <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.text, fontWeight: 600 }}>{fmt(item.curr)}</span>
             {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub }}>{fmt(item.prev)}</span>}
@@ -2271,6 +2337,138 @@ function FinancialPage() {
                 </table>
               </div>
             </Card>
+          )}
+
+          {accountDetailModal && (
+            <div
+              onClick={closeAccountDetail}
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(15,23,42,0.42)",
+                backdropFilter: "blur(8px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                zIndex: 9999,
+                padding: 20,
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%",
+                  maxWidth: 980,
+                  maxHeight: "88vh",
+                  overflow: "hidden",
+                  borderRadius: 28,
+                  background: "#fff",
+                  boxShadow: "0 30px 90px rgba(15,23,42,0.28)",
+                }}
+              >
+                <div
+                  style={{
+                    padding: "28px 30px 24px",
+                    background: "linear-gradient(135deg,#312e81 0%, #4338ca 55%, #4f46e5 100%)",
+                    color: "#fff",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.82 }}>รายละเอียดบัญชี</div>
+                      <div style={{ marginTop: 8, fontSize: 18, opacity: 0.88 }}>{accountDetailModal.sectionLabel || "หมวดบัญชี"}</div>
+                      <div style={{ marginTop: 2, fontSize: 42, fontWeight: 900, lineHeight: 1.05 }}>{accountDetailModal.groupLabel || accountDetailModal.groupCode}</div>
+                      <div style={{ marginTop: 8, fontSize: 14, opacity: 0.78 }}>{accountDetailModal.groupCode}</div>
+                    </div>
+                    <button
+                      onClick={closeAccountDetail}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: "50%",
+                        border: "1px solid rgba(255,255,255,0.25)",
+                        background: "rgba(255,255,255,0.08)",
+                        color: "#fff",
+                        cursor: "pointer",
+                        fontSize: 28,
+                        lineHeight: 1,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14, marginTop: 22 }}>
+                    <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 18, padding: "16px 18px" }}>
+                      <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 700 }}>ยอดปีปัจจุบัน</div>
+                      <div style={{ marginTop: 6, fontFamily: T.mono, fontSize: 18, fontWeight: 900 }}>{fmt(accountDetailModal.detail?.current_total)}</div>
+                    </div>
+                    <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 18, padding: "16px 18px" }}>
+                      <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 700 }}>ยอดปีก่อน</div>
+                      <div style={{ marginTop: 6, fontFamily: T.mono, fontSize: 18, fontWeight: 900 }}>{fmt(accountDetailModal.detail?.previous_total)}</div>
+                    </div>
+                    <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 18, padding: "16px 18px" }}>
+                      <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 700 }}>จำนวนบัญชีย่อย</div>
+                      <div style={{ marginTop: 6, fontSize: 18, fontWeight: 900, color: "#86efac" }}>{accountDetailModal.detail?.account_count || 0} รหัส</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ padding: 0, maxHeight: "calc(88vh - 245px)", overflow: "auto" }}>
+                  {accountDetailLoading ? (
+                    <div style={{ display: "flex", justifyContent: "center", padding: 50 }}><Spinner size={28} /></div>
+                  ) : accountDetailModal.detail?.error ? (
+                    <div style={{ padding: 24 }}><Alert type="error">{accountDetailModal.detail.error}</Alert></div>
+                  ) : (
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ background: "#f8fafc" }}>
+                          <Th>รหัสบัญชี</Th>
+                          <Th>ชื่อบัญชี</Th>
+                          <Th right>{currentYearLabel} เดบิต</Th>
+                          <Th right>{currentYearLabel} เครดิต</Th>
+                          <Th right>{previousYearLabel} เดบิต</Th>
+                          <Th right>{previousYearLabel} เครดิต</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {accountDetailRows.map((row, i) => (
+                          <tr key={`${row.account_code || row.account_name}-${i}`} style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, fontFamily: T.mono, color: T.blue, fontWeight: 700 }}>{row.account_code || "—"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, color: T.text }}>{row.account_name || "—"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{row.currentDebit ? fmt(row.currentDebit) : "–"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{row.currentCredit ? fmt(row.currentCredit) : "–"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono, color: T.textSub }}>{row.previousDebit ? fmt(row.previousDebit) : "–"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono, color: T.textSub }}>{row.previousCredit ? fmt(row.previousCredit) : "–"}</td>
+                          </tr>
+                        ))}
+                        <tr style={{ background: "#eef2ff" }}>
+                          <td colSpan={2} style={{ padding: "12px 14px", fontWeight: 900, color: T.blue }}>รวม</td>
+                          <td style={{ padding: "12px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>
+                            {fmt(accountDetailRows.reduce((sum, row) => sum + Number(row.currentDebit || 0), 0))}
+                          </td>
+                          <td style={{ padding: "12px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>
+                            {fmt(accountDetailRows.reduce((sum, row) => sum + Number(row.currentCredit || 0), 0))}
+                          </td>
+                          <td style={{ padding: "12px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>
+                            {fmt(accountDetailRows.reduce((sum, row) => sum + Number(row.previousDebit || 0), 0))}
+                          </td>
+                          <td style={{ padding: "12px 14px", textAlign: "right", fontWeight: 900, color: T.blue, fontFamily: T.mono }}>
+                            {fmt(accountDetailRows.reduce((sum, row) => sum + Number(row.previousCredit || 0), 0))}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+
+                <div style={{ padding: "16px 24px", display: "flex", justifyContent: "flex-end", borderTop: `1px solid ${T.border}` }}>
+                  <Btn onClick={closeAccountDetail} style={{ minWidth: 88, background: "linear-gradient(135deg,#4f46e5,#4338ca)", border: "none", color: "#fff" }}>
+                    ปิด
+                  </Btn>
+                </div>
+              </div>
+            </div>
           )}
         </>
       )}

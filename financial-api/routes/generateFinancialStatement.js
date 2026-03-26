@@ -685,6 +685,27 @@ function buildPriorYearSummaryFromTbSnapshotLines(lines = [], financialYear) {
 async function fetchPriorYearSnapshot(companyId, financialYear) {
   if (!companyId || !financialYear) return null;
 
+  const rankSnapshot = (status, isActive, sourceType) => {
+    const normalized = String(status || "").trim().toLowerCase();
+    const active = Number(isActive || 0) === 1;
+
+    let statusRank = 9;
+    if (normalized === "approved" && active) statusRank = 0;
+    else if (normalized === "approved") statusRank = 1;
+    else if (normalized === "review_required") statusRank = 2;
+    else if (normalized === "draft") statusRank = 3;
+
+    const sourceRank =
+      sourceType === "financial_statement_snapshots" ? 0 :
+      sourceType === "fs_snapshots" ? 1 :
+      sourceType === "tb_snapshots" ? 2 :
+      9;
+
+    return { statusRank, sourceRank };
+  };
+
+  const candidates = [];
+
   try {
     const [[row]] = await pool.query(
       `SELECT id, company_id, financial_year, source_file_id, status, summary_json, cover_json, notes_json, approved_at, created_at, updated_at
@@ -692,32 +713,35 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
        WHERE company_id = ?
          AND financial_year = ?
          AND status = 'approved'
+       ORDER BY approved_at DESC, id DESC
        LIMIT 1`,
       [companyId, financialYear]
     );
 
-    if (!row) return null;
-
-    return {
-      id: row.id,
-      company_id: row.company_id,
-      financial_year: row.financial_year,
-      source_file_id: row.source_file_id,
-      status: row.status,
-      approved_at: row.approved_at,
-      created_at: row.created_at,
-      updated_at: row.updated_at,
-      summary: normalizePriorSnapshotSummary(parseJSON(row.summary_json, null), row.financial_year),
-      cover: parseJSON(row.cover_json, null),
-      notes: parseJSON(row.notes_json, []),
-    };
+    if (row) {
+      candidates.push({
+        source_type: "financial_statement_snapshots",
+        is_active: 1,
+        id: row.id,
+        company_id: row.company_id,
+        financial_year: row.financial_year,
+        source_file_id: row.source_file_id,
+        status: row.status,
+        approved_at: row.approved_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        summary: normalizePriorSnapshotSummary(parseJSON(row.summary_json, null), row.financial_year),
+        cover: parseJSON(row.cover_json, null),
+        notes: parseJSON(row.notes_json, []),
+      });
+    }
   } catch (err) {
     if (err?.code !== "ER_NO_SUCH_TABLE") throw err;
   }
 
   try {
     const [[snapshot]] = await pool.query(
-      `SELECT id, company_id, financial_year, source_file_id, statement_set_status, approved_at, created_at, updated_at
+      `SELECT id, company_id, financial_year, source_file_id, statement_set_status, is_active, approved_at, created_at, updated_at
        FROM fs_snapshots
        WHERE company_id = ?
          AND financial_year = ?
@@ -737,36 +761,38 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
       [companyId, financialYear]
     );
 
-    if (!snapshot) return null;
+    if (snapshot) {
+      const [lines] = await pool.query(
+        `SELECT id, statement_type, section_code, line_code, line_name_th, line_name_en, note_no, amount, display_order
+         FROM fs_snapshot_lines
+         WHERE snapshot_id = ?
+         ORDER BY statement_type ASC, display_order ASC, id ASC`,
+        [snapshot.id]
+      );
 
-    const [lines] = await pool.query(
-      `SELECT id, statement_type, section_code, line_code, line_name_th, line_name_en, note_no, amount, display_order
-       FROM fs_snapshot_lines
-       WHERE snapshot_id = ?
-       ORDER BY statement_type ASC, display_order ASC, id ASC`,
-      [snapshot.id]
-    );
-
-    return {
-      id: snapshot.id,
-      company_id: snapshot.company_id,
-      financial_year: snapshot.financial_year,
-      source_file_id: snapshot.source_file_id,
-      status: snapshot.statement_set_status,
-      approved_at: snapshot.approved_at,
-      created_at: snapshot.created_at,
-      updated_at: snapshot.updated_at,
-      summary: buildPriorYearSummaryFromFsSnapshotLines(lines || [], snapshot.financial_year),
-      cover: null,
-      notes: [],
-    };
+      candidates.push({
+        source_type: "fs_snapshots",
+        id: snapshot.id,
+        company_id: snapshot.company_id,
+        financial_year: snapshot.financial_year,
+        source_file_id: snapshot.source_file_id,
+        status: snapshot.statement_set_status,
+        is_active: snapshot.is_active,
+        approved_at: snapshot.approved_at,
+        created_at: snapshot.created_at,
+        updated_at: snapshot.updated_at,
+        summary: buildPriorYearSummaryFromFsSnapshotLines(lines || [], snapshot.financial_year),
+        cover: null,
+        notes: [],
+      });
+    }
   } catch (err) {
     if (err?.code !== "ER_NO_SUCH_TABLE") throw err;
   }
 
   try {
     const [[snapshot]] = await pool.query(
-      `SELECT id, company_id, financial_year, source_file_id, status, approved_at, created_at
+      `SELECT id, company_id, financial_year, source_file_id, status, is_active, approved_at, created_at
        FROM tb_snapshots
        WHERE company_id = ?
          AND financial_year = ?
@@ -784,33 +810,52 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
       [companyId, financialYear]
     );
 
-    if (!snapshot) return null;
+    if (snapshot) {
+      const [lines] = await pool.query(
+        `SELECT id, account_code, account_name, ending_balance
+         FROM tb_snapshot_lines
+         WHERE tb_snapshot_id = ?
+         ORDER BY id ASC`,
+        [snapshot.id]
+      );
 
-    const [lines] = await pool.query(
-      `SELECT id, account_code, account_name, ending_balance
-       FROM tb_snapshot_lines
-       WHERE tb_snapshot_id = ?
-       ORDER BY id ASC`,
-      [snapshot.id]
-    );
-
-    return {
-      id: snapshot.id,
-      company_id: snapshot.company_id,
-      financial_year: snapshot.financial_year,
-      source_file_id: snapshot.source_file_id,
-      status: snapshot.status,
-      approved_at: snapshot.approved_at,
-      created_at: snapshot.created_at,
-      updated_at: snapshot.created_at,
-      summary: buildPriorYearSummaryFromTbSnapshotLines(lines || [], snapshot.financial_year),
-      cover: null,
-      notes: [],
-    };
+      candidates.push({
+        source_type: "tb_snapshots",
+        id: snapshot.id,
+        company_id: snapshot.company_id,
+        financial_year: snapshot.financial_year,
+        source_file_id: snapshot.source_file_id,
+        status: snapshot.status,
+        is_active: snapshot.is_active,
+        approved_at: snapshot.approved_at,
+        created_at: snapshot.created_at,
+        updated_at: snapshot.created_at,
+        summary: buildPriorYearSummaryFromTbSnapshotLines(lines || [], snapshot.financial_year),
+        cover: null,
+        notes: [],
+      });
+    }
   } catch (err) {
     if (err?.code === "ER_NO_SUCH_TABLE") return null;
     throw err;
   }
+
+  if (!candidates.length) return null;
+
+  candidates.sort((a, b) => {
+    const aRank = rankSnapshot(a.status, a.is_active, a.source_type);
+    const bRank = rankSnapshot(b.status, b.is_active, b.source_type);
+    if (aRank.statusRank !== bRank.statusRank) return aRank.statusRank - bRank.statusRank;
+    if (aRank.sourceRank !== bRank.sourceRank) return aRank.sourceRank - bRank.sourceRank;
+
+    const aTime = new Date(a.approved_at || a.updated_at || a.created_at || 0).getTime();
+    const bTime = new Date(b.approved_at || b.updated_at || b.created_at || 0).getTime();
+    if (aTime !== bTime) return bTime - aTime;
+
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+
+  return candidates[0] || null;
 }
 
 async function upsertFinancialSnapshot({
