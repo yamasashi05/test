@@ -220,25 +220,25 @@ const MENU = [
   { key: "queue",       icon: "🤖", label: "AI จัดกลุ่มบัญชี" },
   { key: "financial",   icon: "⚖",  label: "งบการเงิน" },
   { key: "notes",       icon: "📝", label: "หมายเหตุประกอบงบ" },
+  { key: "pipeline",    icon: "🧩", label: "Pipeline Import" },
   { key: "settings",    icon: "⚙",  label: "ตั้งค่า" },
 ];
 
 const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
   <div style={{
     width: collapsed ? 62 : 228, minWidth: collapsed ? 62 : 228,
-    background: "linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%)", display: "flex", flexDirection: "column",
+    background: T.navy, display: "flex", flexDirection: "column",
     height: "100vh", position: "sticky", top: 0,
     transition: "width 0.25s ease, min-width 0.25s ease",
-    overflow: "hidden", borderRight: `1px solid ${T.blueSoftBorder}`,
-    boxShadow: "inset -1px 0 0 rgba(110,143,255,0.06)",
+    overflow: "hidden", borderRight: `1px solid ${T.navyBorder}`,
   }}>
     {/* Logo */}
-    <div style={{ padding: collapsed ? "18px 13px" : "18px 20px", borderBottom: `1px solid ${T.blueSoftBorder}`, display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.78)" }}>
-      <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #ffcc68 0%, #f0a52b 100%)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, color: "#132033", fontSize: 16, flexShrink: 0, boxShadow: "0 8px 18px rgba(240,165,43,0.22)" }}>OA</div>
+    <div style={{ padding: collapsed ? "18px 13px" : "18px 20px", borderBottom: `1px solid ${T.navyBorder}`, display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #ffcc68 0%, #f0a52b 100%)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, color: "#132033", fontSize: 16, flexShrink: 0 }}>OA</div>
       {!collapsed && (
         <div>
-          <div style={{ color: "#1e2c45", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>Office Accounting</div>
-          <div style={{ color: "#5b72d6", fontSize: 9, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", marginTop: 1 }}>Financial Suite v2</div>
+          <div style={{ color: "#fff", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>Office Accounting</div>
+          <div style={{ color: T.gold, fontSize: 9, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", marginTop: 1 }}>Financial Suite v2</div>
         </div>
       )}
     </div>
@@ -251,25 +251,25 @@ const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
             style={{
               width: "100%", padding: collapsed ? "11px 0" : "10px 18px",
               display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
-              background: active ? "linear-gradient(90deg, #6d95ff 0%, #4f6df2 100%)" : "transparent",
-              border: "none", borderLeft: active ? "3px solid #bfd0ff" : "3px solid transparent",
-              color: active ? "#fff" : "#5f6f89",
+              background: active ? "rgba(255,255,255,0.10)" : "transparent",
+              border: "none", borderLeft: active ? `3px solid ${T.gold}` : "3px solid transparent",
+              color: active ? "#fff" : "#93a4ba",
               fontWeight: active ? 700 : 600, fontSize: 13, fontFamily: T.font,
               justifyContent: collapsed ? "center" : "flex-start",
               transition: "all 0.15s",
-              boxShadow: active ? "0 10px 22px rgba(79,109,242,0.18)" : "none",
+              boxShadow: "none",
               margin: collapsed ? "0 8px 8px" : "0 10px 8px",
               borderRadius: collapsed ? 14 : 16,
             }}
             onMouseEnter={(e) => {
               if (!active) {
-                e.currentTarget.style.color = "#2f4a80";
-                e.currentTarget.style.background = "rgba(109,149,255,0.10)";
+                e.currentTarget.style.color = "#fff";
+                e.currentTarget.style.background = "rgba(255,255,255,0.06)";
               }
             }}
             onMouseLeave={(e) => {
               if (!active) {
-                e.currentTarget.style.color = "#5f6f89";
+                e.currentTarget.style.color = "#93a4ba";
                 e.currentTarget.style.background = "transparent";
               }
             }}
@@ -282,8 +282,8 @@ const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
     </nav>
     {/* Collapse toggle */}
     <button onClick={() => setCollapsed(!collapsed)} style={{
-      padding: "12px 20px", borderTop: `1px solid ${T.blueSoftBorder}`, background: "rgba(255,255,255,0.78)",
-      border: "none", cursor: "pointer", color: "#6f7f9d", fontSize: 12,
+      padding: "12px 20px", borderTop: `1px solid ${T.navyBorder}`, background: T.navy,
+      border: "none", cursor: "pointer", color: "#93a4ba", fontSize: 12,
       display: "flex", alignItems: "center", gap: 8, fontFamily: T.font, width: "100%",
       justifyContent: collapsed ? "center" : "flex-start",
     }}>
@@ -1143,12 +1143,13 @@ const normalizeListPayload = (payload) => {
 function QueuePage() {
   const [files, setFiles] = useState([]);
   const [selectedFileId, setSelectedFileId] = useState("");
-  const [filterStatus, setFilterStatus] = useState("pending");
+  const [filterStatus, setFilterStatus] = useState("");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [groups, setGroups] = useState([]);
+  const [displayMode, setDisplayMode] = useState("queue");
 
   // AI flow states
   const [aiPhase, setAiPhase] = useState("idle"); // idle | sending | processing | done | error
@@ -1166,6 +1167,16 @@ function QueuePage() {
 
   const addLog = (msg, type = "info") =>
     setAiLog((l) => [...l, { msg, type, ts: new Date().toLocaleTimeString("th-TH") }]);
+
+  const parseRowData = (raw) => {
+    if (!raw) return {};
+    if (typeof raw === "object") return raw;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  };
 
   
     useEffect(() => {
@@ -1200,10 +1211,20 @@ function QueuePage() {
     });
 }, []);
 
+  useEffect(() => {
+    const savedFileId = localStorage.getItem("excel_selected_file_id");
+    if (savedFileId) setSelectedFileId(savedFileId);
+  }, []);
+
+  useEffect(() => {
+    if (selectedFileId) localStorage.setItem("excel_selected_file_id", String(selectedFileId));
+  }, [selectedFileId]);
+
   const load = useCallback(async () => {
   if (!selectedFileId) {
     setRows([]);
     setTotal(0);
+    setDisplayMode("queue");
     return;
   }
 
@@ -1220,12 +1241,58 @@ function QueuePage() {
     const { data } = await API.get(`/lead-group-review-queue?${params.toString()}`);
     const normalized = normalizeListPayload(data);
 
-    setRows(normalized.rows);
-    setTotal(normalized.total);
+    if ((normalized.total || 0) > 0 || normalized.rows.length > 0) {
+      setDisplayMode("queue");
+      setRows(normalized.rows);
+      setTotal(normalized.total);
+      return;
+    }
+
+    const sheetsRes = await API.get(`/files/${selectedFileId}/sheets`);
+    const sheetsPayload = sheetsRes?.data?.data ?? sheetsRes?.data;
+    const sheets = Array.isArray(sheetsPayload) ? sheetsPayload : [];
+    const leadSheet = sheets.find((s) => String(s.sheet_name || "").trim().toLowerCase() === "lead");
+
+    if (!leadSheet?.id) {
+      setDisplayMode("queue");
+      setRows([]);
+      setTotal(0);
+      return;
+    }
+
+    const leadRowsRes = await API.get(`/sheets/${leadSheet.id}/rows?page=${page}&limit=${LIMIT}`);
+    const leadRowsPayload = leadRowsRes?.data || {};
+    const rawRows = Array.isArray(leadRowsPayload.rows) ? leadRowsPayload.rows : [];
+
+    const mappedRows = rawRows
+      .map((r) => {
+        const rowData = parseRowData(r.row_data);
+        const suggestedGroupCode = String(rowData["Group"] ?? "").trim();
+        const suggestedGroupName = String(rowData["Group Name"] ?? "").trim();
+        const mappedStatus = suggestedGroupCode ? "approved" : "pending";
+
+        return {
+          queue_id: `lead-${leadSheet.id}-${r.row_index}`,
+          source_type: "lead",
+          account_code: rowData["Account code"] ?? "",
+          account_name: rowData["Account name"] ?? "",
+          suggested_group_code: suggestedGroupCode,
+          suggested_group_name: suggestedGroupName,
+          confidence: suggestedGroupCode ? 1 : 0,
+          reason: suggestedGroupCode ? "แสดงผลจากชีท Lead" : "ยังไม่พบการจัดกลุ่มในชีท Lead",
+          status: mappedStatus,
+        };
+      })
+      .filter((r) => !filterStatus || r.status === filterStatus);
+
+    setDisplayMode("lead");
+    setRows(mappedRows);
+    setTotal(filterStatus ? mappedRows.length : Number(leadRowsPayload.total || mappedRows.length));
   } catch (err) {
     console.error("โหลด queue ไม่สำเร็จ:", err?.response?.data || err.message);
     setRows([]);
     setTotal(0);
+    setDisplayMode("queue");
   }
   setLoading(false);
 }, [page, filterStatus, selectedFileId]);
@@ -1241,25 +1308,35 @@ function QueuePage() {
     setAiStats(null);
     setSelected(new Set());
 
-    addLog("🚀 เริ่มส่งข้อมูล Lead sheet ไปยัง AI...", "info");
+    addLog("🚀 กำลังสร้าง Lead จาก Input และส่งไปยัง AI...", "info");
 
     try {
-      // 1) ส่ง n8n process-sheet
+      // 1) สร้าง Lead จาก Input ก่อนทุกครั้ง เพื่อให้ downstream ใช้ format เดียวกัน
+      const buildLeadRes = await API.post(`/adj/files/${selectedFileId}/build-lead-from-input`, {
+        mode: "replace",
+      });
+      const leadInserted =
+        buildLeadRes?.data?.inserted ??
+        buildLeadRes?.data?.data?.inserted ??
+        0;
+      addLog(`✅ สร้าง Lead จาก Input สำเร็จ: ${leadInserted} รายการ`, "success");
+
+      // 2) ส่ง n8n process-sheet โดยใช้ Lead
       await API.post("/n8n/process-sheet", {
         excel_file_id: selectedFileId,
-        sheet_name: "Input",
+        sheet_name: "Lead",
       });
       addLog("✅ AI ประมวลผลสำเร็จ — กำลังดึงผลลัพธ์...", "success");
       setAiPhase("processing");
 
-      // 2) โหลด queue ทั้งหมด (ไม่ filter status เพื่อ count)
+      // 3) โหลด queue ทั้งหมด (ไม่ filter status เพื่อ count)
      const { data } = await API.get(
   `/lead-group-review-queue?excel_file_id=${selectedFileId}&limit=500`
 );
 const normalized = normalizeListPayload(data);
 const allRows = normalized.rows;
 
-      // 3) แยก high-confidence → auto-approve
+      // 4) แยก high-confidence → auto-approve
       const highConf = allRows.filter(
         (r) => Number(r.confidence || 0) >= AUTO_APPROVE_THRESHOLD && r.status === "pending"
       );
@@ -1272,7 +1349,7 @@ const allRows = normalized.rows;
         "info"
       );
 
-      // 4) bulk approve high-confidence
+      // 5) bulk approve high-confidence
       let autoApproved = 0;
       for (const r of highConf) {
         try {
@@ -1298,7 +1375,7 @@ const allRows = normalized.rows;
 
       setAiPhase("done");
       // รีโหลดแสดงเฉพาะรายการที่ต้องตรวจ
-      setFilterStatus("pending");
+      setFilterStatus("");
       setPage(1);
       setTimeout(load, 300);
     } catch (e) {
@@ -1403,7 +1480,7 @@ const toggleAll = () =>
   setSelected((s) =>
     s.size === safeRows.length
       ? new Set()
-      : new Set(safeRows.map((r) => r.queue_id))
+      : new Set(safeRows.filter((r) => r.source_type !== "lead").map((r) => r.queue_id))
   );
 
   const logColor = { info: T.blue, success: T.green, warning: T.amber, error: T.red };
@@ -1517,6 +1594,14 @@ const toggleAll = () =>
         </Card>
       )}
 
+      {selectedFileId && displayMode === "lead" && (
+        <div style={{ marginBottom: 20 }}>
+          <Alert type="info">
+            แสดงผล fallback จากชีท Lead เนื่องจากยังไม่มีรายการใน review queue สำหรับไฟล์นี้
+          </Alert>
+        </div>
+      )}
+
       {/* Queue hint when no file */}
       {!selectedFileId ? (
         <Card>
@@ -1580,7 +1665,8 @@ const toggleAll = () =>
                     {safeRows.map((r, i) => {
                       const conf = Number(r.confidence || 0);
                       const isHighConf = conf >= AUTO_APPROVE_THRESHOLD;
-                      const isSelected = selected.has(r.queue_id);
+                      const isLeadFallback = r.source_type === "lead";
+                      const isSelected = !isLeadFallback && selected.has(r.queue_id);
                       return (
                         <tr key={r.queue_id || i}
                           style={{
@@ -1589,8 +1675,12 @@ const toggleAll = () =>
                           }}>
                           {/* checkbox */}
                           <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "center" }}>
-                            <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(r.queue_id)}
-                              style={{ width: 14, height: 14, cursor: "pointer" }} />
+                            {isLeadFallback ? (
+                              <span style={{ color: T.textMuted }}>—</span>
+                            ) : (
+                              <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(r.queue_id)}
+                                style={{ width: 14, height: 14, cursor: "pointer" }} />
+                            )}
                           </td>
                           {/* account code */}
                           <td style={{ padding: "10px 14px", fontSize: 12, fontFamily: T.mono, color: T.blue, fontWeight: 700, borderBottom: `1px solid ${T.border}` }}>
@@ -1643,7 +1733,9 @@ const toggleAll = () =>
                           </td>
                           {/* actions */}
                           <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>
-                            {editRow === r.queue_id ? (
+                            {isLeadFallback ? (
+                              <span style={{ fontSize: 11, color: T.textMuted }}>แสดงผลอย่างเดียว</span>
+                            ) : editRow === r.queue_id ? (
                               <div style={{ display: "flex", gap: 6 }}>
                                 <Btn size="sm" variant="success" disabled={saving || !editGroup}
                                   onClick={() => {
@@ -2737,6 +2829,1317 @@ function NotesExplorerPage() {
   );
 }
 
+function PipelinePage() {
+  const [companies, setCompanies] = useState([]);
+  const [customerCompanies, setCustomerCompanies] = useState([]);
+  const [sourceFiles, setSourceFiles] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [reviewItems, setReviewItems] = useState([]);
+  const [snapshots, setSnapshots] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [selectedJobId, setSelectedJobId] = useState(null);
+  const [selectedJob, setSelectedJob] = useState(null);
+  const [selectedJobTimeline, setSelectedJobTimeline] = useState(null);
+  const [selectedSourceId, setSelectedSourceId] = useState(null);
+  const [selectedSourceDetail, setSelectedSourceDetail] = useState(null);
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState(null);
+  const [selectedSnapshotDetail, setSelectedSnapshotDetail] = useState(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(null);
+  const [selectedTemplateDetail, setSelectedTemplateDetail] = useState(null);
+  const [renderPayloadPreview, setRenderPayloadPreview] = useState(null);
+  const [selectedReviewId, setSelectedReviewId] = useState(null);
+  const [selectedReviewIds, setSelectedReviewIds] = useState([]);
+  const [selectedSnapshotIds, setSelectedSnapshotIds] = useState([]);
+  const [selectedFileIds, setSelectedFileIds] = useState([]);
+  const [companyId, setCompanyId] = useState("");
+  const [financialYear, setFinancialYear] = useState("2567");
+  const [fileRole, setFileRole] = useState("prev_fs_pdf");
+  const [uploadFile, setUploadFile] = useState(null);
+  const [templateCompanyId, setTemplateCompanyId] = useState("");
+  const [templateRole, setTemplateRole] = useState("cover");
+  const [templateName, setTemplateName] = useState("");
+  const [templateFile, setTemplateFile] = useState(null);
+  const [jobType, setJobType] = useState("backfill_prev_fs");
+  const [filterCustomerId, setFilterCustomerId] = useState(() => localStorage.getItem("fs_pipeline_filter_customer_id") || "");
+  const [filterCompanyId, setFilterCompanyId] = useState(() => localStorage.getItem("fs_pipeline_filter_company_id") || "");
+  const [filterYear, setFilterYear] = useState(() => localStorage.getItem("fs_pipeline_filter_year") || "");
+  const [filterReviewStatus, setFilterReviewStatus] = useState(() => localStorage.getItem("fs_pipeline_filter_review_status") || "open");
+  const [filterSnapshotType, setFilterSnapshotType] = useState(() => localStorage.getItem("fs_pipeline_filter_snapshot_type") || "");
+  const [autoRefresh, setAutoRefresh] = useState(() => localStorage.getItem("fs_pipeline_auto_refresh") === "1");
+  const [savedViews, setSavedViews] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("fs_pipeline_saved_views") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [viewName, setViewName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [creatingJob, setCreatingJob] = useState(false);
+  const [workerRunning, setWorkerRunning] = useState(false);
+  const [jobDetailLoading, setJobDetailLoading] = useState(false);
+  const [jobTimelineLoading, setJobTimelineLoading] = useState(false);
+  const [sourceDetailLoading, setSourceDetailLoading] = useState(false);
+  const [snapshotDetailLoading, setSnapshotDetailLoading] = useState(false);
+  const [templateDetailLoading, setTemplateDetailLoading] = useState(false);
+  const [renderPayloadLoading, setRenderPayloadLoading] = useState(false);
+  const [healthSummary, setHealthSummary] = useState({ totals: null, by_role: [] });
+  const [users, setUsers] = useState([]);
+  const [reviewAssignedTo, setReviewAssignedTo] = useState("");
+  const [reviewStatusDraft, setReviewStatusDraft] = useState("in_review");
+  const [reviewNoteDraft, setReviewNoteDraft] = useState("");
+  const [savingReview, setSavingReview] = useState(false);
+  const [banner, setBanner] = useState(null);
+  const bannerTimerRef = useRef(null);
+  const autoRefreshTimerRef = useRef(null);
+
+  const unwrapRows = useCallback((payload) => (Array.isArray(payload) ? payload : payload?.data || []), []);
+
+  const showBanner = useCallback((type, text) => {
+    setBanner({ type, text });
+    window.clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = window.setTimeout(() => setBanner(null), 3000);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(bannerTimerRef.current), []);
+  useEffect(() => () => window.clearInterval(autoRefreshTimerRef.current), []);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const sourceQuery = new URLSearchParams({ limit: "100" });
+      if (filterCompanyId) sourceQuery.set("company_id", filterCompanyId);
+      if (filterYear) sourceQuery.set("financial_year", filterYear);
+
+      const reviewQuery = new URLSearchParams({ limit: "50" });
+      if (filterCompanyId) reviewQuery.set("company_id", filterCompanyId);
+      if (filterYear) reviewQuery.set("financial_year", filterYear);
+      if (filterReviewStatus) reviewQuery.set("review_status", filterReviewStatus);
+
+      const snapshotQuery = new URLSearchParams({ limit: "50" });
+      if (filterCompanyId) snapshotQuery.set("company_id", filterCompanyId);
+      if (filterYear) snapshotQuery.set("financial_year", filterYear);
+      if (filterSnapshotType) snapshotQuery.set("snapshot_type", filterSnapshotType);
+
+      const [customerCompaniesRes, companiesRes, filesRes, jobsRes, reviewRes, snapshotsRes, healthRes, templatesRes] = await Promise.allSettled([
+        API.get("/companies"),
+        API.get("/fs-pipeline/company-options?limit=500"),
+        API.get(`/fs-pipeline/source-files?${sourceQuery.toString()}`),
+        API.get("/fs-pipeline/import-jobs?limit=20"),
+        API.get(`/fs-pipeline/review-queue?${reviewQuery.toString()}`),
+        API.get(`/fs-pipeline/snapshots?${snapshotQuery.toString()}`),
+        API.get(`/fs-pipeline/health?${snapshotQuery.toString()}`),
+        API.get(`/fs-pipeline/templates?limit=100${filterCompanyId ? `&company_id=${filterCompanyId}` : ""}`),
+      ]);
+
+      setCustomerCompanies(unwrapRows(customerCompaniesRes.value?.data));
+      setCompanies(unwrapRows(companiesRes.value?.data).filter((row) => row?.is_mapped));
+      setSourceFiles(unwrapRows(filesRes.value?.data));
+      setJobs(unwrapRows(jobsRes.value?.data));
+      setReviewItems(unwrapRows(reviewRes.value?.data));
+      setSnapshots(unwrapRows(snapshotsRes.value?.data));
+      setHealthSummary(healthRes.value?.data?.data || { totals: null, by_role: [] });
+      setTemplates(unwrapRows(templatesRes.value?.data));
+    } catch {
+    } finally {
+      setLoading(false);
+    }
+  }, [unwrapRows, filterCompanyId, filterYear, filterReviewStatus, filterSnapshotType]);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  useEffect(() => {
+    localStorage.setItem("fs_pipeline_filter_customer_id", filterCustomerId);
+    localStorage.setItem("fs_pipeline_filter_company_id", filterCompanyId);
+    localStorage.setItem("fs_pipeline_filter_year", filterYear);
+    localStorage.setItem("fs_pipeline_filter_review_status", filterReviewStatus);
+    localStorage.setItem("fs_pipeline_filter_snapshot_type", filterSnapshotType);
+  }, [filterCustomerId, filterCompanyId, filterYear, filterReviewStatus, filterSnapshotType]);
+
+  useEffect(() => {
+    if (!filterCustomerId && filterCompanyId) {
+      setFilterCompanyId("");
+    }
+  }, [filterCustomerId, filterCompanyId]);
+
+  useEffect(() => {
+    localStorage.setItem("fs_pipeline_auto_refresh", autoRefresh ? "1" : "0");
+    window.clearInterval(autoRefreshTimerRef.current);
+    if (!autoRefresh) return;
+    autoRefreshTimerRef.current = window.setInterval(() => {
+      loadAll();
+    }, 15000);
+  }, [autoRefresh, loadAll]);
+
+  useEffect(() => {
+    API.get("/users")
+      .then(({ data }) => setUsers(unwrapRows(data)))
+      .catch(() => setUsers([]));
+  }, [unwrapRows]);
+
+  useEffect(() => {
+    if (!selectedJobId) {
+      setSelectedJob(null);
+      setSelectedJobTimeline(null);
+      return;
+    }
+    setJobDetailLoading(true);
+    API.get(`/fs-pipeline/import-jobs/${selectedJobId}`)
+      .then(({ data }) => setSelectedJob(data?.data || data || null))
+      .catch(() => setSelectedJob(null))
+      .finally(() => setJobDetailLoading(false));
+  }, [selectedJobId]);
+
+  useEffect(() => {
+    if (!selectedJobId) {
+      setSelectedJobTimeline(null);
+      return;
+    }
+    setJobTimelineLoading(true);
+    API.get(`/fs-pipeline/import-jobs/${selectedJobId}/timeline`)
+      .then(({ data }) => setSelectedJobTimeline(data?.data || data || null))
+      .catch(() => setSelectedJobTimeline(null))
+      .finally(() => setJobTimelineLoading(false));
+  }, [selectedJobId]);
+
+  useEffect(() => {
+    if (!selectedSourceId) {
+      setSelectedSourceDetail(null);
+      return;
+    }
+    setSourceDetailLoading(true);
+    API.get(`/fs-pipeline/source-files/${selectedSourceId}`)
+      .then(({ data }) => setSelectedSourceDetail(data?.data || data || null))
+      .catch(() => setSelectedSourceDetail(null))
+      .finally(() => setSourceDetailLoading(false));
+  }, [selectedSourceId]);
+
+  useEffect(() => {
+    if (!selectedSnapshotId) {
+      setSelectedSnapshotDetail(null);
+      setRenderPayloadPreview(null);
+      return;
+    }
+    setSnapshotDetailLoading(true);
+    API.get(`/fs-pipeline/snapshots/${selectedSnapshotId}`)
+      .then(({ data }) => setSelectedSnapshotDetail(data?.data || data || null))
+      .catch(() => setSelectedSnapshotDetail(null))
+      .finally(() => setSnapshotDetailLoading(false));
+  }, [selectedSnapshotId]);
+
+  useEffect(() => {
+    if (!selectedSnapshotId) {
+      setRenderPayloadPreview(null);
+      return;
+    }
+    setRenderPayloadLoading(true);
+    API.get(`/fs-pipeline/render-payload?snapshot_id=${selectedSnapshotId}`)
+      .then(({ data }) => setRenderPayloadPreview(data?.data || data || null))
+      .catch(() => setRenderPayloadPreview(null))
+      .finally(() => setRenderPayloadLoading(false));
+  }, [selectedSnapshotId]);
+
+  useEffect(() => {
+    if (!selectedTemplateId) {
+      setSelectedTemplateDetail(null);
+      return;
+    }
+    setTemplateDetailLoading(true);
+    API.get(`/fs-pipeline/templates/${selectedTemplateId}`)
+      .then(({ data }) => setSelectedTemplateDetail(data?.data || data || null))
+      .catch(() => setSelectedTemplateDetail(null))
+      .finally(() => setTemplateDetailLoading(false));
+  }, [selectedTemplateId]);
+
+  const selectedCompany = useMemo(
+    () => customerCompanies.find((c) => String(c.id) === String(companyId)) || null,
+    [customerCompanies, companyId]
+  );
+  const filterCompanyOptions = useMemo(
+    () =>
+      customerCompanies.map((customer) => {
+        const mapped = companies.find((row) => String(row.customer_id) === String(customer.id));
+        return {
+          customer_id: customer.id,
+          company_name: customer.company_name,
+          sme_company_id: mapped?.sme_company_id || "",
+        };
+      }),
+    [customerCompanies, companies]
+  );
+  const jobTypeOptions = useMemo(() => ([
+    { value: "backfill_prev_fs", label: "นำเข้างบการเงินปีก่อน" },
+    { value: "import_prev_tb", label: "นำเข้างบทดลองปีก่อน" },
+    { value: "rebuild_snapshot", label: "สร้างข้อมูลใหม่จากไฟล์เดิม" },
+  ]), []);
+  const fileRoleLabelMap = useMemo(() => ({
+    prev_fs_pdf: "งบการเงินปีก่อน PDF",
+    prev_fs_xlsx: "งบการเงินปีก่อน Excel",
+    prev_tb_xlsx: "งบทดลองปีก่อน Excel",
+    curr_fs_xlsx: "งบการเงินปีปัจจุบัน Excel",
+    curr_tb_xlsx: "งบทดลองปีปัจจุบัน Excel",
+  }), []);
+  const snapshotTypeLabelMap = useMemo(() => ({
+    prev_year_fs: "ข้อมูลงบปีก่อน",
+    current_year_fs: "ข้อมูลงบปีปัจจุบัน",
+  }), []);
+  const jobTypeLabel = useCallback((value) => {
+    const found = jobTypeOptions.find((item) => item.value === value);
+    return found?.label || value;
+  }, [jobTypeOptions]);
+  const fileRoleLabel = useCallback((value) => fileRoleLabelMap[value] || value, [fileRoleLabelMap]);
+  const snapshotTypeLabel = useCallback((value) => snapshotTypeLabelMap[value] || value, [snapshotTypeLabelMap]);
+  const selectedReview = useMemo(
+    () => reviewItems.find((item) => item.id === selectedReviewId) || null,
+    [reviewItems, selectedReviewId]
+  );
+  const selectedReviewSnapshot = useMemo(
+    () => snapshots.find((row) => row.id === selectedReview?.snapshot_id) || null,
+    [snapshots, selectedReview]
+  );
+  const allVisibleSourceIds = useMemo(() => sourceFiles.map((row) => row.id), [sourceFiles]);
+  const allVisibleReviewIds = useMemo(() => reviewItems.map((row) => row.id), [reviewItems]);
+  const allVisibleSnapshotIds = useMemo(() => snapshots.map((row) => row.id), [snapshots]);
+  const summaryCards = useMemo(() => {
+    const runningJobs = jobs.filter((job) => job.status === "running").length;
+    const queuedJobs = jobs.filter((job) => job.status === "queued").length;
+    const openReviews = reviewItems.filter((item) => item.review_status === "open" || item.review_status === "in_review").length;
+    const approvedSnapshots = snapshots.filter((item) => item.statement_set_status === "approved").length;
+    const reviewSnapshots = snapshots.filter((item) => item.statement_set_status === "review_required" || item.statement_set_status === "draft").length;
+    return [
+      { label: "งานรอประมวลผล", value: queuedJobs, color: T.amber, bg: T.amberLight },
+      { label: "งานที่กำลังทำ", value: runningJobs, color: T.blue, bg: T.blueLight },
+      { label: "รายการที่ต้องตรวจ", value: openReviews, color: T.red, bg: T.redLight },
+      { label: "ข้อมูลงบที่อนุมัติแล้ว", value: approvedSnapshots, color: T.green, bg: T.greenLight },
+      { label: "ข้อมูลงบฉบับร่าง", value: reviewSnapshots, color: T.purple, bg: T.purpleLight },
+    ];
+  }, [jobs, reviewItems, snapshots]);
+
+  useEffect(() => {
+    setReviewAssignedTo(selectedReview?.assigned_to ? String(selectedReview.assigned_to) : "");
+    setReviewStatusDraft(selectedReview?.review_status || "in_review");
+    setReviewNoteDraft(selectedReview?.resolution_note || "");
+  }, [selectedReview]);
+
+  const toggleFileSelection = (id) => {
+    setSelectedFileIds((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+    );
+  };
+
+  const toggleReviewSelection = (id) => {
+    setSelectedReviewIds((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSnapshotSelection = (id) => {
+    setSelectedSnapshotIds((prev) =>
+      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+    );
+  };
+
+  const handleFilterCustomerChange = (nextCustomerId) => {
+    setFilterCustomerId(nextCustomerId);
+    if (!nextCustomerId) {
+      setFilterCompanyId("");
+      return;
+    }
+    const mapped = filterCompanyOptions.find((row) => String(row.customer_id) === String(nextCustomerId));
+    setFilterCompanyId(mapped?.sme_company_id ? String(mapped.sme_company_id) : "");
+  };
+
+  const uploadSourceFile = async () => {
+    if (!uploadFile || !companyId || !financialYear || !fileRole) {
+      showBanner("warning", "กรุณาเลือกบริษัท ปี และไฟล์ให้ครบ");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("file", uploadFile);
+    formData.append("customer_id", companyId);
+    formData.append("financial_year", financialYear);
+    formData.append("file_role", fileRole);
+
+    setUploading(true);
+    try {
+      const response = await API.post("/fs-pipeline/source-files", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const saved = response?.data?.data || response?.data || {};
+      setUploadFile(null);
+      const fileInput = document.getElementById("pipeline-upload-input");
+      if (fileInput) fileInput.value = "";
+      setSelectedSourceId(saved?.id || null);
+      setFilterCustomerId(String(companyId));
+      setFilterCompanyId(saved?.company_id ? String(saved.company_id) : "");
+      setFilterYear(String(financialYear));
+      showBanner("success", "ลงทะเบียน source file สำเร็จ");
+      if (
+        String(filterCustomerId || "") === String(companyId) &&
+        String(filterCompanyId || "") === String(saved?.company_id || "") &&
+        String(filterYear || "") === String(financialYear)
+      ) {
+        await loadAll();
+      }
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setUploading(false);
+  };
+
+  const createJob = async () => {
+    if (!selectedFileIds.length) {
+      showBanner("warning", "เลือก source file อย่างน้อย 1 รายการ");
+      return;
+    }
+    setCreatingJob(true);
+    try {
+      await API.post("/fs-pipeline/import-jobs", {
+        job_type: jobType,
+        source_file_ids: selectedFileIds,
+      });
+      showBanner("success", "สร้าง import job แล้ว");
+      setSelectedFileIds([]);
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setCreatingJob(false);
+  };
+
+  const runWorkerOnce = async () => {
+    setWorkerRunning(true);
+    try {
+      const { data } = await API.post("/fs-pipeline/workers/run-once");
+      showBanner("success", data?.message || (data?.data?.processed ? "worker ประมวลผล 1 รายการแล้ว" : "ไม่มี queued items"));
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setWorkerRunning(false);
+  };
+
+  const actOnSnapshot = async (snapshotId, action) => {
+    try {
+      if (action === "reject") {
+        const note = window.prompt("เหตุผลที่ reject", "") || "";
+        await API.post(`/fs-pipeline/snapshots/${snapshotId}/reject`, { resolution_note: note });
+      } else {
+        await API.post(`/fs-pipeline/snapshots/${snapshotId}/${action}`);
+      }
+      showBanner("success", `snapshot ${action} สำเร็จ`);
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+  };
+
+  const saveReviewResolution = async () => {
+    if (!selectedReview) return;
+    setSavingReview(true);
+    try {
+      await API.post(`/fs-pipeline/review-queue/${selectedReview.id}/resolve`, {
+        assigned_to: reviewAssignedTo || null,
+        review_status: reviewStatusDraft || null,
+        resolution_note: reviewNoteDraft,
+      });
+      showBanner("success", "อัปเดต review item แล้ว");
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setSavingReview(false);
+  };
+
+  const approveSelectedReview = async () => {
+    if (!selectedReview) return;
+    setSavingReview(true);
+    try {
+      await API.post(`/fs-pipeline/review-queue/${selectedReview.id}/resolve`, {
+        assigned_to: reviewAssignedTo || null,
+        review_status: "approved",
+        resolution_note: reviewNoteDraft,
+      });
+      setReviewStatusDraft("approved");
+      showBanner("success", "อนุมัติ review item แล้ว");
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setSavingReview(false);
+  };
+
+  const bulkResolveReviews = async () => {
+    if (!selectedReviewIds.length) {
+      showBanner("warning", "เลือก review items ก่อน");
+      return;
+    }
+    setSavingReview(true);
+    try {
+      await API.post("/fs-pipeline/review-queue/bulk-resolve", {
+        review_queue_ids: selectedReviewIds,
+        assigned_to: reviewAssignedTo || null,
+        review_status: reviewStatusDraft || null,
+        resolution_note: reviewNoteDraft,
+      });
+      showBanner("success", `อัปเดต review ${selectedReviewIds.length} รายการแล้ว`);
+      setSelectedReviewIds([]);
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setSavingReview(false);
+  };
+
+  const bulkActOnSnapshots = async (action) => {
+    if (!selectedSnapshotIds.length) {
+      showBanner("warning", "เลือก snapshots ก่อน");
+      return;
+    }
+    try {
+      if (action === "reject") {
+        const note = window.prompt("เหตุผลที่ reject snapshots", "") || "";
+        await API.post("/fs-pipeline/snapshots/bulk-reject", {
+          snapshot_ids: selectedSnapshotIds,
+          resolution_note: note,
+        });
+      } else if (action === "approve") {
+        await API.post("/fs-pipeline/snapshots/bulk-approve", { snapshot_ids: selectedSnapshotIds });
+      } else if (action === "rebuild") {
+        await API.post("/fs-pipeline/snapshots/bulk-rebuild", { snapshot_ids: selectedSnapshotIds });
+      }
+      showBanner("success", `ดำเนินการ ${action} กับ ${selectedSnapshotIds.length} snapshots แล้ว`);
+      if (action !== "rebuild") setSelectedSnapshotIds([]);
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+  };
+
+  const saveCurrentView = () => {
+    const name = viewName.trim();
+    if (!name) {
+      showBanner("warning", "ตั้งชื่อ view ก่อน");
+      return;
+    }
+    const next = [
+      ...savedViews.filter((view) => view.name !== name),
+      {
+        name,
+        filterCompanyId,
+        filterYear,
+        filterReviewStatus,
+        filterSnapshotType,
+        autoRefresh,
+      },
+    ];
+    setSavedViews(next);
+    localStorage.setItem("fs_pipeline_saved_views", JSON.stringify(next));
+    setViewName("");
+    showBanner("success", "บันทึก saved view แล้ว");
+  };
+
+  const applySavedView = (view) => {
+    setFilterCompanyId(view.filterCompanyId || "");
+    setFilterYear(view.filterYear || "");
+    setFilterReviewStatus(view.filterReviewStatus || "open");
+    setFilterSnapshotType(view.filterSnapshotType || "");
+    setAutoRefresh(Boolean(view.autoRefresh));
+  };
+
+  const deleteSavedView = (name) => {
+    const next = savedViews.filter((view) => view.name !== name);
+    setSavedViews(next);
+    localStorage.setItem("fs_pipeline_saved_views", JSON.stringify(next));
+    showBanner("success", "ลบ saved view แล้ว");
+  };
+
+  const sourceRoleOptions = [
+    { value: "prev_fs_pdf", label: "งบปีก่อน PDF" },
+    { value: "prev_fs_xlsx", label: "งบปีก่อน Excel" },
+    { value: "prev_tb_xlsx", label: "TB ปีก่อน Excel" },
+    { value: "curr_fs_xlsx", label: "งบปีปัจจุบัน Excel" },
+    { value: "curr_tb_xlsx", label: "TB ปีปัจจุบัน Excel" },
+  ];
+  const reviewStatusOptions = [
+    { value: "", label: "ทุกสถานะ review" },
+    { value: "open", label: "open" },
+    { value: "in_review", label: "in_review" },
+    { value: "approved", label: "approved" },
+    { value: "rejected", label: "rejected" },
+    { value: "fixed", label: "fixed" },
+  ];
+  const templateRoleOptions = [
+    { value: "cover", label: "ปกงบการเงิน" },
+    { value: "auditor_report", label: "รายงานผู้สอบ" },
+    { value: "financial_statement", label: "งบการเงิน" },
+    { value: "notes", label: "หมายเหตุประกอบงบ" },
+  ];
+  const parserHealthCards = [
+    { label: "Total Files", value: healthSummary?.totals?.total_files || 0, color: T.blue, bg: T.blueLight },
+    { label: "Parsed", value: healthSummary?.totals?.parsed || 0, color: T.green, bg: T.greenLight },
+    { label: "Failed", value: healthSummary?.totals?.failed || 0, color: T.red, bg: T.redLight },
+    { label: "Review Items", value: healthSummary?.totals?.review_items || 0, color: T.amber, bg: T.amberLight },
+  ];
+
+  const exportReviewQueueCsv = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (filterCompanyId) params.set("company_id", filterCompanyId);
+      if (filterYear) params.set("financial_year", filterYear);
+      if (filterReviewStatus) params.set("review_status", filterReviewStatus);
+      const response = await API.get(`/fs-pipeline/review-queue/export.csv?${params.toString()}`, {
+        responseType: "blob",
+      });
+      const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `review-queue-${filterYear || "all"}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showBanner("success", "export review queue CSV สำเร็จ");
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+  };
+
+  const uploadTemplateFile = async () => {
+    if (!templateFile || !templateRole || !templateName.trim()) {
+      showBanner("warning", "กรุณาเลือกไฟล์ template และตั้งชื่อ template");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("file", templateFile);
+    formData.append("template_role", templateRole);
+    formData.append("template_name", templateName.trim());
+    if (templateCompanyId) formData.append("company_id", templateCompanyId);
+
+    setUploading(true);
+    try {
+      await API.post("/fs-pipeline/templates", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setTemplateFile(null);
+      setTemplateName("");
+      const input = document.getElementById("pipeline-template-upload-input");
+      if (input) input.value = "";
+      showBanner("success", "อัปโหลด template สำเร็จ");
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+    setUploading(false);
+  };
+
+  const activateTemplate = async (templateId) => {
+    try {
+      await API.post(`/fs-pipeline/templates/${templateId}/activate`);
+      showBanner("success", "เปิดใช้งาน template แล้ว");
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.error || e.message);
+    }
+  };
+
+  return (
+    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+      <PageHeader
+        title="นำเข้างบปีก่อน"
+        subtitle="อัปโหลดไฟล์งบปีก่อน ให้ระบบอ่านไฟล์ สร้างข้อมูลงบ และส่งรายการที่ต้องตรวจให้ทีมงาน"
+        badge="v1"
+        actions={(
+          <div style={{ display: "flex", gap: 8 }}>
+            <Btn onClick={() => setAutoRefresh((v) => !v)}>{autoRefresh ? "Auto Refresh: On" : "Auto Refresh: Off"}</Btn>
+            <Btn onClick={loadAll}>รีเฟรช</Btn>
+            <Btn variant="primary" onClick={runWorkerOnce} disabled={workerRunning}>
+              {workerRunning ? "กำลังรัน..." : "รัน Worker 1 ครั้ง"}
+            </Btn>
+          </div>
+        )}
+      />
+
+      {banner && (
+        <div style={{ marginBottom: 16 }}>
+          <Alert type={banner.type}>{banner.text}</Alert>
+        </div>
+      )}
+
+      <Card style={{ padding: 18, marginBottom: 18, background: "#f8fbff" }}>
+        <div style={{ fontWeight: 800, marginBottom: 8 }}>วิธีใช้หน้านี้</div>
+        <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>1. อัปโหลดไฟล์งบปีก่อนของบริษัทลูกค้าเข้าไปก่อน</div>
+        <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>2. ติ๊กเลือกไฟล์ในตาราง แล้วกดสร้างงานนำเข้า</div>
+        <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>3. กดปุ่มประมวลผล 1 งาน เพื่อให้ระบบอ่านไฟล์และสร้างข้อมูลงบ</div>
+        <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>4. ถ้าระบบไม่มั่นใจ จะไปอยู่ในรายการที่ต้องตรวจ ถ้าถูกต้องแล้วค่อยอนุมัติ snapshot</div>
+      </Card>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 12, marginBottom: 18 }}>
+        {summaryCards.map((card) => (
+          <Card key={card.label} style={{ padding: "14px 16px", background: card.bg, borderColor: "transparent" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: T.textSub, textTransform: "uppercase" }}>{card.label}</div>
+            <div style={{ marginTop: 6, fontSize: 24, fontWeight: 900, color: card.color }}>{card.value}</div>
+          </Card>
+        ))}
+      </div>
+
+      <Card style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>ชุดตัวกรองที่บันทึกไว้</div>
+            <div style={{ fontSize: 12, color: T.textSub }}>บันทึกชุด filter ที่ใช้บ่อยสำหรับทีมงาน</div>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <input value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="ชื่อ view เช่น ปี 2567 / ทีม backfill" style={{ minWidth: 260, border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }} />
+            <Btn onClick={saveCurrentView}>บันทึก View</Btn>
+          </div>
+        </div>
+        {savedViews.length > 0 && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+            {savedViews.map((view) => (
+              <div key={view.name} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 10px", border: `1px solid ${T.border}`, borderRadius: 999, background: "#fff" }}>
+                <button onClick={() => applySavedView(view)} style={{ background: "transparent", border: "none", cursor: "pointer", fontFamily: T.font, fontSize: 12, fontWeight: 700, color: T.blue }}>{view.name}</button>
+                <button onClick={() => deleteSavedView(view.name)} style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 12, color: T.red }}>ลบ</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 14 }}>
+          <div>
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>สรุปผลการอ่านไฟล์</div>
+            <div style={{ fontSize: 12, color: T.textSub }}>ดู fail rate และสถานะแยกตามบทบาทไฟล์เพื่อไล่ปัญหา parser เป็นชุด</div>
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, marginBottom: 14 }}>
+          {parserHealthCards.map((card) => (
+            <div key={card.label} style={{ padding: "14px 16px", borderRadius: T.r, background: card.bg }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: T.textSub, textTransform: "uppercase" }}>{card.label}</div>
+              <div style={{ marginTop: 6, fontSize: 24, fontWeight: 900, color: card.color }}>{card.value}</div>
+            </div>
+          ))}
+        </div>
+        {(healthSummary?.by_role || []).length === 0 ? (
+          <Empty icon="📈" title="ยังไม่มีสรุปผลการอ่านไฟล์" desc="เมื่อเริ่มอัปไฟล์และสร้างงาน ระบบจะสรุปผลการอ่านไฟล์ให้ตรงนี้" />
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr>
+                  <Th>file role</Th>
+                  <Th right>total</Th>
+                  <Th right>parsed</Th>
+                  <Th right>failed</Th>
+                  <Th right>review</Th>
+                  <Th right>fail rate</Th>
+                  <Th right>success rate</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {(healthSummary.by_role || []).map((row) => (
+                  <tr key={row.file_role}>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}` }}>{fileRoleLabel(row.file_role)}</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right" }}>{row.total_files}</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right" }}>{row.parsed}</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right", color: T.red, fontWeight: 700 }}>{row.failed}</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right" }}>{row.review_items}</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right" }}>{row.fail_rate}%</td>
+                    <td style={{ padding: "9px 12px", borderBottom: `1px solid ${T.border}`, textAlign: "right" }}>{row.success_rate}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ fontWeight: 800, marginBottom: 12 }}>ตัวกรอง Pipeline</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1.2fr 140px 180px 180px auto", gap: 10, alignItems: "center" }}>
+          <select value={filterCustomerId} onChange={(e) => handleFilterCustomerChange(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+            <option value="">ทุกบริษัท</option>
+            {filterCompanyOptions.map((c, index) => <option key={`filter-${c.customer_id}-${index}`} value={c.customer_id}>{c.company_name}</option>)}
+          </select>
+          <input value={filterYear} onChange={(e) => setFilterYear(e.target.value)} placeholder="ทุกปี" style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font, boxSizing: "border-box" }} />
+          <select value={filterReviewStatus} onChange={(e) => setFilterReviewStatus(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+            {reviewStatusOptions.map((o) => <option key={o.value || "all"} value={o.value}>{o.label}</option>)}
+          </select>
+          <select value={filterSnapshotType} onChange={(e) => setFilterSnapshotType(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+            <option value="">ทุก snapshot type</option>
+            <option value="prev_year_fs">prev_year_fs</option>
+            <option value="current_year_fs">current_year_fs</option>
+          </select>
+          <Btn onClick={() => { setFilterCompanyId(""); setFilterYear(""); setFilterReviewStatus("open"); setFilterSnapshotType(""); }}>ล้าง filter</Btn>
+        </div>
+      </Card>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 14 }}>ลงทะเบียน Source File</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 140px 190px", gap: 10, marginBottom: 10 }}>
+            <select value={companyId} onChange={(e) => setCompanyId(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+              <option value="">เลือกบริษัท</option>
+              {customerCompanies.map((c, index) => <option key={`upload-${c.id}-${index}`} value={c.id}>{c.company_name}</option>)}
+            </select>
+            <input value={financialYear} onChange={(e) => setFinancialYear(e.target.value)} placeholder="ปีบัญชี" style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font, boxSizing: "border-box" }} />
+            <select value={fileRole} onChange={(e) => setFileRole(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+              {sourceRoleOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <input id="pipeline-upload-input" type="file" onChange={(e) => setUploadFile(e.target.files?.[0] || null)} />
+            <Btn variant="primary" onClick={uploadSourceFile} disabled={uploading || !uploadFile}>
+              {uploading ? "กำลังอัปโหลด..." : "อัปโหลดและลงทะเบียน"}
+            </Btn>
+            {selectedCompany && (
+              <span style={{ fontSize: 12, color: T.textSub }}>
+                บริษัท: <strong style={{ color: T.text }}>{selectedCompany.company_name}</strong>
+              </span>
+            )}
+          </div>
+        </Card>
+
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 14 }}>สร้าง Batch Import Job</div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 12 }}>
+            <select value={jobType} onChange={(e) => setJobType(e.target.value)} style={{ flex: 1, border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+              {jobTypeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <Btn variant="primary" onClick={createJob} disabled={creatingJob || !selectedFileIds.length}>
+              {creatingJob ? "กำลังสร้าง..." : `สร้าง Job (${selectedFileIds.length})`}
+            </Btn>
+          </div>
+          <div style={{ fontSize: 12, color: T.textSub, lineHeight: 1.7 }}>
+            เลือกไฟล์จากตารางด้านล่าง แล้วสร้างงานให้ระบบประมวลผลทีละชุด
+          </div>
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 14 }}>จัดการไฟล์เทมเพลตเอกสาร</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 180px 200px", gap: 10, marginBottom: 10 }}>
+            <select value={templateCompanyId} onChange={(e) => setTemplateCompanyId(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+              <option value="">Template กลางทุกบริษัท</option>
+              {companies.map((c, index) => <option key={`template-${c.id}-${index}`} value={c.id}>{c.company_name}</option>)}
+            </select>
+            <select value={templateRole} onChange={(e) => setTemplateRole(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+              {templateRoleOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="ชื่อ template" style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font, boxSizing: "border-box" }} />
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <input id="pipeline-template-upload-input" type="file" accept=".docx" onChange={(e) => setTemplateFile(e.target.files?.[0] || null)} />
+            <Btn variant="primary" onClick={uploadTemplateFile} disabled={uploading || !templateFile}>
+              {uploading ? "กำลังอัปโหลด..." : "อัปโหลด Template"}
+            </Btn>
+            <span style={{ fontSize: 12, color: T.textSub }}>
+              ใช้สำหรับ `cover / auditor report / notes / financial statement` หลัง snapshot ผ่าน approve แล้ว
+            </span>
+          </div>
+        </Card>
+
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 12 }}>ดูข้อมูลที่จะส่งเข้าเทมเพลต</div>
+          {!selectedSnapshotId ? (
+            <Empty icon="🧬" title="เลือก snapshot ก่อน" desc="เมื่อเลือก snapshot ระบบจะแสดง payload กลางที่ใช้แทนข้อมูลใน Word template" />
+          ) : renderPayloadLoading ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+          ) : !renderPayloadPreview ? (
+            <Alert type="error">โหลด render payload ไม่สำเร็จ</Alert>
+          ) : (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, marginBottom: 12 }}>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>บริษัท</div><div style={{ marginTop: 4, fontWeight: 800 }}>{renderPayloadPreview.meta?.company_name}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>ปี</div><div style={{ marginTop: 4 }}>{renderPayloadPreview.meta?.financial_year}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>snapshot</div><div style={{ marginTop: 4, fontFamily: T.mono }}>{renderPayloadPreview.meta?.snapshot_type}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>templates active</div><div style={{ marginTop: 4 }}>{Object.keys(renderPayloadPreview.templates || {}).length}</div></div>
+              </div>
+              <div style={{ border: `1px solid ${T.border}`, borderRadius: T.r, padding: 12, background: T.bgSoft }}>
+                <pre style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: 12, lineHeight: 1.6, maxHeight: 280, overflowY: "auto", fontFamily: T.mono }}>
+                  {JSON.stringify(renderPayloadPreview, null, 2)}
+                </pre>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ overflow: "hidden" }}>
+          <div style={{ padding: "16px 18px", borderBottom: `1px solid ${T.border}`, fontWeight: 800 }}>เทมเพลตที่ลงทะเบียนไว้</div>
+          {templates.length === 0 ? (
+            <Empty icon="📄" title="ยังไม่มี document templates" desc="อัปโหลดไฟล์ Word template เพื่อใช้กับการ render เอกสารชุดงบ" />
+          ) : (
+            <div style={{ maxHeight: 320, overflowY: "auto" }}>
+              {templates.map((row) => (
+                <div key={row.id} onClick={() => setSelectedTemplateId(row.id)} style={{ padding: "14px 18px", borderBottom: `1px solid ${T.border}`, cursor: "pointer", background: selectedTemplateId === row.id ? T.blueLight : "#fff" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
+                    <div style={{ fontWeight: 800 }}>{row.template_name}</div>
+                    {row.is_active ? <StatusBadge status="approved" /> : <StatusBadge status="pending" />}
+                  </div>
+                  <div style={{ fontSize: 12, color: T.textSub, marginBottom: 4 }}>{row.company_name || "GLOBAL"} • {row.template_role}</div>
+                  <div style={{ fontSize: 12, color: T.text }}>{row.original_name}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 12 }}>รายละเอียดเทมเพลต</div>
+          {!selectedTemplateId ? (
+            <Empty icon="📝" title="เลือก template ด้านซ้าย" desc="คลิก template เพื่อดูบทบาทไฟล์และ text excerpt จาก DOCX" />
+          ) : templateDetailLoading ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+          ) : !selectedTemplateDetail ? (
+            <Alert type="error">โหลด template detail ไม่สำเร็จ</Alert>
+          ) : (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, marginBottom: 12 }}>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>role</div><div style={{ marginTop: 4, fontFamily: T.mono }}>{selectedTemplateDetail.template_role}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>scope</div><div style={{ marginTop: 4 }}>{selectedTemplateDetail.company_name || "GLOBAL"}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>active</div><div style={{ marginTop: 4 }}>{selectedTemplateDetail.is_active ? "yes" : "no"}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Btn size="sm" variant="primary" onClick={() => activateTemplate(selectedTemplateDetail.id)}>Set Active</Btn>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: T.textSub, marginBottom: 8 }}>{selectedTemplateDetail.original_name}</div>
+              {selectedTemplateDetail.preview_type === "docx" ? (
+                <div style={{ border: `1px solid ${T.border}`, borderRadius: T.r, padding: 12, whiteSpace: "pre-wrap", fontSize: 12, lineHeight: 1.7, maxHeight: 260, overflowY: "auto" }}>
+                  {selectedTemplateDetail.preview?.text_excerpt || "ไม่มี text excerpt"}
+                </div>
+              ) : selectedTemplateDetail.preview_type === "error" ? (
+                <Alert type="warning">{selectedTemplateDetail.preview?.message || "preview ล้มเหลว"}</Alert>
+              ) : (
+                <Alert type="info">template preview รองรับ DOCX เป็นหลักใน v1</Alert>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <Card style={{ marginBottom: 18, overflow: "hidden" }}>
+        <div style={{ padding: "16px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontWeight: 800 }}>ไฟล์ที่อัปโหลดแล้ว</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Btn size="sm" onClick={() => setSelectedFileIds(allVisibleSourceIds)} disabled={!allVisibleSourceIds.length}>เลือกทั้งหมด</Btn>
+            <Btn size="sm" onClick={() => setSelectedFileIds([])} disabled={!selectedFileIds.length}>ล้าง</Btn>
+            <div style={{ fontSize: 12, color: T.textSub }}>{sourceFiles.length} รายการ</div>
+          </div>
+        </div>
+        {loading ? (
+          <div style={{ display: "flex", justifyContent: "center", padding: 48 }}><Spinner size={28} /></div>
+        ) : sourceFiles.length === 0 ? (
+          <Empty icon="🗂" title="ยังไม่มีไฟล์" desc="เริ่มจากอัปโหลดไฟล์งบปีก่อนของบริษัทลูกค้าก่อน" />
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <Th></Th>
+                  <Th>บริษัท</Th>
+                  <Th>ปี</Th>
+                  <Th>บทบาทไฟล์</Th>
+                  <Th>ชื่อไฟล์</Th>
+                  <Th>สถานะ parser</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {sourceFiles.map((row) => (
+                  <tr key={row.id} onClick={() => setSelectedSourceId(row.id)} style={{ background: selectedSourceId === row.id ? T.blueLight : "#fff", cursor: "pointer" }}>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}>
+                      <input type="checkbox" checked={selectedFileIds.includes(row.id)} onChange={(e) => { e.stopPropagation(); toggleFileSelection(row.id); }} />
+                    </td>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}`, fontWeight: 700 }}>{row.company_name}</td>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}>{row.financial_year}</td>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}>{fileRoleLabel(row.file_role)}</td>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}>{row.original_name}</td>
+                    <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}><StatusBadge status={row.parser_status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ padding: 18, marginBottom: 18 }}>
+        <div style={{ fontWeight: 800, marginBottom: 12 }}>Source File Detail / Preview</div>
+        {!selectedSourceId ? (
+          <Empty icon="🗂" title="เลือก source file จากตารางด้านบน" desc="คลิกแถวไฟล์เพื่อดู metadata และ preview เบื้องต้น" />
+        ) : sourceDetailLoading ? (
+          <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+        ) : !selectedSourceDetail ? (
+          <Alert type="error">โหลด source file detail ไม่สำเร็จ</Alert>
+        ) : (
+          <div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>บริษัท</div><div style={{ marginTop: 4, fontWeight: 700 }}>{selectedSourceDetail.company_name}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>ปี</div><div style={{ marginTop: 4 }}>{selectedSourceDetail.financial_year}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>file role</div><div style={{ marginTop: 4, fontFamily: T.mono }}>{selectedSourceDetail.file_role}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>parser status</div><div style={{ marginTop: 4 }}><StatusBadge status={selectedSourceDetail.parser_status} /></div></div>
+            </div>
+            <div style={{ marginBottom: 12, fontSize: 13, color: T.text }}><strong>ไฟล์:</strong> {selectedSourceDetail.original_name}</div>
+
+            {selectedSourceDetail.preview_type === "xlsx" && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                {(selectedSourceDetail.preview?.worksheets || []).slice(0, 4).map((sheet) => (
+                  <div key={sheet.name} style={{ border: `1px solid ${T.border}`, borderRadius: T.r, padding: 12 }}>
+                    <div style={{ fontWeight: 800, marginBottom: 6 }}>{sheet.name}</div>
+                    <div style={{ fontSize: 11, color: T.textSub, marginBottom: 8 }}>rows {sheet.row_count} • cols {sheet.column_count}</div>
+                    <div style={{ maxHeight: 180, overflowY: "auto", fontSize: 12 }}>
+                      {(sheet.sample_rows || []).map((row) => (
+                        <div key={row.row_number} style={{ padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
+                          <span style={{ color: T.textSub, fontFamily: T.mono }}>#{row.row_number}</span> {row.values?.join(" | ") || "-"}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedSourceDetail.preview_type === "pdf" && (
+              <div style={{ border: `1px solid ${T.border}`, borderRadius: T.r, padding: 12 }}>
+                <div style={{ fontSize: 12, color: T.textSub, marginBottom: 8 }}>
+                  pages {selectedSourceDetail.preview?.numpages || 0} • text parsed {selectedSourceDetail.preview?.has_text ? "yes" : "no"}
+                </div>
+                <div style={{ whiteSpace: "pre-wrap", fontSize: 12, lineHeight: 1.7, maxHeight: 260, overflowY: "auto" }}>
+                  {selectedSourceDetail.preview?.text_excerpt || "PDF นี้ยังไม่มี text extract ใน v1 หรือเป็น scanned PDF"}
+                </div>
+              </div>
+            )}
+
+            {selectedSourceDetail.preview_type === "error" && (
+              <Alert type="warning">{selectedSourceDetail.preview?.message || "preview ล้มเหลว"}</Alert>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ overflow: "hidden" }}>
+          <div style={{ padding: "16px 18px", borderBottom: `1px solid ${T.border}`, fontWeight: 800 }}>งานนำเข้า</div>
+          {jobs.length === 0 ? <Empty icon="⚙" title="ยังไม่มีงานนำเข้า" /> : (
+            <div style={{ maxHeight: 360, overflowY: "auto" }}>
+              {jobs.map((job) => (
+                <div key={job.id} onClick={() => setSelectedJobId(job.id)} style={{ padding: "14px 18px", borderBottom: `1px solid ${T.border}`, cursor: "pointer", background: selectedJobId === job.id ? T.blueLight : "#fff" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
+                    <div style={{ fontWeight: 800 }}>{jobTypeLabel(job.job_type)}</div>
+                    <StatusBadge status={job.status} />
+                  </div>
+                  <div style={{ fontSize: 12, color: T.textSub }}>Job #{job.id} • total {job.total_items} • success {job.success_items} • failed/review {job.failed_items}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card style={{ overflow: "hidden" }}>
+          <div style={{ padding: "16px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <div style={{ fontWeight: 800 }}>รายการที่ต้องตรวจ</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Btn size="sm" onClick={exportReviewQueueCsv}>Export CSV</Btn>
+              <Btn size="sm" onClick={() => setSelectedReviewIds(allVisibleReviewIds)} disabled={!allVisibleReviewIds.length}>เลือกทั้งหมด</Btn>
+              <Btn size="sm" onClick={() => setSelectedReviewIds([])} disabled={!selectedReviewIds.length}>ล้าง</Btn>
+              <Btn size="sm" onClick={bulkResolveReviews} disabled={savingReview || !selectedReviewIds.length}>Bulk Resolve ({selectedReviewIds.length})</Btn>
+            </div>
+          </div>
+          {reviewItems.length === 0 ? <Empty icon="✅" title="ไม่มี review ค้าง" /> : (
+            <div style={{ maxHeight: 360, overflowY: "auto" }}>
+              {reviewItems.map((item) => (
+                <div key={item.id} onClick={() => setSelectedReviewId(item.id)} style={{ padding: "14px 18px", borderBottom: `1px solid ${T.border}`, cursor: "pointer", background: selectedReviewId === item.id ? T.amberLight : "#fff" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 6 }}>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <input type="checkbox" checked={selectedReviewIds.includes(item.id)} onChange={(e) => { e.stopPropagation(); toggleReviewSelection(item.id); }} />
+                      <div style={{ fontWeight: 800 }}>{item.company_name} / {item.financial_year}</div>
+                    </div>
+                    <StatusBadge status={item.review_status} />
+                  </div>
+                  <div style={{ fontSize: 12, color: T.textSub, marginBottom: 4 }}>{item.issue_code} • severity {item.severity}</div>
+                  <div style={{ fontSize: 12, color: T.text }}>{item.issue_detail || item.original_name || "-"}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 12 }}>รายละเอียด Job</div>
+          {!selectedJobId ? (
+            <Empty icon="📦" title="เลือก import job ด้านบน" desc="คลิก job เพื่อดูรายการไฟล์และ stage ที่รันอยู่" />
+          ) : jobDetailLoading ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+          ) : !selectedJob ? (
+            <Alert type="error">โหลด job detail ไม่สำเร็จ</Alert>
+          ) : (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                <div style={{ fontWeight: 800 }}>{jobTypeLabel(selectedJob.job_type)} #{selectedJob.id}</div>
+                <StatusBadge status={selectedJob.status} />
+              </div>
+              <div style={{ fontSize: 12, color: T.textSub, marginBottom: 12 }}>
+                total {selectedJob.total_items} • success {selectedJob.success_items} • failed/review {selectedJob.failed_items}
+              </div>
+              <div style={{ maxHeight: 280, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.r }}>
+                {(selectedJob.items || []).map((item) => (
+                  <div key={item.id} style={{ padding: "10px 12px", borderBottom: `1px solid ${T.border}` }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <div style={{ fontWeight: 700 }}>{item.company_name}</div>
+                      <StatusBadge status={item.status} />
+                    </div>
+                    <div style={{ fontSize: 12, color: T.textSub, marginTop: 4 }}>{item.original_name}</div>
+                    <div style={{ fontSize: 12, color: T.textSub }}>stage: {item.stage}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 12 }}>Job Timeline / Activity Log</div>
+          {!selectedJobId ? (
+            <Empty icon="🕒" title="เลือก import job ด้านซ้ายก่อน" desc="ระบบจะแสดงเหตุการณ์สำคัญของ job และแต่ละไฟล์ที่อยู่ใน batch นี้" />
+          ) : jobTimelineLoading ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+          ) : !selectedJobTimeline ? (
+            <Alert type="error">โหลด job timeline ไม่สำเร็จ</Alert>
+          ) : (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, marginBottom: 12 }}>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Queued</div><div style={{ marginTop: 4, fontWeight: 800 }}>{selectedJobTimeline.item_stats?.queued_items || 0}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Running</div><div style={{ marginTop: 4, fontWeight: 800 }}>{selectedJobTimeline.item_stats?.running_items || 0}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Success</div><div style={{ marginTop: 4, fontWeight: 800, color: T.green }}>{selectedJobTimeline.item_stats?.success_items || 0}</div></div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Failed/Review</div><div style={{ marginTop: 4, fontWeight: 800, color: T.red }}>{(selectedJobTimeline.item_stats?.failed_items || 0) + (selectedJobTimeline.item_stats?.review_items || 0)}</div></div>
+              </div>
+              <div style={{ maxHeight: 300, overflowY: "auto", border: `1px solid ${T.border}`, borderRadius: T.r }}>
+                {(selectedJobTimeline.events || []).length === 0 ? (
+                  <Empty icon="🧾" title="ยังไม่มี timeline events" />
+                ) : (
+                  (selectedJobTimeline.events || []).map((event, index) => (
+                    <div key={`${event.type}_${event.at}_${index}`} style={{ padding: "10px 12px", borderBottom: `1px solid ${T.border}` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
+                        <div style={{ fontWeight: 700 }}>{event.label || event.type}</div>
+                        <div style={{ fontSize: 11, color: T.textSub }}>{fmtDate(event.at)} {String(event.at || "").slice(11, 19)}</div>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12, color: T.textSub }}>
+                        <span>type: <strong style={{ color: T.text, fontFamily: T.mono }}>{event.type}</strong></span>
+                        {event.status && <span>status: <strong style={{ color: T.text }}>{event.status}</strong></span>}
+                        {event.stage && <span>stage: <strong style={{ color: T.text }}>{event.stage}</strong></span>}
+                        {event.file_role && <span>role: <strong style={{ color: T.text, fontFamily: T.mono }}>{event.file_role}</strong></span>}
+                      </div>
+                      {event.error_message && (
+                        <div style={{ marginTop: 6 }}><Alert type="warning">{event.error_code ? `${event.error_code}: ` : ""}{event.error_message}</Alert></div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 18, marginBottom: 18 }}>
+        <Card style={{ padding: 18 }}>
+          <div style={{ fontWeight: 800, marginBottom: 12 }}>Review Panel</div>
+          {!selectedReview ? (
+            <Empty icon="🔎" title="เลือก review item ด้านบน" desc="คลิก issue เพื่อดูรายละเอียดและจัดการ snapshot ที่เกี่ยวข้อง" />
+          ) : (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+                <div style={{ fontWeight: 800 }}>{selectedReview.company_name} / {selectedReview.financial_year}</div>
+                <StatusBadge status={selectedReview.review_status} />
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}>
+                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>ISSUE CODE</div>
+                  <div style={{ fontFamily: T.mono, marginTop: 4 }}>{selectedReview.issue_code}</div>
+                </div>
+                <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}>
+                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>SEVERITY</div>
+                  <div style={{ marginTop: 4 }}>{selectedReview.severity}</div>
+                </div>
+              </div>
+              <Alert type="warning">{selectedReview.issue_detail || selectedReview.original_name || "-"}</Alert>
+              <div style={{ marginTop: 12, fontSize: 12, color: T.textSub }}>
+                source file: {selectedReview.original_name || "-"}
+              </div>
+              <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "180px 180px 1fr auto", gap: 10, alignItems: "start" }}>
+                <select value={reviewAssignedTo} onChange={(e) => setReviewAssignedTo(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+                  <option value="">ยังไม่ assign</option>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.username || u.name || `user ${u.id}`}</option>)}
+                </select>
+                <select value={reviewStatusDraft} onChange={(e) => setReviewStatusDraft(e.target.value)} style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font }}>
+                  <option value="open">open</option>
+                  <option value="in_review">in_review</option>
+                  <option value="fixed">fixed</option>
+                  <option value="approved">approved</option>
+                  <option value="rejected">rejected</option>
+                </select>
+                <textarea value={reviewNoteDraft} onChange={(e) => setReviewNoteDraft(e.target.value)} rows={3} placeholder="บันทึกการตรวจ / resolution note" style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontFamily: T.font, boxSizing: "border-box", resize: "vertical" }} />
+                <Btn variant="primary" onClick={saveReviewResolution} disabled={savingReview}>{savingReview ? "กำลังบันทึก..." : "บันทึก Review"}</Btn>
+              </div>
+              <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Btn variant="success" onClick={approveSelectedReview} disabled={savingReview}>{savingReview ? "กำลังอนุมัติ..." : "Approve Review"}</Btn>
+              </div>
+              {selectedReviewIds.length > 1 && (
+                <div style={{ marginTop: 10 }}>
+                  <Alert type="info">มี review ที่เลือกหลายรายการอยู่ {selectedReviewIds.length} รายการ สามารถใช้ปุ่ม Bulk Resolve ด้านบนได้</Alert>
+                </div>
+              )}
+              {selectedReviewSnapshot ? (
+                <div style={{ marginTop: 14, padding: 12, border: `1px solid ${T.border}`, borderRadius: T.r, background: "#fff" }}>
+                  <div style={{ fontWeight: 800, marginBottom: 6 }}>Snapshot ที่เกี่ยวข้อง</div>
+                  <div style={{ fontSize: 12, color: T.textSub, marginBottom: 10 }}>
+                    {selectedReviewSnapshot.snapshot_type} • v{selectedReviewSnapshot.version_no} • {selectedReviewSnapshot.original_name}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Btn size="sm" variant="success" onClick={() => actOnSnapshot(selectedReviewSnapshot.id, "approve")}>Approve Snapshot</Btn>
+                    <Btn size="sm" variant="danger" onClick={() => actOnSnapshot(selectedReviewSnapshot.id, "reject")}>Reject Snapshot</Btn>
+                    <Btn size="sm" onClick={() => actOnSnapshot(selectedReviewSnapshot.id, "rebuild")}>Rebuild Snapshot</Btn>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ marginTop: 14 }}><Alert type="info">review item นี้ยังไม่ผูกกับ snapshot หรือ snapshot ไม่อยู่ในชุด filter ปัจจุบัน</Alert></div>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <Card style={{ overflow: "hidden" }}>
+        <div style={{ padding: "16px 18px", borderBottom: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <div style={{ fontWeight: 800 }}>ข้อมูลงบที่ระบบสร้างแล้ว</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Btn size="sm" onClick={() => setSelectedSnapshotIds(allVisibleSnapshotIds)} disabled={!allVisibleSnapshotIds.length}>เลือกทั้งหมด</Btn>
+            <Btn size="sm" onClick={() => setSelectedSnapshotIds([])} disabled={!selectedSnapshotIds.length}>ล้าง</Btn>
+            <Btn size="sm" variant="success" onClick={() => bulkActOnSnapshots("approve")} disabled={!selectedSnapshotIds.length}>Bulk Approve ({selectedSnapshotIds.length})</Btn>
+            <Btn size="sm" variant="danger" onClick={() => bulkActOnSnapshots("reject")} disabled={!selectedSnapshotIds.length}>Bulk Reject</Btn>
+            <Btn size="sm" onClick={() => bulkActOnSnapshots("rebuild")} disabled={!selectedSnapshotIds.length}>Bulk Rebuild</Btn>
+          </div>
+        </div>
+        {snapshots.length === 0 ? (
+          <Empty icon="🧠" title="ยังไม่มี snapshots" desc="เมื่อ parser ผ่านหรือเข้า review แล้ว ระบบจะสร้าง snapshot draft ที่นี่" />
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <Th></Th>
+                  <Th>บริษัท</Th>
+                  <Th>ปี</Th>
+                  <Th>ประเภท</Th>
+                  <Th>เวอร์ชัน</Th>
+                  <Th>สถานะ</Th>
+                  <Th>ไฟล์ต้นทาง</Th>
+                  <Th>จัดการ</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshots.map((row) => (
+                  <tr key={row.id} onClick={() => setSelectedSnapshotId(row.id)} style={{ background: selectedSnapshotId === row.id ? T.blueLight : "#fff", cursor: "pointer" }}>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>
+                      <input type="checkbox" checked={selectedSnapshotIds.includes(row.id)} onChange={(e) => { e.stopPropagation(); toggleSnapshotSelection(row.id); }} />
+                    </td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, fontWeight: 700 }}>{row.company_name}</td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>{row.financial_year}</td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, fontFamily: T.mono }}>{row.snapshot_type}</td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>v{row.version_no}</td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}><StatusBadge status={row.statement_set_status} /></td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>{row.original_name}</td>
+                    <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}` }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <Btn size="sm" variant="success" onClick={() => actOnSnapshot(row.id, "approve")}>Approve</Btn>
+                        <Btn size="sm" variant="danger" onClick={() => actOnSnapshot(row.id, "reject")}>Reject</Btn>
+                        <Btn size="sm" onClick={() => actOnSnapshot(row.id, "rebuild")}>Rebuild</Btn>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ padding: 18, marginTop: 18 }}>
+        <div style={{ fontWeight: 800, marginBottom: 12 }}>Snapshot Line Preview</div>
+        {!selectedSnapshotId ? (
+          <Empty icon="📑" title="เลือก snapshot จากตารางด้านบน" desc="คลิกแถว snapshot เพื่อดูบรรทัดงบและ notes ที่ parse ได้" />
+        ) : snapshotDetailLoading ? (
+          <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner size={24} /></div>
+        ) : !selectedSnapshotDetail ? (
+          <Alert type="error">โหลด snapshot detail ไม่สำเร็จ</Alert>
+        ) : (
+          <div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10, marginBottom: 14 }}>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>บริษัท</div><div style={{ marginTop: 4, fontWeight: 700 }}>{selectedSnapshotDetail.company_name}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>ปี</div><div style={{ marginTop: 4 }}>{selectedSnapshotDetail.financial_year}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>snapshot type</div><div style={{ marginTop: 4, fontFamily: T.mono }}>{selectedSnapshotDetail.snapshot_type}</div></div>
+              <div style={{ padding: "10px 12px", background: T.bg, borderRadius: T.r }}><div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>สถานะ</div><div style={{ marginTop: 4 }}><StatusBadge status={selectedSnapshotDetail.statement_set_status} /></div></div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr", gap: 14 }}>
+              <div style={{ border: `1px solid ${T.border}`, borderRadius: T.r, overflow: "hidden" }}>
+                <div style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}`, fontWeight: 800 }}>
+                  Snapshot Lines ({selectedSnapshotDetail.lines?.length || 0})
+                </div>
+                <div style={{ maxHeight: 360, overflowY: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                    <thead>
+                      <tr>
+                        <Th>statement</Th>
+                        <Th>line</Th>
+                        <Th>ชื่อรายการ</Th>
+                        <Th right>amount</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(selectedSnapshotDetail.lines || []).map((line) => (
+                        <tr key={line.id}>
+                          <td style={{ padding: "8px 10px", borderBottom: `1px solid ${T.border}`, fontFamily: T.mono }}>{line.statement_type}</td>
+                          <td style={{ padding: "8px 10px", borderBottom: `1px solid ${T.border}`, fontFamily: T.mono }}>{line.line_code}</td>
+                          <td style={{ padding: "8px 10px", borderBottom: `1px solid ${T.border}` }}>{line.line_name_th}</td>
+                          <td style={{ padding: "8px 10px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{fmt(line.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div style={{ border: `1px solid ${T.border}`, borderRadius: T.r, overflow: "hidden" }}>
+                <div style={{ padding: "12px 14px", borderBottom: `1px solid ${T.border}`, fontWeight: 800 }}>
+                  Snapshot Notes ({selectedSnapshotDetail.notes?.length || 0})
+                </div>
+                <div style={{ maxHeight: 360, overflowY: "auto" }}>
+                  {(selectedSnapshotDetail.notes || []).length === 0 ? (
+                    <Empty icon="📝" title="ไม่มี notes ใน snapshot นี้" />
+                  ) : (
+                    (selectedSnapshotDetail.notes || []).map((note) => (
+                      <div key={note.id} style={{ padding: "10px 12px", borderBottom: `1px solid ${T.border}` }}>
+                        <div style={{ fontWeight: 700 }}>{note.note_no || "-"} {note.note_title || ""}</div>
+                        <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>{note.note_type}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 function SettingsPage() {
   const [files, setFiles] = useState([]);
   const [fileId, setFileId] = useState("");
@@ -2988,6 +4391,7 @@ export default function App() {
           {page === "queue"      && <QueuePage />}
           {page === "financial"  && <FinancialPage />}
           {page === "notes"      && <NotesPage />}
+          {page === "pipeline"   && <PipelinePage />}
           {page === "settings"   && <SettingsPage />}
         </div>
       </div>

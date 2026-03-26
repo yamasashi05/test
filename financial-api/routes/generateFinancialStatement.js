@@ -351,6 +351,18 @@ async function fetchCompanyAndCover(fileId) {
   return { customer: customer || {}, cover: cover || {} };
 }
 
+async function fetchExcelFileMeta(fileId) {
+  const [[row]] = await pool.query(
+    `SELECT id, customer_id, financial_year, original_name
+     FROM excel_files
+     WHERE id = ?
+     LIMIT 1`,
+    [fileId]
+  ).catch(() => [[]]);
+
+  return row || {};
+}
+
 // ─── helper: สร้างชื่อบริษัทเต็มจาก prefix + name + surname ─────────────
 function buildCompanyName(c) {
   if (!c) return "";
@@ -361,6 +373,7 @@ function buildCompanyName(c) {
 }
 
 function normalizeFinancialYear(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
   const year = Number(raw);
   if (!Number.isFinite(year)) return null;
   return year;
@@ -370,21 +383,28 @@ function parseFinancialYearFromFilename(filename) {
   const name = String(filename || "").trim();
   if (!name) return null;
 
-  const matches = name.match(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g);
-  if (!matches?.length) return null;
+  const explicitMatches = [...name.matchAll(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g)];
+  if (explicitMatches.length) {
+    const year = Number(explicitMatches[explicitMatches.length - 1]?.[1] || 0);
+    return Number.isFinite(year) ? year : null;
+  }
 
-  const yearMatch = matches[matches.length - 1].match(/(25\d{2}|20\d{2})/);
-  const year = Number(yearMatch?.[1] || 0);
-  return Number.isFinite(year) ? year : null;
+  const compactMatches = [
+    ...name.matchAll(/(?:tb|trial\s*balance|input|fy|f\/y|ปีบัญชี|ปี|งบการเงิน|งบ)(?:\s*|_|-)?(\d{2})(?=[^0-9]|$)/giu),
+  ];
+  if (compactMatches.length) {
+    const shortYear = Number(compactMatches[compactMatches.length - 1]?.[1] || 0);
+    if (Number.isFinite(shortYear)) {
+      if (shortYear >= 50 && shortYear <= 99) return 2500 + shortYear;
+      if (shortYear >= 0 && shortYear <= 49) return 2000 + shortYear;
+    }
+  }
+
+  return null;
 }
 
 function deriveSnapshotCompanyId(customer, cover) {
-  return Number(
-    customer?.id ||
-    customer?.file_customer_id ||
-    cover?.sme_company_id ||
-    0
-  ) || null;
+  return Number(cover?.sme_company_id || 0) || null;
 }
 
 function deriveSnapshotFinancialYear(customer, cover) {
@@ -393,6 +413,273 @@ function deriveSnapshotFinancialYear(customer, cover) {
     normalizeFinancialYear(customer?.file_financial_year) ??
     parseFinancialYearFromFilename(customer?.file_original_name)
   );
+}
+
+function tokenizeForSnapshotMatch(filename) {
+  return String(filename || "")
+    .toLowerCase()
+    .replace(/\.[a-z0-9]+$/i, " ")
+    .replace(/[_\-]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .split(/\s+/)
+    .map((token) => token.trim())
+    .filter((token) => {
+      if (!token) return false;
+      if (/^\d+$/.test(token)) return false;
+      if (token.length <= 1) return false;
+      return ![
+        "input",
+        "tb",
+        "all",
+        "accounts",
+        "xls",
+        "xlsx",
+        "xlsm",
+        "งบ",
+        "การเงิน",
+        "บริษัท",
+      ].includes(token);
+    });
+}
+
+function computeTokenOverlapScore(sourceName, targetTokens) {
+  if (!targetTokens.length) return 0;
+  const source = String(sourceName || "").toLowerCase();
+  return targetTokens.reduce((score, token) => (
+    source.includes(token) ? score + Math.max(token.length, 2) : score
+  ), 0);
+}
+
+async function inferSnapshotContextFromPipeline(currentFileName, currentFinancialYear) {
+  const targetYear = normalizeFinancialYear(currentFinancialYear) != null
+    ? normalizeFinancialYear(currentFinancialYear) - 1
+    : null;
+  const tokens = tokenizeForSnapshotMatch(currentFileName);
+
+  if (!tokens.length) return { companyId: null, priorYear: targetYear };
+
+  const params = [];
+  let yearWhere = "";
+  if (targetYear != null) {
+    yearWhere = "WHERE financial_year = ?";
+    params.push(targetYear);
+  }
+
+  const [candidates] = await pool.query(
+    `SELECT company_id, financial_year, original_name, uploaded_at
+     FROM fs_source_files
+     ${yearWhere}
+     ORDER BY uploaded_at DESC
+     LIMIT 100`,
+    params
+  ).catch(() => [[]]);
+
+  let best = null;
+  for (const row of candidates || []) {
+    const score = computeTokenOverlapScore(row.original_name, tokens);
+    if (!score) continue;
+    if (!best || score > best.score) {
+      best = { score, row };
+    }
+  }
+
+  return {
+    companyId: best?.row?.company_id || null,
+    priorYear: normalizeFinancialYear(best?.row?.financial_year) ?? targetYear,
+  };
+}
+
+async function mapCustomerIdToSnapshotCompanyId(customerId) {
+  const id = Number(customerId || 0);
+  if (!id) return null;
+
+  const [[row]] = await pool.query(
+    `SELECT mapped.id AS sme_company_id
+     FROM customers c
+     LEFT JOIN sme_company mapped
+       ON mapped.id = (
+         SELECT sc.id
+         FROM sme_company sc
+         WHERE (
+           c.tax_id IS NOT NULL
+           AND c.tax_id <> ''
+           AND sc.tax_id COLLATE utf8mb4_unicode_ci = c.tax_id COLLATE utf8mb4_unicode_ci
+         ) OR (
+           (c.tax_id IS NULL OR c.tax_id = '')
+           AND REPLACE(TRIM(sc.company_name), ' ', '') COLLATE utf8mb4_unicode_ci =
+               REPLACE(TRIM(c.name), ' ', '') COLLATE utf8mb4_unicode_ci
+         )
+         ORDER BY
+           CASE
+             WHEN c.tax_id IS NOT NULL
+              AND c.tax_id <> ''
+              AND sc.tax_id COLLATE utf8mb4_unicode_ci = c.tax_id COLLATE utf8mb4_unicode_ci
+             THEN 0
+             ELSE 1
+           END,
+           sc.id ASC
+         LIMIT 1
+       )
+     WHERE c.id = ?
+     LIMIT 1`,
+    [id]
+  ).catch(() => [[]]);
+
+  return Number(row?.sme_company_id || 0) || null;
+}
+
+function normalizePriorSnapshotSummary(summary, financialYear) {
+  if (!summary || typeof summary !== "object") return null;
+  return {
+    ...summary,
+    financial_year:
+      normalizeFinancialYear(summary.financial_year) ??
+      normalizeFinancialYear(financialYear),
+  };
+}
+
+function classifyFsSnapshotLine(line = {}) {
+  const statementType = String(line.statement_type || "").trim().toUpperCase();
+  const sectionCode = String(line.section_code || "").trim().toLowerCase();
+  const name = String(line.line_name_th || line.line_name_en || line.line_code || "").trim();
+  const text = name.toLowerCase();
+  const isCurrent =
+    text.includes("หมุนเวียน") ||
+    text.includes("current");
+
+  if (statementType === "BS_ASSET") {
+    return isCurrent || sectionCode === "current_asset"
+      ? "assets.current"
+      : "assets.non_current";
+  }
+
+  if (statementType === "BS_LIAB_EQUITY") {
+    if (
+      sectionCode === "equity" ||
+      text.includes("ส่วนของผู้ถือหุ้น") ||
+      text.includes("ทุน") ||
+      text.includes("equity")
+    ) {
+      return "equity";
+    }
+
+    return isCurrent ? "liabilities.current" : "liabilities.non_current";
+  }
+
+  if (statementType === "PL") {
+    if (sectionCode === "income" || text.includes("รายได้") || text.includes("revenue")) {
+      return "income";
+    }
+    return "expenses";
+  }
+
+  return "unknown";
+}
+
+function buildPriorYearSummaryFromFsSnapshotLines(lines = [], financialYear) {
+  const sections = {
+    "assets.current": [],
+    "assets.non_current": [],
+    "liabilities.current": [],
+    "liabilities.non_current": [],
+    equity: [],
+    income: [],
+    expenses: [],
+    unknown: [],
+  };
+
+  for (const line of lines) {
+    const section = classifyFsSnapshotLine(line);
+    const curr = n(line.amount || 0);
+    sections[section].push({
+      code: String(line.line_code || "").trim() || String(line.section_code || "").trim() || `line_${line.id || sections[section].length + 1}`,
+      label: String(line.line_name_th || line.line_name_en || line.line_code || "").trim() || "ไม่ระบุรายการ",
+      curr,
+      prev: 0,
+      note_ref: line.note_no || null,
+    });
+  }
+
+  const sumSection = (items) => ({
+    items,
+    total: {
+      curr: items.reduce((sum, item) => sum + Number(item.curr || 0), 0),
+      prev: 0,
+    },
+  });
+
+  const assetsCurrTotal = sumSection(sections["assets.current"]);
+  const assetsNonTotal = sumSection(sections["assets.non_current"]);
+  const liabCurrTotal = sumSection(sections["liabilities.current"]);
+  const liabNonTotal = sumSection(sections["liabilities.non_current"]);
+  const equityTotal = sumSection(sections.equity);
+  const incomeTotal = sumSection(sections.income);
+  const expensesTotal = sumSection(sections.expenses);
+
+  const totalAssets = assetsCurrTotal.total.curr + assetsNonTotal.total.curr;
+  const totalLiab = liabCurrTotal.total.curr + liabNonTotal.total.curr;
+  const totalEquity = equityTotal.total.curr;
+  const netProfit = incomeTotal.total.curr - expensesTotal.total.curr;
+  const balanced = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1;
+  const issues = [];
+
+  if (!balanced) {
+    issues.push(
+      `งบฐานะการเงินงวดเปรียบเทียบไม่สมดุล: สินทรัพย์ ${fmt(totalAssets)} ไม่เท่ากับ หนี้สิน+ทุน ${fmt(totalLiab + totalEquity)}`
+    );
+  }
+  if (sections.unknown.length > 0) {
+    issues.push(`มีรายการที่จัดหมวดไม่ได้ ${sections.unknown.length} รายการ`);
+  }
+
+  return {
+    financial_year: normalizeFinancialYear(financialYear),
+    assets: {
+      current: assetsCurrTotal,
+      non_current: assetsNonTotal,
+      total: { curr: totalAssets, prev: 0 },
+      grand_total: { title: "รวมสินทรัพย์", curr: totalAssets, prev: 0 },
+    },
+    liabilities: {
+      current: liabCurrTotal,
+      non_current: liabNonTotal,
+      total: { curr: totalLiab, prev: 0 },
+      grand_total: { title: "รวมหนี้สิน", curr: totalLiab, prev: 0 },
+    },
+    equity: equityTotal,
+    income: incomeTotal,
+    expenses: expensesTotal,
+    profit_loss: {
+      net_profit_loss: { curr: netProfit, prev: 0 },
+    },
+    total_liabilities_equity: {
+      title: "รวมหนี้สินและส่วนของผู้ถือหุ้น",
+      curr: totalLiab + totalEquity,
+      prev: 0,
+    },
+    checks: {
+      balance_sheet_balanced: balanced,
+      issues,
+    },
+    unknown_groups: sections.unknown,
+  };
+}
+
+function buildPriorYearSummaryFromTbSnapshotLines(lines = [], financialYear) {
+  const rows = (lines || []).map((line) => ({
+    row_data: {
+      "Account code": line.account_code,
+      "Account name": line.account_name,
+      "Current balance": line.ending_balance,
+      amount: line.ending_balance,
+    },
+  }));
+  const sumLeadRows = convertAccountRowsToSumLead(rows);
+  const masterMap = {};
+  return {
+    financial_year: normalizeFinancialYear(financialYear),
+    ...buildFSSections(sumLeadRows, masterMap),
+  };
 }
 
 async function fetchPriorYearSnapshot(companyId, financialYear) {
@@ -420,9 +707,105 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
       approved_at: row.approved_at,
       created_at: row.created_at,
       updated_at: row.updated_at,
-      summary: parseJSON(row.summary_json, null),
+      summary: normalizePriorSnapshotSummary(parseJSON(row.summary_json, null), row.financial_year),
       cover: parseJSON(row.cover_json, null),
       notes: parseJSON(row.notes_json, []),
+    };
+  } catch (err) {
+    if (err?.code !== "ER_NO_SUCH_TABLE") throw err;
+  }
+
+  try {
+    const [[snapshot]] = await pool.query(
+      `SELECT id, company_id, financial_year, source_file_id, statement_set_status, approved_at, created_at, updated_at
+       FROM fs_snapshots
+       WHERE company_id = ?
+         AND financial_year = ?
+         AND snapshot_type = 'prev_year_fs'
+         AND statement_set_status IN ('approved', 'review_required', 'draft')
+       ORDER BY
+         CASE
+           WHEN statement_set_status = 'approved' AND is_active = 1 THEN 0
+           WHEN statement_set_status = 'approved' THEN 1
+           WHEN statement_set_status = 'review_required' THEN 2
+           WHEN statement_set_status = 'draft' THEN 3
+           ELSE 9
+         END ASC,
+         approved_at DESC,
+         id DESC
+       LIMIT 1`,
+      [companyId, financialYear]
+    );
+
+    if (!snapshot) return null;
+
+    const [lines] = await pool.query(
+      `SELECT id, statement_type, section_code, line_code, line_name_th, line_name_en, note_no, amount, display_order
+       FROM fs_snapshot_lines
+       WHERE snapshot_id = ?
+       ORDER BY statement_type ASC, display_order ASC, id ASC`,
+      [snapshot.id]
+    );
+
+    return {
+      id: snapshot.id,
+      company_id: snapshot.company_id,
+      financial_year: snapshot.financial_year,
+      source_file_id: snapshot.source_file_id,
+      status: snapshot.statement_set_status,
+      approved_at: snapshot.approved_at,
+      created_at: snapshot.created_at,
+      updated_at: snapshot.updated_at,
+      summary: buildPriorYearSummaryFromFsSnapshotLines(lines || [], snapshot.financial_year),
+      cover: null,
+      notes: [],
+    };
+  } catch (err) {
+    if (err?.code !== "ER_NO_SUCH_TABLE") throw err;
+  }
+
+  try {
+    const [[snapshot]] = await pool.query(
+      `SELECT id, company_id, financial_year, source_file_id, status, approved_at, created_at
+       FROM tb_snapshots
+       WHERE company_id = ?
+         AND financial_year = ?
+         AND status IN ('approved', 'review_required')
+       ORDER BY
+         CASE
+           WHEN status = 'approved' AND is_active = 1 THEN 0
+           WHEN status = 'approved' THEN 1
+           WHEN status = 'review_required' THEN 2
+           ELSE 9
+         END ASC,
+         approved_at DESC,
+         id DESC
+       LIMIT 1`,
+      [companyId, financialYear]
+    );
+
+    if (!snapshot) return null;
+
+    const [lines] = await pool.query(
+      `SELECT id, account_code, account_name, ending_balance
+       FROM tb_snapshot_lines
+       WHERE tb_snapshot_id = ?
+       ORDER BY id ASC`,
+      [snapshot.id]
+    );
+
+    return {
+      id: snapshot.id,
+      company_id: snapshot.company_id,
+      financial_year: snapshot.financial_year,
+      source_file_id: snapshot.source_file_id,
+      status: snapshot.status,
+      approved_at: snapshot.approved_at,
+      created_at: snapshot.created_at,
+      updated_at: snapshot.created_at,
+      summary: buildPriorYearSummaryFromTbSnapshotLines(lines || [], snapshot.financial_year),
+      cover: null,
+      notes: [],
     };
   } catch (err) {
     if (err?.code === "ER_NO_SUCH_TABLE") return null;
@@ -581,12 +964,47 @@ router.get("/summary/:fileId", async (req, res) => {
 
     // 5. company + cover
     const { customer, cover } = await fetchCompanyAndCover(fileId);
-    const snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
-    const currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
+    const fileMeta = await fetchExcelFileMeta(fileId);
+    const currentFileName = customer?.file_original_name || fileMeta?.original_name || null;
+    let snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
+    let currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
+    if (!snapshotCompanyId) {
+      snapshotCompanyId =
+        await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id) ||
+        await mapCustomerIdToSnapshotCompanyId(fileMeta?.customer_id);
+    }
+    if (currentFinancialYear == null) {
+      currentFinancialYear =
+        normalizeFinancialYear(fileMeta?.financial_year) ??
+        parseFinancialYearFromFilename(fileMeta?.original_name);
+    }
+    const inferredContext = (!snapshotCompanyId || currentFinancialYear == null)
+      ? await inferSnapshotContextFromPipeline(currentFileName, currentFinancialYear)
+      : null;
+
+    if (!snapshotCompanyId && inferredContext?.companyId) {
+      snapshotCompanyId = inferredContext.companyId;
+    }
+    if (currentFinancialYear == null && inferredContext?.priorYear != null) {
+      currentFinancialYear = inferredContext.priorYear + 1;
+    }
+
     const previousSnapshot = await fetchPriorYearSnapshot(
       snapshotCompanyId,
       currentFinancialYear != null ? currentFinancialYear - 1 : null
     );
+
+    console.log("[financial/summary] previous snapshot lookup", {
+      fileId,
+      currentFileName,
+      inferredContext,
+      snapshotCompanyId,
+      currentFinancialYear,
+      previousFinancialYear: currentFinancialYear != null ? currentFinancialYear - 1 : null,
+      previousSnapshotId: previousSnapshot?.id || null,
+      previousSnapshotStatus: previousSnapshot?.status || null,
+      hasPreviousSummary: Boolean(previousSnapshot?.summary),
+    });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     return apiOk(res, {
@@ -634,7 +1052,8 @@ router.post("/snapshot/:fileId", async (req, res) => {
     const { customer, cover } = companyAndCover;
     const companyId =
       Number(req.body?.company_id || 0) ||
-      deriveSnapshotCompanyId(customer, cover);
+      deriveSnapshotCompanyId(customer, cover) ||
+      await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id);
     const financialYear =
       normalizeFinancialYear(req.body?.financial_year) ??
       deriveSnapshotFinancialYear(customer, cover);

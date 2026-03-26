@@ -6,7 +6,9 @@
   "scripts": {
     "test": "jest --runInBand",
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "worker:fs-pipeline": "node workers/fsPipelineWorker.js",
+    "worker:fs-pipeline:once": "node workers/fsPipelineWorker.js --once"
   },
   "keywords": [],
   "author": "",

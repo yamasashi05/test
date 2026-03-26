@@ -23,12 +23,24 @@
 const express   = require("express");
 const router    = express.Router();
 const fs = require("fs");
+const path = require("path");
 
 
 const db = require("../db").promise();
 
 // URL ของ n8n — เปลี่ยนได้ผ่าน .env โดยไม่ต้องแก้โค้ด
 const N8N_BASE_URL = process.env.N8N_BASE_URL || "http://localhost:5678";
+
+function getExcelMimeType(filename) {
+  const ext = String(path.extname(filename || "") || "").toLowerCase();
+  if (ext === ".xlsm") {
+    return "application/vnd.ms-excel.sheet.macroEnabled.12";
+  }
+  if (ext === ".xls") {
+    return "application/vnd.ms-excel";
+  }
+  return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+}
 
 // ─────────────────────────────────────────────────────────────
 // Generic proxy (ใช้กับ endpoint ที่ส่ง JSON ธรรมดา)
@@ -59,6 +71,26 @@ async function proxyToN8n(targetUrl, req, res) {
       error: err.message,
     });
   }
+}
+
+async function postFormWithN8nFallback({ baseUrl, webhookId, formFactory, headers }) {
+  const testUrl = `${baseUrl}/webhook-test/${webhookId}`;
+  let response = await fetch(testUrl, {
+    method: "POST",
+    body: formFactory(),
+    headers,
+  });
+
+  if (response.status !== 404) {
+    return response;
+  }
+
+  const prodUrl = `${baseUrl}/webhook/${webhookId}`;
+  return fetch(prodUrl, {
+    method: "POST",
+    body: formFactory(),
+    headers,
+  });
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -181,20 +213,6 @@ router.post("/process-sheet", async (req, res) => {
 
     const fileBuffer = fs.readFileSync(filePath);
 
-    const form = new FormData();
-    form.append(
-      "file",
-      new Blob([fileBuffer], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      }),
-      fileRow.original_name || "upload.xlsx"
-    );
-
-    form.append("excel_file_id", String(excel_file_id));
-    form.append("excel_sheet_id", String(resolvedSheetId));
-    form.append("sheet_name", String(resolvedSheetName || sheet_name || "Lead"));
-    if (userId != null) form.append("userId", String(userId));
-
     const metaObj =
       typeof meta === "object" && meta !== null
         ? meta
@@ -211,20 +229,34 @@ router.post("/process-sheet", async (req, res) => {
     metaObj.excel_file_id = Number(excel_file_id);
     metaObj.excel_sheet_id = Number(resolvedSheetId);
 
-    form.append("meta", JSON.stringify(metaObj));
+    const originalName = fileRow.original_name || "upload.xlsx";
+    const makeForm = () => {
+      const form = new FormData();
+      form.append(
+        "file",
+        new Blob([fileBuffer], {
+          type: getExcelMimeType(originalName),
+        }),
+        originalName
+      );
+      form.append("excel_file_id", String(excel_file_id));
+      form.append("excel_sheet_id", String(resolvedSheetId));
+      form.append("sheet_name", String(resolvedSheetName || sheet_name || "Lead"));
+      if (userId != null) form.append("userId", String(userId));
+      form.append("meta", JSON.stringify(metaObj));
+      return form;
+    };
 
-    const response = await fetch(
-      `${N8N_BASE_URL}/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1`,
-      {
-        method: "POST",
-        body: form,
-        headers: {
-          "x-user-id": req.headers["x-user-id"] || "",
-          "x-auth-token": req.headers["x-auth-token"] || "",
-          authorization: req.headers["authorization"] || "",
-        },
-      }
-    );
+    const response = await postFormWithN8nFallback({
+      baseUrl: N8N_BASE_URL,
+      webhookId: "7c1777aa-7b05-4ad7-90f2-12fe0f765e1",
+      formFactory: makeForm,
+      headers: {
+        "x-user-id": req.headers["x-user-id"] || "",
+        "x-auth-token": req.headers["x-auth-token"] || "",
+        authorization: req.headers["authorization"] || "",
+      },
+    });
 
     const contentType = response.headers.get("content-type") || "";
     const text = await response.text();

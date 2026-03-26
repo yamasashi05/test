@@ -20,6 +20,7 @@ const app = express();
 const server = http.createServer(app);
 
 const documentCoverRoutes = require("./routes/document-cover");
+const fsPipelineRoutes = require("./routes/fsPipeline");
 
 // (optional) trust proxy if behind reverse proxy / load balancer
 if (process.env.TRUST_PROXY) {
@@ -466,6 +467,7 @@ app.use((req, res, next) => {
 app.use("/api/lead-group-review-queue", leadGroupReviewQueue);
 app.use("/api/financial", generateFinancialStatement);
 app.use("/api/document-cover", documentCoverRoutes);
+app.use("/api/fs-pipeline", fsPipelineRoutes);
 app.use("/api/n8n", n8nProxyRoutes);
 app.use("/api/files", fileExcel);
 app.use("/api", sheetsExcel);
