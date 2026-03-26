@@ -62,11 +62,15 @@ const T = {
   navyBorder: "rgba(255,255,255,0.07)",
   gold: "#e8a838", goldLight: "rgba(232,168,56,0.15)",
   blue: "#2563eb", blueLight: "#eff6ff", blueHover: "#1d4ed8",
+  blueSoft: "#6e8fff", blueSoftLight: "#edf3ff", blueSoftBorder: "#d9e5ff",
   green: "#059669", greenLight: "#ecfdf5",
+  mint: "#57b894", mintLight: "#e5f7ef",
   red: "#e11d48", redLight: "#fff1f2",
+  rose: "#dd6b7f", roseLight: "#fde8ee",
   amber: "#d97706", amberLight: "#fffbeb",
+  peachLight: "#fff1d8", cyanLight: "#e3f2ff",
   purple: "#7c3aed", purpleLight: "#f5f3ff",
-  bg: "#f0f2f5", surface: "#ffffff",
+  bg: "#f0f2f5", bgSoft: "#f7faff", surface: "#ffffff",
   border: "#e2e8f0",
   text: "#0f172a", textSub: "#64748b", textMuted: "#94a3b8",
   font: "'Sarabun','Prompt',sans-serif",
@@ -74,6 +78,7 @@ const T = {
   shadow: "0 1px 3px rgba(0,0,0,0.07)",
   shadowMd: "0 4px 16px rgba(0,0,0,0.08)",
   shadowLg: "0 12px 40px rgba(0,0,0,0.12)",
+  shadowSoft: "0 10px 30px rgba(94,129,255,0.12)",
   r: "10px", rLg: "14px", rXl: "20px",
 };
 
@@ -221,18 +226,19 @@ const MENU = [
 const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
   <div style={{
     width: collapsed ? 62 : 228, minWidth: collapsed ? 62 : 228,
-    background: T.navy, display: "flex", flexDirection: "column",
+    background: "linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%)", display: "flex", flexDirection: "column",
     height: "100vh", position: "sticky", top: 0,
     transition: "width 0.25s ease, min-width 0.25s ease",
-    overflow: "hidden", borderRight: `1px solid ${T.navyBorder}`,
+    overflow: "hidden", borderRight: `1px solid ${T.blueSoftBorder}`,
+    boxShadow: "inset -1px 0 0 rgba(110,143,255,0.06)",
   }}>
     {/* Logo */}
-    <div style={{ padding: collapsed ? "18px 13px" : "18px 20px", borderBottom: `1px solid ${T.navyBorder}`, display: "flex", alignItems: "center", gap: 12 }}>
-      <div style={{ width: 36, height: 36, background: T.gold, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, color: T.navy, fontSize: 14, flexShrink: 0 }}>OA</div>
+    <div style={{ padding: collapsed ? "18px 13px" : "18px 20px", borderBottom: `1px solid ${T.blueSoftBorder}`, display: "flex", alignItems: "center", gap: 12, background: "rgba(255,255,255,0.78)" }}>
+      <div style={{ width: 40, height: 40, background: "linear-gradient(135deg, #ffcc68 0%, #f0a52b 100%)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, color: "#132033", fontSize: 16, flexShrink: 0, boxShadow: "0 8px 18px rgba(240,165,43,0.22)" }}>OA</div>
       {!collapsed && (
         <div>
-          <div style={{ color: "#fff", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>Office Accounting</div>
-          <div style={{ color: T.gold, fontSize: 9, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", marginTop: 1 }}>Financial Suite v2</div>
+          <div style={{ color: "#1e2c45", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap" }}>Office Accounting</div>
+          <div style={{ color: "#5b72d6", fontSize: 9, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", marginTop: 1 }}>Financial Suite v2</div>
         </div>
       )}
     </div>
@@ -245,15 +251,28 @@ const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
             style={{
               width: "100%", padding: collapsed ? "11px 0" : "10px 18px",
               display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
-              background: active ? T.goldLight : "transparent",
-              border: "none", borderLeft: active ? `3px solid ${T.gold}` : "3px solid transparent",
-              color: active ? "#fff" : "rgba(255,255,255,0.45)",
-              fontWeight: active ? 700 : 400, fontSize: 13, fontFamily: T.font,
+              background: active ? "linear-gradient(90deg, #6d95ff 0%, #4f6df2 100%)" : "transparent",
+              border: "none", borderLeft: active ? "3px solid #bfd0ff" : "3px solid transparent",
+              color: active ? "#fff" : "#5f6f89",
+              fontWeight: active ? 700 : 600, fontSize: 13, fontFamily: T.font,
               justifyContent: collapsed ? "center" : "flex-start",
               transition: "all 0.15s",
+              boxShadow: active ? "0 10px 22px rgba(79,109,242,0.18)" : "none",
+              margin: collapsed ? "0 8px 8px" : "0 10px 8px",
+              borderRadius: collapsed ? 14 : 16,
             }}
-            onMouseEnter={(e) => { if (!active) e.currentTarget.style.color = "rgba(255,255,255,0.75)"; }}
-            onMouseLeave={(e) => { if (!active) e.currentTarget.style.color = "rgba(255,255,255,0.45)"; }}
+            onMouseEnter={(e) => {
+              if (!active) {
+                e.currentTarget.style.color = "#2f4a80";
+                e.currentTarget.style.background = "rgba(109,149,255,0.10)";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!active) {
+                e.currentTarget.style.color = "#5f6f89";
+                e.currentTarget.style.background = "transparent";
+              }
+            }}
           >
             <span style={{ fontSize: 17, flexShrink: 0 }}>{m.icon}</span>
             {!collapsed && <span style={{ whiteSpace: "nowrap" }}>{m.label}</span>}
@@ -263,8 +282,8 @@ const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
     </nav>
     {/* Collapse toggle */}
     <button onClick={() => setCollapsed(!collapsed)} style={{
-      padding: "12px 20px", borderTop: `1px solid ${T.navyBorder}`, background: "transparent",
-      border: "none", cursor: "pointer", color: "rgba(255,255,255,0.3)", fontSize: 12,
+      padding: "12px 20px", borderTop: `1px solid ${T.blueSoftBorder}`, background: "rgba(255,255,255,0.78)",
+      border: "none", cursor: "pointer", color: "#6f7f9d", fontSize: 12,
       display: "flex", alignItems: "center", gap: 8, fontFamily: T.font, width: "100%",
       justifyContent: collapsed ? "center" : "flex-start",
     }}>
@@ -363,6 +382,193 @@ function Dashboard({ setPage }) {
 // ══════════════════════════════════════════════════════════════
 // PAGE: บริษัทลูกค้า (sme_company)
 // ══════════════════════════════════════════════════════════════
+function DashboardPastel({ setPage }) {
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.allSettled([
+      API.get("/files?limit=1"),
+      API.get("/lead-group-review-queue?status=pending&limit=1"),
+      API.get("/document-cover/1/company-list"),
+    ]).then(([files, queue, companies]) => {
+      setStats({
+        files: files.value?.data?.total || files.value?.data?.data?.length || 0,
+        pending: queue.value?.data?.total || 0,
+        companies: companies.value?.data?.data?.length || companies.value?.data?.length || 0,
+      });
+    }).finally(() => setLoading(false));
+  }, []);
+
+  const cards = [
+    { label: "ไฟล์งบทดลอง", value: stats?.files, icon: "📋", color: "#5b72d6", bg: "#e8efff", chipBg: "#f3f6ff", desc: "จัดการไฟล์และข้อมูลตั้งต้น", link: "files" },
+    { label: "บริษัทลูกค้า", value: stats?.companies, icon: "🏢", color: "#5aa88a", bg: "#e8f8f1", chipBg: "#f2fcf7", desc: "ข้อมูลลูกค้าและปีงบ", link: "companies" },
+    { label: "รอ AI ตรวจสอบ", value: stats?.pending, icon: "⏳", color: "#d59a2d", bg: "#fff4dd", chipBg: "#fff9ef", desc: "รายการที่ต้องอนุมัติหรือแก้ไข", link: "queue" },
+    { label: "ออกงบการเงิน", value: "→", icon: "⚖", color: "#7a72e8", bg: "#efeaff", chipBg: "#f7f4ff", desc: "ไปยังหน้าสร้างงบการเงิน", link: "financial" },
+  ];
+
+  const steps = [
+    { n: 1, title: "อัปโหลดไฟล์งบทดลอง (.xlsx)", desc: "ไปที่ 'จัดการไฟล์ Excel' แล้วอัปโหลดไฟล์ Input", icon: "📤" },
+    { n: 2, title: "AI จัดกลุ่มบัญชีอัตโนมัติ", desc: "กดส่ง AI วิเคราะห์ชีท Lead เพื่อจัด group code และช่วยตรวจรายการ", icon: "🤖" },
+    { n: 3, title: "ตรวจสอบรายการที่ AI ไม่มั่นใจ", desc: "เข้าไป approve หรือ reject เฉพาะรายการที่ confidence ต่ำ", icon: "✅" },
+    { n: 4, title: "ดูงบการเงิน", desc: "ระบบสร้างงบฐานะการเงินและงบกำไรขาดทุนให้อัตโนมัติ", icon: "📊" },
+    { n: 5, title: "สร้างหมายเหตุประกอบงบ", desc: "ใช้ AI ช่วยร่างหมายเหตุและปรับแก้ก่อนส่งออกเอกสาร", icon: "📝" },
+  ];
+
+  return (
+    <div
+      style={{
+        padding: "32px 36px",
+        flex: 1,
+        overflowY: "auto",
+        background: `linear-gradient(180deg, ${T.bgSoft} 0%, #f9fbff 38%, #f5f8ff 100%)`,
+      }}
+    >
+      <PageHeader title="แดชบอร์ด" subtitle="Office Accounting v2 — ระบบจัดทำงบการเงินอัจฉริยะ" />
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 28 }}>
+        {cards.map((c) => (
+          <Card
+            key={c.label}
+            style={{
+              padding: "18px 20px",
+              cursor: "pointer",
+              transition: "transform 0.15s, box-shadow 0.15s",
+              border: `1px solid ${T.blueSoftBorder}`,
+              boxShadow: T.shadowSoft,
+              background: "rgba(255,255,255,0.95)",
+            }}
+            onClick={() => c.link && setPage(c.link)}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = "translateY(-2px)";
+              e.currentTarget.style.boxShadow = T.shadowMd;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = "";
+              e.currentTarget.style.boxShadow = T.shadowSoft;
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
+              <div
+                style={{
+                  width: 54,
+                  height: 54,
+                  background: c.bg,
+                  borderRadius: 16,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 24,
+                  flexShrink: 0,
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.65)",
+                }}
+              >
+                {c.icon}
+              </div>
+              <span style={{ fontSize: 10, color: c.color, background: c.chipBg, padding: "5px 9px", borderRadius: 20, fontWeight: 700 }}>
+                ระบบ
+              </span>
+            </div>
+            <div style={{ fontSize: 34, fontWeight: 900, color: T.text, lineHeight: 1, fontFamily: T.mono, letterSpacing: -1 }}>
+              {loading ? <Spinner size={20} /> : c.value ?? "–"}
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: T.text, marginTop: 6 }}>{c.label}</div>
+            <div style={{ fontSize: 12, color: T.textSub, marginTop: 4 }}>{c.desc}</div>
+          </Card>
+        ))}
+      </div>
+
+      <Card
+        style={{
+          padding: "26px 28px 30px",
+          border: `1px solid ${T.blueSoftBorder}`,
+          boxShadow: T.shadowSoft,
+          background: "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(244,248,255,0.96) 100%)",
+        }}
+      >
+        <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 22, display: "flex", alignItems: "center", gap: 10 }}>
+          <span
+            style={{
+              width: 34,
+              height: 34,
+              background: "linear-gradient(135deg, #6d95ff 0%, #4f6df2 100%)",
+              color: "#fff",
+              borderRadius: "50%",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 15,
+              boxShadow: "0 8px 18px rgba(79,109,242,0.26)",
+            }}
+          >
+            🗂
+          </span>
+          ขั้นตอนการใช้งาน
+        </div>
+        <div style={{ display: "flex", gap: 0 }}>
+          {steps.map((s, i) => (
+            <div key={s.n} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", position: "relative" }}>
+              {i < steps.length - 1 && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 22,
+                    left: "50%",
+                    width: "100%",
+                    height: 3,
+                    background: "linear-gradient(to right, #8ba8ff, #dbe6ff)",
+                    zIndex: 0,
+                    borderRadius: 999,
+                  }}
+                />
+              )}
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  background: "linear-gradient(135deg, #6d95ff 0%, #4b6bff 100%)",
+                  color: "#fff",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 20,
+                  zIndex: 1,
+                  boxShadow: "0 10px 22px rgba(91,114,214,0.28)",
+                  marginBottom: 12,
+                }}
+              >
+                {s.icon}
+              </div>
+              <div style={{ textAlign: "center", padding: "0 8px" }}>
+                <div
+                  style={{
+                    width: 28,
+                    height: 28,
+                    margin: "0 auto 8px",
+                    borderRadius: "50%",
+                    background: T.blueSoftLight,
+                    color: T.blue,
+                    fontSize: 12,
+                    fontWeight: 800,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {s.n}
+                </div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 4 }}>{s.title}</div>
+                <div style={{ fontSize: 11, color: T.textSub, lineHeight: 1.5 }}>{s.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 function CompaniesPage() {
   const emptyForm = {
     company_name: "",
@@ -2776,7 +2982,7 @@ export default function App() {
       <Sidebar page={page} setPage={setPage} collapsed={collapsed} setCollapsed={setCollapsed} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ flex: 1, overflowY: "auto" }}>
-          {page === "dashboard"  && <Dashboard setPage={setPage} />}
+          {page === "dashboard"  && <DashboardPastel setPage={setPage} />}
           {page === "companies"  && <CompaniesPage />}
           {page === "files"      && <FilesPage onSelectFile={setSelectedFileId} />}
           {page === "queue"      && <QueuePage />}
