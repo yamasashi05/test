@@ -9,6 +9,8 @@ const pool = require("../db");
 const db = pool.promise();
 
 const { parseExcel } = require("../services/parseExcel");
+const { bootstrapWorkspaceFromLegacyExcelFile } = require("../services/reportingWorkspaceService");
+const { classifySourceFile } = require("../services/sourceDocumentClassifier");
 const { apiOk, apiErr } = require("../shared/types");
 
 // ===== HELPERS =====
@@ -153,6 +155,7 @@ router.post("/", upload.single("file"), async (req, res) => {
         : req.body.company_id != null
         ? Number(req.body.company_id)
         : null;
+    const financialYear = req.body.financial_year != null ? Number(req.body.financial_year) : null;
 
     const originalNameUtf8 = (() => {
       try {
@@ -163,14 +166,41 @@ router.post("/", upload.single("file"), async (req, res) => {
     })();
 
     const [result] = await db.query(
-      `INSERT INTO excel_files (user_id, customer_id, original_name, storage_path, file_size, status)
-       VALUES (?, ?, ?, ?, ?, 'uploaded')`,
-      [userId, customerId, originalNameUtf8, file.path, file.size]
+      `INSERT INTO excel_files (user_id, customer_id, financial_year, original_name, storage_path, file_size, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'uploaded')`,
+      [userId, customerId, financialYear, originalNameUtf8, file.path, file.size]
     );
 
     await parseExcel(result.insertId, file.path);
 
-    return apiOk(res, { id: result.insertId }, "uploaded_and_parsed");
+    let classification = null;
+    try {
+      classification = await classifySourceFile({
+        filePath: file.path,
+        originalName: originalNameUtf8,
+        mimeType: file.mimetype,
+        explicitSourceRole: "current_tb_excel",
+      });
+    } catch (classificationErr) {
+      console.warn("POST /api/files classification warning:", classificationErr.message);
+    }
+
+    let workspace = null;
+    if ((customerId || req.body.company_id) && financialYear) {
+      try {
+        const payload = await bootstrapWorkspaceFromLegacyExcelFile({
+          legacyExcelFileId: result.insertId,
+          companyId: req.body.company_id ? Number(req.body.company_id) : null,
+          financialYear,
+          createdBy: userId,
+        });
+        workspace = payload?.workspace || null;
+      } catch (workspaceErr) {
+        console.warn("POST /api/files workspace bootstrap warning:", workspaceErr.message);
+      }
+    }
+
+    return apiOk(res, { id: result.insertId, workspace, classification }, "uploaded_and_parsed");
   } catch (err) {
     console.error("POST /api/files error:", err);
     return apiErr(res, 500, "Upload failed", "DB_ERROR", err.message);

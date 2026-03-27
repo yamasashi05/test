@@ -18,6 +18,16 @@ const router  = express.Router();
 const path    = require("path");
 const fs      = require("fs");
 const pool    = require("../db").promise();
+const {
+  findWorkspaceByLegacyExcelFileId,
+  bootstrapWorkspaceFromLegacyExcelFile,
+  getWorkspaceReadiness,
+  autoAttachUniqueLegacyPriorSource,
+  ensureLegacyPriorNormalizationEnqueued,
+} = require("../services/reportingWorkspaceService");
+const {
+  generateWorkspaceStatements,
+} = require("../services/statementGenerationService");
 
 const {
   resolveSection,
@@ -682,8 +692,27 @@ function buildPriorYearSummaryFromTbSnapshotLines(lines = [], financialYear) {
   };
 }
 
-async function fetchPriorYearSnapshot(companyId, financialYear) {
+function buildPriorYearSummaryFromStatementSnapshotLines(lines = [], financialYear) {
+  const normalizedLines = (lines || []).map((line) => ({
+    id: line.id,
+    statement_type: line.statement_type,
+    section_code: line.section_code,
+    line_code: line.line_code,
+    line_name_th: line.line_label || line.line_name_th || null,
+    line_name_en: line.line_name_en || null,
+    note_no: line.note_ref || line.note_no || null,
+    amount: line.amount,
+  }));
+
+  return buildPriorYearSummaryFromFsSnapshotLines(normalizedLines, financialYear);
+}
+
+async function fetchPriorYearSnapshot(companyId, financialYear, options = {}) {
   if (!companyId || !financialYear) return null;
+
+  const sourceDocumentId = Number(options.sourceDocumentId || 0) || null;
+  const approvedStatementSnapshotId = Number(options.approvedStatementSnapshotId || 0) || null;
+  const legacySourceFileId = Number(options.legacySourceFileId || 0) || null;
 
   const rankSnapshot = (status, isActive, sourceType) => {
     const normalized = String(status || "").trim().toLowerCase();
@@ -696,9 +725,10 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
     else if (normalized === "draft") statusRank = 3;
 
     const sourceRank =
-      sourceType === "financial_statement_snapshots" ? 0 :
-      sourceType === "fs_snapshots" ? 1 :
-      sourceType === "tb_snapshots" ? 2 :
+      sourceType === "statement_snapshots_v2" ? 0 :
+      sourceType === "financial_statement_snapshots" ? 1 :
+      sourceType === "fs_snapshots" ? 2 :
+      sourceType === "tb_snapshots" ? 3 :
       9;
 
     return { statusRank, sourceRank };
@@ -707,15 +737,89 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
   const candidates = [];
 
   try {
+    const where = [
+      `company_id = ?`,
+      `financial_year = ?`,
+      `status IN ('approved', 'review_required', 'draft')`,
+    ];
+    const params = [companyId, financialYear];
+
+    if (approvedStatementSnapshotId) {
+      where.push(`id = ?`);
+      params.push(approvedStatementSnapshotId);
+    }
+    if (sourceDocumentId) {
+      where.push(`source_document_id = ?`);
+      params.push(sourceDocumentId);
+    }
+
+    const [[snapshot]] = await pool.query(
+      `SELECT id, workspace_id, source_document_id, company_id, financial_year, snapshot_kind, basis, status, approved_at, created_at
+       FROM statement_snapshots
+       WHERE ${where.join(" AND ")}
+       ORDER BY
+         CASE
+           WHEN status = 'approved' THEN 0
+           WHEN status = 'review_required' THEN 1
+           WHEN status = 'draft' THEN 2
+           ELSE 9
+         END ASC,
+         approved_at DESC,
+         id DESC
+       LIMIT 1`,
+      params
+    );
+
+    if (snapshot) {
+      const [lines] = await pool.query(
+        `SELECT id, statement_type, section_code, line_code, line_label, amount, comparative_amount, note_ref
+         FROM statement_snapshot_lines
+         WHERE snapshot_id = ?
+         ORDER BY statement_type ASC, section_code ASC, line_code ASC, id ASC`,
+        [snapshot.id]
+      );
+
+      candidates.push({
+        source_type: "statement_snapshots_v2",
+        id: snapshot.id,
+        workspace_id: snapshot.workspace_id,
+        source_document_id: snapshot.source_document_id,
+        company_id: snapshot.company_id,
+        financial_year: snapshot.financial_year,
+        source_file_id: null,
+        status: snapshot.status,
+        is_active: 1,
+        approved_at: snapshot.approved_at,
+        created_at: snapshot.created_at,
+        updated_at: null,
+        summary: buildPriorYearSummaryFromStatementSnapshotLines(lines || [], snapshot.financial_year),
+        cover: null,
+        notes: [],
+      });
+    }
+  } catch (err) {
+    if (err?.code !== "ER_NO_SUCH_TABLE") throw err;
+  }
+
+  try {
+    const where = [
+      `company_id = ?`,
+      `financial_year = ?`,
+      `status = 'approved'`,
+    ];
+    const params = [companyId, financialYear];
+    if (legacySourceFileId) {
+      where.push(`source_file_id = ?`);
+      params.push(legacySourceFileId);
+    }
+
     const [[row]] = await pool.query(
       `SELECT id, company_id, financial_year, source_file_id, status, summary_json, cover_json, notes_json, approved_at, created_at, updated_at
        FROM financial_statement_snapshots
-       WHERE company_id = ?
-         AND financial_year = ?
-         AND status = 'approved'
+       WHERE ${where.join(" AND ")}
        ORDER BY approved_at DESC, id DESC
        LIMIT 1`,
-      [companyId, financialYear]
+      params
     );
 
     if (row) {
@@ -740,13 +844,22 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
   }
 
   try {
+    const where = [
+      `company_id = ?`,
+      `financial_year = ?`,
+      `snapshot_type = 'prev_year_fs'`,
+      `statement_set_status IN ('approved', 'review_required', 'draft')`,
+    ];
+    const params = [companyId, financialYear];
+    if (legacySourceFileId) {
+      where.push(`source_file_id = ?`);
+      params.push(legacySourceFileId);
+    }
+
     const [[snapshot]] = await pool.query(
       `SELECT id, company_id, financial_year, source_file_id, statement_set_status, is_active, approved_at, created_at, updated_at
        FROM fs_snapshots
-       WHERE company_id = ?
-         AND financial_year = ?
-         AND snapshot_type = 'prev_year_fs'
-         AND statement_set_status IN ('approved', 'review_required', 'draft')
+       WHERE ${where.join(" AND ")}
        ORDER BY
          CASE
            WHEN statement_set_status = 'approved' AND is_active = 1 THEN 0
@@ -758,7 +871,7 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
          approved_at DESC,
          id DESC
        LIMIT 1`,
-      [companyId, financialYear]
+      params
     );
 
     if (snapshot) {
@@ -791,12 +904,21 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
   }
 
   try {
+    const where = [
+      `company_id = ?`,
+      `financial_year = ?`,
+      `status IN ('approved', 'review_required')`,
+    ];
+    const params = [companyId, financialYear];
+    if (legacySourceFileId) {
+      where.push(`source_file_id = ?`);
+      params.push(legacySourceFileId);
+    }
+
     const [[snapshot]] = await pool.query(
       `SELECT id, company_id, financial_year, source_file_id, status, is_active, approved_at, created_at
        FROM tb_snapshots
-       WHERE company_id = ?
-         AND financial_year = ?
-         AND status IN ('approved', 'review_required')
+       WHERE ${where.join(" AND ")}
        ORDER BY
          CASE
            WHEN status = 'approved' AND is_active = 1 THEN 0
@@ -807,7 +929,7 @@ async function fetchPriorYearSnapshot(companyId, financialYear) {
          approved_at DESC,
          id DESC
        LIMIT 1`,
-      [companyId, financialYear]
+      params
     );
 
     if (snapshot) {
@@ -1013,8 +1135,9 @@ router.get("/summary/:fileId", async (req, res) => {
     const currentFileName = customer?.file_original_name || fileMeta?.original_name || null;
     let snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
     let currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
-    if (!snapshotCompanyId) {
+    if (!snapshotCompanyId || (cover?.sme_company_id && Number(snapshotCompanyId) === Number(cover.sme_company_id))) {
       snapshotCompanyId =
+        await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
         await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id) ||
         await mapCustomerIdToSnapshotCompanyId(fileMeta?.customer_id);
     }
@@ -1034,10 +1157,124 @@ router.get("/summary/:fileId", async (req, res) => {
       currentFinancialYear = inferredContext.priorYear + 1;
     }
 
-    const previousSnapshot = await fetchPriorYearSnapshot(
-      snapshotCompanyId,
-      currentFinancialYear != null ? currentFinancialYear - 1 : null
-    );
+    let workspace = await findWorkspaceByLegacyExcelFileId(fileId);
+    if (!workspace && currentFinancialYear) {
+      try {
+        const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
+          legacyExcelFileId: fileId,
+          companyId: snapshotCompanyId || null,
+          financialYear: currentFinancialYear,
+          createdBy: null,
+        });
+        workspace = bootstrapPayload?.workspace || null;
+      } catch (workspaceErr) {
+        console.warn("[financial/summary] workspace bootstrap warning:", workspaceErr.message);
+      }
+    }
+
+    if (workspace?.company_id) {
+      snapshotCompanyId = Number(workspace.company_id) || snapshotCompanyId;
+    }
+    if (workspace?.financial_year) {
+      currentFinancialYear = normalizeFinancialYear(workspace.financial_year) ?? currentFinancialYear;
+    }
+
+    let workspaceReadiness = workspace ? await getWorkspaceReadiness(workspace.id) : null;
+    if (
+      workspace?.id &&
+      !workspaceReadiness?.workspace?.prior_source_document_id &&
+      !workspaceReadiness?.workspace?.approved_prior_snapshot_id
+    ) {
+      try {
+        const autoAttached = await autoAttachUniqueLegacyPriorSource({
+          workspaceId: workspace.id,
+          createdBy: null,
+        });
+        if (autoAttached?.workspace) {
+          workspaceReadiness = autoAttached;
+          workspace = autoAttached.workspace;
+        }
+      } catch (priorAttachErr) {
+        console.warn("[financial/summary] prior source auto-attach warning:", priorAttachErr.message);
+      }
+    }
+    const sourceDocuments = workspaceReadiness?.sourceDocuments || [];
+    const priorSourceDocumentId =
+      Number(workspaceReadiness?.workspace?.prior_source_document_id || workspace?.prior_source_document_id || 0) || null;
+    const priorSourceDocument =
+      (priorSourceDocumentId
+        ? sourceDocuments.find((item) => Number(item.id) === priorSourceDocumentId)
+        : null) ||
+      sourceDocuments.find((item) => ["prev_tb_excel", "prev_tb_xlsx", "prev_fs_xlsx", "prev_fs_pdf"].includes(String(item.source_role || ""))) ||
+      null;
+
+    let statementGeneration = null;
+    if (
+      workspace?.id &&
+      (
+        (workspaceReadiness?.readiness?.currentCanonicalTbReady && !workspaceReadiness?.readiness?.currentStatementReady) ||
+        (workspaceReadiness?.readiness?.priorCanonicalTbReady && !workspaceReadiness?.readiness?.priorStatementReady)
+      )
+    ) {
+      try {
+        statementGeneration = await generateWorkspaceStatements(workspace.id, {
+          scope: "all",
+          requestedBy: null,
+          currentStatus: "review_required",
+          priorStatus: "review_required",
+        });
+        workspaceReadiness = await getWorkspaceReadiness(workspace.id);
+        workspace = workspaceReadiness?.workspace || workspace;
+      } catch (statementGenerationErr) {
+        console.warn("[financial/summary] statement generation warning:", statementGenerationErr.message);
+      }
+    }
+
+    const previousFinancialYear = currentFinancialYear != null ? currentFinancialYear - 1 : null;
+    let previousSnapshot = null;
+    let priorNormalizationJob = null;
+    if (snapshotCompanyId && previousFinancialYear && (priorSourceDocument || workspaceReadiness?.workspace?.approved_prior_snapshot_id)) {
+      previousSnapshot = await fetchPriorYearSnapshot(
+        snapshotCompanyId,
+        previousFinancialYear,
+        {
+          sourceDocumentId: priorSourceDocument?.id || null,
+          legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
+          approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
+        }
+      );
+    }
+    if (!previousSnapshot) {
+      previousSnapshot = await fetchPriorYearSnapshot(
+        snapshotCompanyId,
+        previousFinancialYear
+      );
+    }
+
+    if (!previousSnapshot && workspace?.id && priorSourceDocument?.legacy_fs_source_file_id) {
+      try {
+        priorNormalizationJob = await ensureLegacyPriorNormalizationEnqueued({
+          workspaceId: workspace.id,
+          requestedBy: null,
+        });
+        if (
+          !previousSnapshot &&
+          ["snapshot_exists", "snapshot_repaired"].includes(String(priorNormalizationJob?.state || ""))
+        ) {
+          previousSnapshot = await fetchPriorYearSnapshot(
+            snapshotCompanyId,
+            previousFinancialYear,
+            {
+              sourceDocumentId: priorSourceDocument?.id || null,
+              legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
+              approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
+            }
+          );
+        }
+      } catch (priorNormalizationErr) {
+        console.warn("[financial/summary] prior normalization enqueue warning:", priorNormalizationErr.message);
+      }
+    }
 
     console.log("[financial/summary] previous snapshot lookup", {
       fileId,
@@ -1045,9 +1282,20 @@ router.get("/summary/:fileId", async (req, res) => {
       inferredContext,
       snapshotCompanyId,
       currentFinancialYear,
-      previousFinancialYear: currentFinancialYear != null ? currentFinancialYear - 1 : null,
+      previousFinancialYear,
+      workspaceId: workspaceReadiness?.workspace?.id || workspace?.id || null,
+      workspacePriorSourceDocumentId: priorSourceDocument?.id || null,
+      workspacePriorSourceRole: priorSourceDocument?.source_role || null,
+      workspacePriorLegacyFsSourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
+      approvedPriorSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
       previousSnapshotId: previousSnapshot?.id || null,
       previousSnapshotStatus: previousSnapshot?.status || null,
+      previousSnapshotSourceType: previousSnapshot?.source_type || null,
+      currentStatementSnapshotId: workspaceReadiness?.workspace?.current_statement_snapshot_id || null,
+      statementGenerationCurrentId: statementGeneration?.current?.snapshotId || null,
+      statementGenerationPriorId: statementGeneration?.prior?.snapshotId || null,
+      priorNormalizationJobId: priorNormalizationJob?.enqueuedJobId || null,
+      priorNormalizationState: priorNormalizationJob?.state || null,
       hasPreviousSummary: Boolean(previousSnapshot?.summary),
     });
 
@@ -1057,6 +1305,11 @@ router.get("/summary/:fileId", async (req, res) => {
       sum_lead_sheet_id: sumLead.sheetId,
       company_id: snapshotCompanyId,
       financial_year: currentFinancialYear,
+      workspace: workspaceReadiness?.workspace || workspace || null,
+      workspace_readiness: workspaceReadiness?.readiness || null,
+      statement_generation: statementGeneration || null,
+      prior_source_document: priorSourceDocument || null,
+      prior_source_normalization: priorNormalizationJob || null,
       customer_company_name: buildCompanyName(customer) || null,
       cover,
       previous_snapshot: previousSnapshot,
@@ -1097,6 +1350,7 @@ router.post("/snapshot/:fileId", async (req, res) => {
     const { customer, cover } = companyAndCover;
     const companyId =
       Number(req.body?.company_id || 0) ||
+      await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
       deriveSnapshotCompanyId(customer, cover) ||
       await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id);
     const financialYear =
@@ -1159,12 +1413,30 @@ router.post("/snapshot/:fileId", async (req, res) => {
       status: "approved",
     });
 
+    let workspaceStatementGeneration = null;
+    try {
+      const workspace = await findWorkspaceByLegacyExcelFileId(fileId);
+      if (workspace?.id) {
+        const readiness = await getWorkspaceReadiness(workspace.id);
+        if (readiness?.snapshots?.currentCanonicalTb?.id) {
+          workspaceStatementGeneration = await generateWorkspaceStatements(workspace.id, {
+            scope: "current",
+            requestedBy: req.user?.id || null,
+            currentStatus: "approved",
+          });
+        }
+      }
+    } catch (statementErr) {
+      console.warn("[financial/snapshot] workspace statement sync warning:", statementErr.message);
+    }
+
     return apiOk(res, {
       saved: !!result?.saved,
       reason: result?.reason || null,
       company_id: companyId,
       financial_year: financialYear,
       source_file_id: fileId,
+      workspace_statement_generation: workspaceStatementGeneration || null,
     }, "financial_snapshot_saved");
   } catch (err) {
     console.error("POST /financial/snapshot/:fileId error:", err);

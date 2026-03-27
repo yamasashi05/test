@@ -35,6 +35,102 @@ function safeParse(v) {
   try { return JSON.parse(v); } catch { return null; }
 }
 
+function getAny(obj, keys) {
+  for (const k of keys) {
+    if (obj && obj[k] !== undefined && obj[k] !== null) return obj[k];
+  }
+  return "";
+}
+
+function extractInputAccount(d) {
+  if (!d || typeof d !== "object") return null;
+
+  const code = String(getAny(d, [
+    "Account code",
+    "Account Code",
+    "account_code",
+    "accountCode",
+    "เลขที่บัญชี",
+    "เลขผังบัญชี",
+  ])).trim();
+  if (!code) return null;
+
+  const name = String(getAny(d, [
+    "Account name",
+    "Account Name",
+    "account_name",
+    "accountName",
+    "ชื่อบัญชี",
+  ])).trim();
+
+  const balance = n(getAny(d, [
+    "Current balance",
+    "Current Balance",
+    "current_balance",
+    "ยอดคงเหลือ",
+    "คงเหลือ",
+    "PY",
+  ]));
+
+  return { code, name, balance };
+}
+
+async function findInputLikeSheet(conn, fileId) {
+  const [[inputSheet]] = await conn.query(
+    `SELECT id, sheet_name
+     FROM excel_sheets
+     WHERE file_id=?
+       AND TRIM(LOWER(sheet_name))='input'
+     LIMIT 1`,
+    [fileId]
+  );
+  if (inputSheet) return inputSheet;
+
+  const [sheets] = await conn.query(
+    `SELECT id, sheet_name, sheet_index
+     FROM excel_sheets
+     WHERE file_id=?
+     ORDER BY sheet_index ASC, id ASC`,
+    [fileId]
+  );
+
+  let best = null;
+  for (const sheet of sheets) {
+    const [rows] = await conn.query(
+      `SELECT row_data
+       FROM excel_rows
+       WHERE sheet_id=?
+       ORDER BY row_index ASC
+       LIMIT 50`,
+      [sheet.id]
+    );
+
+    let accountRows = 0;
+    let rowsWithName = 0;
+    let rowsWithBalance = 0;
+    for (const row of rows) {
+      const account = extractInputAccount(safeParse(row.row_data));
+      if (!account) continue;
+      accountRows += 1;
+      if (account.name) rowsWithName += 1;
+      if (account.balance !== 0) rowsWithBalance += 1;
+    }
+
+    const score = (accountRows * 5) + (rowsWithName * 2) + rowsWithBalance;
+    if (!best || score > best.score) {
+      best = {
+        id: sheet.id,
+        sheet_name: sheet.sheet_name,
+        score,
+        accountRows,
+      };
+    }
+  }
+
+  if (!best || best.accountRows < 2) return null;
+  return { id: best.id, sheet_name: best.sheet_name };
+}
+
 async function getSheetId(conn, fileId, sheetName) {
   const [rows] = await conn.query(
     `SELECT id FROM excel_sheets WHERE file_id=? AND sheet_name=? LIMIT 1`,
@@ -132,6 +228,49 @@ async function recomputeLeadFromAdj(conn, fileId) {
 // 1) GET accounts for dropdown from Input sheet
 // GET /api/adj/files/:fileId/input/accounts   (prefix แล้วแต่คุณ mount)
 // ========================================================================
+router.get("/files/:fileId/input/accounts", async (req, res, next) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
+
+  try {
+    const [[f]] = await db.query(`SELECT id FROM excel_files WHERE id=? LIMIT 1`, [fileId]);
+    if (!f) return res.status(404).json({ message: "File not found" });
+
+    const sheet = await findInputLikeSheet(db, fileId);
+    if (!sheet) return next();
+
+    const [rows] = await db.query(
+      `SELECT row_data FROM excel_rows WHERE sheet_id=? ORDER BY row_index ASC`,
+      [sheet.id]
+    );
+
+    const map = new Map();
+    for (const r of rows) {
+      const account = extractInputAccount(safeParse(r.row_data));
+      if (!account) continue;
+      if (!map.has(account.code) || (account.name && !map.get(account.code))) {
+        map.set(account.code, account.name);
+      }
+    }
+
+    const accounts = Array.from(map.entries())
+      .map(([account_code, account_name]) => ({ account_code, account_name }))
+      .sort((a, b) => a.account_code.localeCompare(b.account_code));
+
+    return res.json({
+      fileId,
+      inputSheetId: sheet.id,
+      inputSheetName: sheet.sheet_name,
+      total_rows_in_input: rows.length,
+      total_accounts: accounts.length,
+      accounts,
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: "Cannot load input accounts", error: err.message });
+  }
+});
+
 router.get("/files/:fileId/input/accounts", async (req, res) => {
   const fileId = Number(req.params.fileId);
   if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
@@ -204,6 +343,83 @@ router.get("/files/:fileId/input/accounts", async (req, res) => {
 // 2) Build Lead from Input (transaction)
 // POST /files/:fileId/build-lead-from-input
 // ========================================================================
+router.post("/files/:fileId/build-lead-from-input", async (req, res, next) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const sourceSheet = await findInputLikeSheet(conn, fileId);
+    if (!sourceSheet?.id) {
+      await conn.rollback();
+      return next();
+    }
+
+    const leadSheetId = await ensureSheet(conn, fileId, "Lead", 1);
+
+    const mode = String(req.body?.mode || "replace").toLowerCase();
+    if (mode === "replace") {
+      await conn.query(`DELETE FROM excel_rows WHERE sheet_id=?`, [leadSheetId]);
+    }
+
+    const [inputRows] = await conn.query(
+      `SELECT row_data FROM excel_rows WHERE sheet_id=? ORDER BY row_index ASC`,
+      [sourceSheet.id]
+    );
+
+    let startIndex = 0;
+    if (mode === "append") {
+      const [[mx]] = await conn.query(
+        `SELECT COALESCE(MAX(row_index), -1) AS mx FROM excel_rows WHERE sheet_id=?`,
+        [leadSheetId]
+      );
+      startIndex = (mx?.mx ?? -1) + 1;
+    }
+
+    let inserted = 0;
+    for (const r of inputRows) {
+      const account = extractInputAccount(safeParse(r.row_data));
+      if (!account) continue;
+
+      const leadRow = {
+        "Account code": account.code,
+        "Account name": account.name,
+        "Group": "",
+        "Group Name": "",
+        "Sub Group": "",
+        "YP1": 0,
+        "PY": account.balance,
+        "ADJ": 0,
+        "PY(Final)": account.balance,
+      };
+
+      await conn.query(
+        `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES (?, ?, ?)`,
+        [leadSheetId, startIndex + inserted, JSON.stringify(leadRow)]
+      );
+      inserted++;
+    }
+
+    await conn.query(`UPDATE excel_sheets SET row_count=? WHERE id=?`, [startIndex + inserted, leadSheetId]);
+
+    await conn.commit();
+    return res.json({
+      message: "Lead created from Input",
+      sourceSheetId: sourceSheet.id,
+      sourceSheetName: sourceSheet.sheet_name,
+      leadSheetId,
+      inserted,
+    });
+  } catch (e) {
+    await conn.rollback();
+    return res.status(500).json({ message: "Server error", error: e.message });
+  } finally {
+    conn.release();
+  }
+});
+
 router.post("/files/:fileId/build-lead-from-input", async (req, res) => {
   const fileId = Number(req.params.fileId);
   if (!fileId) return res.status(400).json({ message: "Invalid fileId" });

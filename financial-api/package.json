@@ -8,7 +8,10 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "worker:fs-pipeline": "node workers/fsPipelineWorker.js",
-    "worker:fs-pipeline:once": "node workers/fsPipelineWorker.js --once"
+    "worker:fs-pipeline:once": "node workers/fsPipelineWorker.js --once",
+    "backfill:reporting-workspaces": "node scripts/backfillReportingWorkspaces.js",
+    "backfill:source-classification": "node scripts/backfillSourceDocumentClassification.js",
+    "backfill:source-normalization": "node scripts/backfillSourceNormalization.js"
   },
   "keywords": [],
   "author": "",

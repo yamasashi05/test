@@ -5,6 +5,7 @@ const router = express.Router();
 const db = require("../db").promise();
 const verifyToken = require("../verifyToken");
 const { apiOk, apiErr, sanitizeDate } = require("../shared/types");
+const { bootstrapWorkspaceFromLegacyExcelFile } = require("../services/reportingWorkspaceService");
 
 // helper: ประกอบที่อยู่ไทยจาก customers
 function buildThaiAddress(row = {}) {
@@ -95,7 +96,121 @@ router.get("/:fileId", verifyToken, async (req, res) => {
 });
 // POST /api/document-cover/:fileId
 // ยังใช้คอลัมน์ document_cover.sme_company_id เก็บ customers.id ไปก่อน
-router.post("/:fileId", verifyToken, async (req, res) => {
+router.post("/:fileId", verifyToken, async (req, res, next) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
+  const {
+    sme_company_id,
+    customer_id,
+    financial_year,
+    auditor_name,
+    auditor_license,
+    auditor_company_name = null,
+    auditor_address = null,
+    report_date: report_date_raw,
+  } = req.body || {};
+
+  const selectedCustomerId = customer_id || sme_company_id || null;
+  const report_date = sanitizeDate(report_date_raw);
+
+  if (!financial_year) {
+    return apiErr(res, 422, "financial_year is required", "VALIDATION_ERROR");
+  }
+
+  try {
+    const [[exists]] = await db.query(
+      `SELECT id FROM document_cover WHERE excel_file_id = ? LIMIT 1`,
+      [fileId]
+    );
+
+    if (exists) {
+      await db.query(
+        `
+        UPDATE document_cover
+        SET sme_company_id       = ?,
+            financial_year       = ?,
+            auditor_name         = ?,
+            auditor_license      = ?,
+            auditor_company_name = ?,
+            auditor_address      = ?,
+            report_date          = ?,
+            updated_at           = NOW()
+        WHERE excel_file_id = ?
+        `,
+        [
+          selectedCustomerId,
+          financial_year,
+          auditor_name || null,
+          auditor_license || null,
+          auditor_company_name,
+          auditor_address,
+          report_date,
+          fileId,
+        ]
+      );
+    } else {
+      await db.query(
+        `
+        INSERT INTO document_cover
+          (
+            excel_file_id,
+            sme_company_id,
+            financial_year,
+            auditor_name,
+            auditor_license,
+            auditor_company_name,
+            auditor_address,
+            report_date,
+            created_at,
+            updated_at
+          )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `,
+        [
+          fileId,
+          selectedCustomerId,
+          financial_year,
+          auditor_name || null,
+          auditor_license || null,
+          auditor_company_name,
+          auditor_address,
+          report_date,
+        ]
+      );
+    }
+
+    await db.query(
+      `
+      UPDATE excel_files
+      SET customer_id = ?,
+          financial_year = ?,
+          updated_at = NOW()
+      WHERE id = ?
+      `,
+      [selectedCustomerId, financial_year, fileId]
+    );
+
+    let workspace = null;
+    try {
+      const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
+        legacyExcelFileId: fileId,
+        financialYear: Number(financial_year),
+        createdBy: req.user?.id || null,
+      });
+      workspace = bootstrapPayload?.workspace || null;
+    } catch (workspaceErr) {
+      console.warn("POST /document-cover/:fileId workspace bootstrap warning:", workspaceErr.message);
+    }
+
+    return apiOk(res, { excel_file_id: fileId, workspace }, "บันทึกข้อมูลหน้าปกสำเร็จ");
+  } catch (err) {
+    console.error("POST /document-cover/:fileId error:", err);
+    return apiErr(res, 500, "บันทึกข้อมูลหน้าปกไม่สำเร็จ", "DB_ERROR", err.message);
+  }
+});
+
+router.post("/__legacy_document_cover_passthrough__/:fileId", verifyToken, async (req, res) => {
   const fileId = Number(req.params.fileId);
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 

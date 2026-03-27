@@ -1,15 +1,9 @@
 'use strict';
 
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { OpenAI } = require('openai');
 
-
-
-/**
- * Build generationConfig with sane defaults.
- */
 function buildGenerationConfig(options = {}) {
-  // If caller provided generationConfig.responseMimeType, prefer it
-  // else prefer top-level responseMimeType
   const responseMimeType =
     typeof options.responseMimeType === 'string'
       ? options.responseMimeType
@@ -23,113 +17,249 @@ function buildGenerationConfig(options = {}) {
   };
 
   const merged = { ...base, ...(options.generationConfig || {}) };
-
   if (responseMimeType) {
     merged.responseMimeType = responseMimeType;
   }
-
   return merged;
 }
 
-function resolveApiKey() {
-  const key = process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("Gemini API key is not configured");
+function resolveGeminiApiKey() {
+  const key = (process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY || '').trim();
+  if (!key) {
+    const error = new Error('Gemini API key is not configured');
+    error.code = 'GEMINI_MISSING_KEY';
+    throw error;
+  }
   return key;
 }
 
-function createModel(options = {}) {
-  const genAI = new GoogleGenerativeAI(resolveApiKey());
+function resolveOpenAiApiKey() {
+  const key = (process.env.OPENAI_API_KEY || '').trim();
+  if (!key) {
+    const error = new Error('OpenAI API key is not configured');
+    error.code = 'OPENAI_MISSING_KEY';
+    throw error;
+  }
+  return key;
+}
 
+function resolveProvider(options = {}) {
+  const explicit = String(options.provider || process.env.AI_TEXT_PROVIDER || '')
+    .trim()
+    .toLowerCase();
+
+  if (explicit === 'openai' || explicit === 'gemini') {
+    return explicit;
+  }
+
+  if ((process.env.OPENAI_API_KEY || '').trim()) {
+    return 'openai';
+  }
+
+  if ((process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY || '').trim()) {
+    return 'gemini';
+  }
+
+  const error = new Error('No AI provider key is configured');
+  error.code = 'AI_MISSING_KEY';
+  throw error;
+}
+
+function resolveApiKey(provider) {
+  const selectedProvider = provider || resolveProvider();
+  if (selectedProvider === 'openai') {
+    return resolveOpenAiApiKey();
+  }
+  return resolveGeminiApiKey();
+}
+
+function createGeminiModel(options = {}) {
+  const genAI = new GoogleGenerativeAI(resolveGeminiApiKey());
   return genAI.getGenerativeModel({
-    model: options.model || "gemini-2.5-flash",
+    model: options.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     generationConfig: {
       temperature: options.temperature ?? 0,
       maxOutputTokens: options.maxOutputTokens ?? 4096,
     },
-    ...(options.system
-      ? { systemInstruction: options.system }
-      : {}),
+    ...(options.system ? { systemInstruction: options.system } : {}),
   });
 }
 
-function normalizeMessages(input) {
-  // ถ้า caller ส่ง string มา ให้ wrap เป็น messages array
-  if (typeof input === "string") {
-    return [{ role: "user", content: input }];
-  }
-  // ถ้าเป็น array อยู่แล้วก็ใช้เลย
-  if (Array.isArray(input)) return input;
-
-  throw new Error("Messages must be array");
+function createOpenAiClient(options = {}) {
+  return {
+    client: new OpenAI({ apiKey: resolveOpenAiApiKey() }),
+    model: options.model || process.env.OPENAI_TEXT_MODEL || 'gpt-4o-mini',
+  };
 }
 
-async function generateText(input, options = {}) {
+function createModel(options = {}) {
+  const provider = resolveProvider(options);
+  if (provider === 'openai') {
+    return {
+      provider,
+      ...createOpenAiClient(options),
+    };
+  }
+
+  return {
+    provider,
+    model: createGeminiModel(options),
+  };
+}
+
+function normalizeMessages(input) {
+  if (typeof input === 'string') {
+    return [{ role: 'user', content: input }];
+  }
+  if (Array.isArray(input)) {
+    return input;
+  }
+  throw new Error('Messages must be array or string');
+}
+
+function flattenMessageToText(message) {
+  if (!message) return '';
+
+  if (typeof message.content === 'string') {
+    return message.content;
+  }
+
+  if (Array.isArray(message.content)) {
+    return message.content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (typeof part?.text === 'string') return part.text;
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  if (Array.isArray(message.parts)) {
+    return message.parts
+      .map((part) => {
+        if (typeof part?.text === 'string') return part.text;
+        if (part?.inlineData) return '[Non-text attachment omitted]';
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return '';
+}
+
+function extractOpenAiText(content) {
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part?.type === 'text' && typeof part?.text === 'string') return part.text;
+        if (typeof part?.text === 'string') return part.text;
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+  }
+
+  return '';
+}
+
+async function generateTextWithGemini(model, input) {
   let contents;
 
-  // 🔹 รองรับ string prompt
-  if (typeof input === "string") {
-    contents = [
-      {
-        role: "user",
-        parts: [{ text: input }],
-      },
-    ];
-  }
-  // 🔹 รองรับ messages array
-  else if (Array.isArray(input) && input.length) {
-    contents = input.map((m) => {
-      // ถ้าเป็น OpenAI-style → แปลงเป็น Gemini
-      if (m.content) {
-        return {
-          role: m.role || "user",
-          parts: [{ text: String(m.content) }],
-        };
+  if (typeof input === 'string') {
+    contents = [{ role: 'user', parts: [{ text: input }] }];
+  } else {
+    const messages = normalizeMessages(input);
+    contents = messages.map((message) => {
+      if (message.parts) {
+        return message;
       }
 
-      // ถ้าเป็น Gemini-style อยู่แล้ว
-      if (m.parts) return m;
-
-      throw new Error("Invalid message format");
+      return {
+        role: message.role || 'user',
+        parts: [{ text: flattenMessageToText(message) }],
+      };
     });
-  } else {
-    throw new Error("Messages must be array or string");
   }
 
-  const model = createModel(options);
+  const response = await model.generateContent({ contents });
+  const text = response?.response?.text?.();
 
-  const resp = await model.generateContent({ contents });
-  const text = resp?.response?.text?.();
+  if (!text) {
+    const error = new Error('Gemini returned empty response');
+    error.code = 'GEMINI_EMPTY_RESPONSE';
+    throw error;
+  }
 
-  if (!text) throw new Error("Gemini returned empty response");
   return text.trim();
 }
 
-/**
- * Create a GenerativeModel.
- * - Supports passing a system prompt via options.system or env GEMINI_SYSTEM_PROMPT
- */
+async function generateTextWithOpenAI(openAiContext, input, options = {}) {
+  const messages = [];
 
-
-async function generateJson(prompt, options = {}) {
-  if (!prompt || typeof prompt !== 'string') {
-    throw new Error('Prompt must be a non-empty string');
+  if (options.system) {
+    messages.push({ role: 'system', content: options.system });
   }
 
-  const model = createModel({
+  for (const message of normalizeMessages(input)) {
+    const role = message?.role === 'assistant' ? 'assistant' : 'user';
+    const content = flattenMessageToText(message);
+    if (content) {
+      messages.push({ role, content });
+    }
+  }
+
+  if (!messages.some((message) => message.role === 'user')) {
+    throw new Error('No user message provided');
+  }
+
+  const completion = await openAiContext.client.chat.completions.create({
+    model: openAiContext.model,
+    messages,
+    temperature: typeof options.temperature === 'number' ? options.temperature : 0.3,
+    max_tokens: typeof options.maxOutputTokens === 'number' ? options.maxOutputTokens : 2048,
+  });
+
+  const text = extractOpenAiText(completion?.choices?.[0]?.message?.content);
+  if (!text) {
+    const error = new Error('OpenAI returned empty response');
+    error.code = 'OPENAI_EMPTY_RESPONSE';
+    throw error;
+  }
+
+  return text;
+}
+
+async function generateText(input, options = {}) {
+  const runtime = createModel(options);
+  if (runtime.provider === 'openai') {
+    return generateTextWithOpenAI(runtime, input, options);
+  }
+  return generateTextWithGemini(runtime.model, input, options);
+}
+
+async function generateJsonWithGemini(prompt, options = {}) {
+  const model = createGeminiModel({
     ...options,
     responseMimeType: options.responseMimeType || 'application/json',
   });
 
-  const req = {
-    contents: [{ role: 'user', parts: [{ text: prompt }]}],
-  };
-
-  const response = await model.generateContent(req);
+  const response = await model.generateContent({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  });
   const rawText = (response?.response?.text?.() || '').trim();
 
-  if (!rawText) throw new Error('Gemini returned an empty response');
+  if (!rawText) {
+    throw new Error('Gemini returned an empty response');
+  }
 
-  // Tolerate code fences
   const cleaned = rawText
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/```$/i, '')
@@ -138,63 +268,78 @@ async function generateJson(prompt, options = {}) {
   try {
     return JSON.parse(cleaned);
   } catch (cause) {
-  // retry 1 time with stricter instruction
-  const retryPrompt =
-    prompt +
-    "\n\nสำคัญ: ตอบ JSON ให้สมบูรณ์ ปิดวงเล็บ/ปิด quote ให้ครบ reason ห้ามเกิน 120 ตัวอักษร ห้ามขึ้นบรรทัดใหม่";
+    const retryPrompt =
+      `${prompt}\n\nReturn valid JSON only. Close all quotes, arrays, and objects.`;
 
-  const response2 = await model.generateContent({
-    contents: [{ role: "user", parts: [{ text: retryPrompt }]}],
-  });
-  const raw2 = (response2?.response?.text?.() || "").trim();
-  const cleaned2 = raw2.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
-  try {
-    return JSON.parse(cleaned2);
-  } catch {
-    const err = new Error("[generateJson] Failed to parse Gemini JSON response");
-    err.cause = cause;
-    err.raw = rawText;
-    throw err;
+    const retryResponse = await model.generateContent({
+      contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
+    });
+    const retryRaw = (retryResponse?.response?.text?.() || '').trim();
+    const retryCleaned = retryRaw
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
+    try {
+      return JSON.parse(retryCleaned);
+    } catch {
+      const error = new Error('[generateJson] Failed to parse Gemini JSON response');
+      error.cause = cause;
+      error.raw = rawText;
+      throw error;
+    }
   }
 }
+
+async function generateJsonWithOpenAI(prompt, options = {}) {
+  const openAiContext = createOpenAiClient(options);
+  const messages = [];
+
+  if (options.system) {
+    messages.push({ role: 'system', content: options.system });
+  }
+
+  messages.push({ role: 'user', content: prompt });
+
+  const completion = await openAiContext.client.chat.completions.create({
+    model: openAiContext.model,
+    messages,
+    temperature: typeof options.temperature === 'number' ? options.temperature : 0,
+    max_tokens: typeof options.maxOutputTokens === 'number' ? options.maxOutputTokens : 2048,
+    response_format: { type: 'json_object' },
+  });
+
+  const rawText = extractOpenAiText(completion?.choices?.[0]?.message?.content);
+  if (!rawText) {
+    const error = new Error('OpenAI returned empty JSON response');
+    error.code = 'OPENAI_EMPTY_RESPONSE';
+    throw error;
+  }
+
+  return JSON.parse(rawText);
+}
+
+async function generateJson(prompt, options = {}) {
+  if (!prompt || typeof prompt !== 'string') {
+    throw new Error('Prompt must be a non-empty string');
+  }
+
+  const provider = resolveProvider(options);
+  if (provider === 'openai') {
+    return generateJsonWithOpenAI(prompt, options);
+  }
+  return generateJsonWithGemini(prompt, options);
 }
 
 async function generateRawJson(prompt, options = {}) {
-  const model = createModel({
-    ...options,
-    responseMimeType: "application/json", // ✅ บังคับ JSON
-    generationConfig: {
-      temperature: 0,
-      maxOutputTokens: 2048,
-      ...(options.generationConfig || {}),
-    },
-  });
-
-  const req = { contents: [{ role: "user", parts: [{ text: prompt }]}] };
-  const resp = await model.generateContent(req);
-  const rawText = (resp?.response?.text?.() || "").trim();
-  if (!rawText) throw new Error("Gemini returned empty response");
-  return rawText;
-}
-
-
-
-function extractCandidateText(candidates) {
-  if (!Array.isArray(candidates)) return '';
-  for (const candidate of candidates) {
-    const parts = candidate?.content?.parts;
-    if (!Array.isArray(parts)) continue;
-    for (const part of parts) {
-      if (typeof part?.text === 'string' && part.text.trim()) {
-        return part.text.trim();
-      }
-    }
-  }
-  return '';
+  const payload = await generateJson(prompt, options);
+  return JSON.stringify(payload);
 }
 
 module.exports = {
+  buildGenerationConfig,
   resolveApiKey,
+  resolveProvider,
   createModel,
   generateJson,
   generateText,

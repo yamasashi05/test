@@ -366,12 +366,14 @@ const bugTrackingRoutes = require("./routes/bugtracking");
 const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
 const regisItemsRoutes = require("./routes/regisItems");
+const reportingWorkspaceRoutes = require("./routes/reportingWorkspaces");
 
 
 //ADJ
 const adjRouter = require('./routes/financialStatementAdj');
 
 app.use('/api/adj', adjRouter);
+app.use('/api/reporting', reportingWorkspaceRoutes);
 
 //AILeadreviewqueue
 const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');

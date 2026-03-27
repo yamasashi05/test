@@ -5,6 +5,7 @@ const multer = require("multer");
 const path = require("path");
 const authenticateToken = require("../middleware/authenticateToken");
 const { apiOk, apiErr } = require("../shared/types");
+const { classifySourceFile } = require("../services/sourceDocumentClassifier");
 const {
   PIPELINE_UPLOAD_DIR,
   ensureUploadDir,
@@ -97,9 +98,29 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
     const explicitCompanyId = Number(req.body.company_id || 0);
     const customerId = Number(req.body.customer_id || 0);
     const financialYear = Number(req.body.financial_year || 0);
-    const fileRole = String(req.body.file_role || "").trim();
+    let fileRole = String(req.body.file_role || "").trim();
 
     if (!file) return apiErr(res, 400, "No file uploaded", "INVALID_PARAM");
+
+    const originalName = (() => {
+      try {
+        return Buffer.from(file.originalname, "latin1").toString("utf8");
+      } catch {
+        return file.originalname;
+      }
+    })();
+
+    const classification = await classifySourceFile({
+      filePath: file.path,
+      originalName,
+      mimeType: file.mimetype,
+      explicitSourceRole: fileRole || null,
+    });
+
+    if (!fileRole && classification.compatibility_source_role) {
+      fileRole = classification.compatibility_source_role;
+    }
+
     if ((!explicitCompanyId && !customerId) || !financialYear || !fileRole) {
       return apiErr(
         res,
@@ -141,14 +162,6 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       }
     }
 
-    const originalName = (() => {
-      try {
-        return Buffer.from(file.originalname, "latin1").toString("utf8");
-      } catch {
-        return file.originalname;
-      }
-    })();
-
     const id = await registerSourceFile({
       companyId,
       financialYear,
@@ -167,6 +180,7 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       file_role: fileRole,
       original_name: originalName,
       storage_path: file.path,
+      classification,
     }, "source_file_registered");
   } catch (err) {
     console.error("POST /fs-pipeline/source-files error:", err);
@@ -178,10 +192,30 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
   try {
     const file = req.file;
     const companyId = req.body.company_id ? Number(req.body.company_id) : null;
-    const templateRole = String(req.body.template_role || "").trim();
+    let templateRole = String(req.body.template_role || "").trim();
     const templateName = String(req.body.template_name || file?.originalname || "").trim();
 
     if (!file) return apiErr(res, 400, "No template uploaded", "INVALID_PARAM");
+
+    const originalName = (() => {
+      try {
+        return Buffer.from(file.originalname, "latin1").toString("utf8");
+      } catch {
+        return file.originalname;
+      }
+    })();
+
+    const classification = await classifySourceFile({
+      filePath: file.path,
+      originalName,
+      mimeType: file.mimetype,
+      explicitSourceRole: templateRole || null,
+    });
+
+    if (!templateRole && ["cover_template_docx", "auditor_report_template_docx", "notes_template_docx"].includes(classification.compatibility_source_role || "")) {
+      templateRole = classification.compatibility_source_role;
+    }
+
     if (!templateRole || !templateName) {
       return apiErr(res, 422, "template_role and template_name are required", "VALIDATION_ERROR");
     }
@@ -197,14 +231,6 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
       }
     }
 
-    const originalName = (() => {
-      try {
-        return Buffer.from(file.originalname, "latin1").toString("utf8");
-      } catch {
-        return file.originalname;
-      }
-    })();
-
     const id = await registerDocumentTemplate({
       companyId,
       templateRole,
@@ -215,7 +241,7 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
       uploadedBy: req.user?.id || null,
     });
 
-    return apiOk(res, { id }, "template_registered");
+    return apiOk(res, { id, classification }, "template_registered");
   } catch (err) {
     console.error("POST /fs-pipeline/templates error:", err);
     return apiErr(res, 500, "Cannot register template", "DB_ERROR", err.message);

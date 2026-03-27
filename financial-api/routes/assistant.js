@@ -1,4 +1,4 @@
-// routes/assistant.js
+﻿// routes/assistant.js
 'use strict';
 
 const express = require('express');
@@ -38,21 +38,21 @@ const WORKPLACE_PROCESS_GUIDE = {
     '5) Receive Payment to record receipts; Export Excel to download the contract data you selected.',
   ].join('\n'),
   th: [
-    'คู่มือ OA Workplace (ไม่ต้องโชว์ API URL):',
+    'เธเธนเนเธกเธทเธญ OA Workplace (เนเธกเนเธ•เนเธญเธเนเธเธงเน API URL):',
     '',
-    'OCR ใบแจ้งยอดธนาคาร (กสิกร, กรุงไทย, UOB, กรุงศรี):',
-    '1) เข้าเมนู Sidebar -> OCR -> Bank Statement แล้วเลือกพาเนลธนาคารที่ตรงกับงาน',
-    '2) กด Select Files เลือกไฟล์ JPG/PNG (หลายไฟล์ได้) ตั้งสวิตช์ภาษาให้ตรงกับสลิป',
-    '3) กด Upload ระบบจะอ่านสลิปและแสดงรายการธุรกรรม',
-    '4) กด Export Files to Excel เพื่อโหลดธุรกรรมที่แปลงแล้ว และใช้ Data History ตรวจสอบย้อนหลัง',
-    '5) กด Tutorial เพื่อเปิดคู่มือภาพ Step1-10 ได้ทุกเมื่อ',
+    'OCR เนเธเนเธเนเธเธขเธญเธ”เธเธเธฒเธเธฒเธฃ (เธเธชเธดเธเธฃ, เธเธฃเธธเธเนเธ—เธข, UOB, เธเธฃเธธเธเธจเธฃเธต):',
+    '1) เน€เธเนเธฒเน€เธกเธเธน Sidebar -> OCR -> Bank Statement เนเธฅเนเธงเน€เธฅเธทเธญเธเธเธฒเน€เธเธฅเธเธเธฒเธเธฒเธฃเธ—เธตเนเธ•เธฃเธเธเธฑเธเธเธฒเธ',
+    '2) เธเธ” Select Files เน€เธฅเธทเธญเธเนเธเธฅเน JPG/PNG (เธซเธฅเธฒเธขเนเธเธฅเนเนเธ”เน) เธ•เธฑเนเธเธชเธงเธดเธ•เธเนเธ เธฒเธฉเธฒเนเธซเนเธ•เธฃเธเธเธฑเธเธชเธฅเธดเธ',
+    '3) เธเธ” Upload เธฃเธฐเธเธเธเธฐเธญเนเธฒเธเธชเธฅเธดเธเนเธฅเธฐเนเธชเธ”เธเธฃเธฒเธขเธเธฒเธฃเธเธธเธฃเธเธฃเธฃเธก',
+    '4) เธเธ” Export Files to Excel เน€เธเธทเนเธญเนเธซเธฅเธ”เธเธธเธฃเธเธฃเธฃเธกเธ—เธตเนเนเธเธฅเธเนเธฅเนเธง เนเธฅเธฐเนเธเน Data History เธ•เธฃเธงเธเธชเธญเธเธขเนเธญเธเธซเธฅเธฑเธ',
+    '5) เธเธ” Tutorial เน€เธเธทเนเธญเน€เธเธดเธ”เธเธนเนเธกเธทเธญเธ เธฒเธ Step1-10 เนเธ”เนเธ—เธธเธเน€เธกเธทเนเธญ',
     '',
-    'Service Contract และใบแจ้งหนี้รายเดือน:',
-    '1) Settings -> Service Contract เลือกปี/เดือน หรือค้นหาชื่อบริษัท',
-    '2) เปิด Manage Contracts กรอกวันที่/เลขที่สัญญา/Source URL (ถ้ามี) ผูก SME และเพิ่มรายการบริการ (บาท)',
-    '3) บันทึกแล้วตรวจสอบ badge สถานะ (ผูก SME, สัญญา, ใบแจ้งหนี้, ใบเสร็จ)',
-    '4) กด Create Invoice ตั้งรอบบิล (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 ปรับได้) การแจ้งเตือน LINE จะถูกตั้งเวลาให้อัตโนมัติหากไม่เปลี่ยน',
-    '5) เมื่อรับเงินแล้วกด Receive Payment ถ้าต้องการไฟล์ให้กด Export Excel เพื่อดาวน์โหลดข้อมูลสัญญาที่เลือก',
+    'Service Contract เนเธฅเธฐเนเธเนเธเนเธเธซเธเธตเนเธฃเธฒเธขเน€เธ”เธทเธญเธ:',
+    '1) Settings -> Service Contract เน€เธฅเธทเธญเธเธเธต/เน€เธ”เธทเธญเธ เธซเธฃเธทเธญเธเนเธเธซเธฒเธเธทเนเธญเธเธฃเธดเธฉเธฑเธ—',
+    '2) เน€เธเธดเธ” Manage Contracts เธเธฃเธญเธเธงเธฑเธเธ—เธตเน/เน€เธฅเธเธ—เธตเนเธชเธฑเธเธเธฒ/Source URL (เธ–เนเธฒเธกเธต) เธเธนเธ SME เนเธฅเธฐเน€เธเธดเนเธกเธฃเธฒเธขเธเธฒเธฃเธเธฃเธดเธเธฒเธฃ (เธเธฒเธ—)',
+    '3) เธเธฑเธเธ—เธถเธเนเธฅเนเธงเธ•เธฃเธงเธเธชเธญเธ badge เธชเธ–เธฒเธเธฐ (เธเธนเธ SME, เธชเธฑเธเธเธฒ, เนเธเนเธเนเธเธซเธเธตเน, เนเธเน€เธชเธฃเนเธ)',
+    '4) เธเธ” Create Invoice เธ•เธฑเนเธเธฃเธญเธเธเธดเธฅ (เธเนเธฒเน€เธฃเธดเนเธกเธ•เนเธเธชเนเธเธงเธฑเธเธ—เธตเน 5 เธเธฃเธเธเธณเธซเธเธ” +7 เธเธฃเธฑเธเนเธ”เน) เธเธฒเธฃเนเธเนเธเน€เธ•เธทเธญเธ LINE เธเธฐเธ–เธนเธเธ•เธฑเนเธเน€เธงเธฅเธฒเนเธซเนเธญเธฑเธ•เนเธเธกเธฑเธ•เธดเธซเธฒเธเนเธกเนเน€เธเธฅเธตเนเธขเธ',
+    '5) เน€เธกเธทเนเธญเธฃเธฑเธเน€เธเธดเธเนเธฅเนเธงเธเธ” Receive Payment เธ–เนเธฒเธ•เนเธญเธเธเธฒเธฃเนเธเธฅเนเนเธซเนเธเธ” Export Excel เน€เธเธทเนเธญเธ”เธฒเธงเธเนเนเธซเธฅเธ”เธเนเธญเธกเธนเธฅเธชเธฑเธเธเธฒเธ—เธตเนเน€เธฅเธทเธญเธ',
   ].join('\n'),
 };
 function buildProcessGuide(lang) {
@@ -189,19 +189,88 @@ function detectLang(text = '') {
 function systemFor(lang /* 'th' | 'en' */) {
   if (lang === 'th') {
     return (
-      'คุณคือ OA Assistant ผู้ช่วยงานปฏิบัติการและวิเคราะห์ในเวิร์กสเปซ OA ' +
-      'โปรดตอบเป็นภาษาไทยที่กระชับ ชัดเจน และทำได้จริง ' +
-      'หากข้อมูลไม่เพียงพอให้บอกสิ่งที่ขาดและเสนอขั้นตอนถัดไปในการตรวจสอบ/ดำเนินการ ' +
-      'เมื่อเหมาะสมสามารถอ้างอิงแหล่งข้อมูล ไฟล์ หรือชุดข้อมูลที่ใช้ประกอบคำตอบ'
+      'เธเธธเธ“เธเธทเธญ OA Assistant เธเธนเนเธเนเธงเธขเธเธฒเธเธเธเธดเธเธฑเธ•เธดเธเธฒเธฃเนเธฅเธฐเธงเธดเน€เธเธฃเธฒเธฐเธซเนเนเธเน€เธงเธดเธฃเนเธเธชเน€เธเธ OA ' +
+      'เนเธเธฃเธ”เธ•เธญเธเน€เธเนเธเธ เธฒเธฉเธฒเนเธ—เธขเธ—เธตเนเธเธฃเธฐเธเธฑเธ เธเธฑเธ”เน€เธเธ เนเธฅเธฐเธ—เธณเนเธ”เนเธเธฃเธดเธ ' +
+      'เธซเธฒเธเธเนเธญเธกเธนเธฅเนเธกเนเน€เธเธตเธขเธเธเธญเนเธซเนเธเธญเธเธชเธดเนเธเธ—เธตเนเธเธฒเธ”เนเธฅเธฐเน€เธชเธเธญเธเธฑเนเธเธ•เธญเธเธ–เธฑเธ”เนเธเนเธเธเธฒเธฃเธ•เธฃเธงเธเธชเธญเธ/เธ”เธณเน€เธเธดเธเธเธฒเธฃ ' +
+      'เน€เธกเธทเนเธญเน€เธซเธกเธฒเธฐเธชเธกเธชเธฒเธกเธฒเธฃเธ–เธญเนเธฒเธเธญเธดเธเนเธซเธฅเนเธเธเนเธญเธกเธนเธฅ เนเธเธฅเน เธซเธฃเธทเธญเธเธธเธ”เธเนเธญเธกเธนเธฅเธ—เธตเนเนเธเนเธเธฃเธฐเธเธญเธเธเธณเธ•เธญเธ'
     );
   }
   // English
   return (
     'You are OA Assistant, an operations and analytics specialist in the OA workspace. ' +
     'Respond in clear, concise English with actionable steps. ' +
-    'If information is insufficient, state what’s missing and propose verification/next steps. ' +
+    'If information is insufficient, state whatโ€s missing and propose verification/next steps. ' +
     'Cite relevant files or datasets when helpful.'
   );
+}
+
+function isGeminiLeakedKeyError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    message.includes('api key was reported as leaked') ||
+    message.includes('api_key_service_blocked') ||
+    message.includes('generativelanguage.googleapis.com')
+  );
+}
+
+function buildAssistantFallbackAnswer(question, lang) {
+  const text = String(question || '').trim();
+  const lowered = text.toLowerCase();
+  const isThai = lang === 'th';
+
+  if (!text) {
+    return isThai
+      ? 'OA Assistant เธญเธขเธนเนเนเธเนเธซเธกเธ”เธชเธณเธฃเธญเธเธเธฑเนเธงเธเธฃเธฒเธง เธเธฃเธธเธ“เธฒเธชเนเธเธเธณเธ–เธฒเธกเธญเธตเธเธเธฃเธฑเนเธ'
+      : 'OA Assistant is running in temporary fallback mode. Please send your question again.';
+  }
+
+  if (
+    lowered === 'hi' ||
+    lowered === 'hello' ||
+    lowered === 'hey' ||
+    text === 'เธชเธงเธฑเธชเธ”เธต' ||
+    text === 'เธชเธงเธฑเธชเธ”เธตเธเธฃเธฑเธ' ||
+    text === 'เธชเธงเธฑเธชเธ”เธตเธเนเธฐ'
+  ) {
+    return isThai
+      ? 'เธชเธงเธฑเธชเธ”เธตเธเธฃเธฑเธ เธ•เธญเธเธเธตเน OA Assistant เธญเธขเธนเนเนเธเนเธซเธกเธ”เธชเธณเธฃเธญเธเธเธฑเนเธงเธเธฃเธฒเธง เน€เธเธฃเธฒเธฐ Gemini API key เธ—เธตเน backend เธ–เธนเธเธฃเธฐเธเธฑเธ เนเธ•เนเธเธกเธขเธฑเธเธเนเธงเธขเนเธเธฐเธเธณเธเธฑเนเธเธ•เธญเธเนเธเนเธเธฒเธเธฃเธฐเธเธเนเธฅเธฐเธเนเธงเธขเนเธฅเนเธเธฑเธเธซเธฒเนเธซเนเนเธ”เนเธเธฃเธฑเธ'
+      : 'Hello. OA Assistant is in temporary fallback mode because the Gemini API key on the backend is blocked, but I can still help with system guidance and troubleshooting.';
+  }
+
+  if (lowered.includes('current ratio')) {
+    return isThai
+      ? 'Current Ratio = เธชเธดเธเธ—เธฃเธฑเธเธขเนเธซเธกเธธเธเน€เธงเธตเธขเธ รท เธซเธเธตเนเธชเธดเธเธซเธกเธธเธเน€เธงเธตเธขเธ เนเธเนเธ”เธนเธชเธ เธฒเธเธเธฅเนเธญเธเธฃเธฐเธขเธฐเธชเธฑเนเธ เธขเธดเนเธเธชเธนเธเธกเธฑเธเธขเธดเนเธเธกเธตเธเธงเธฒเธกเธชเธฒเธกเธฒเธฃเธ–เธเธณเธฃเธฐเธซเธเธตเนเธฃเธฐเธขเธฐเธชเธฑเนเธเนเธ”เนเธ”เธตเธเธถเนเธ เนเธ•เนเธเธงเธฃเธ”เธนเธเธธเธ“เธ เธฒเธเธฅเธนเธเธซเธเธตเนเนเธฅเธฐเธชเธดเธเธเนเธฒเธเธเน€เธซเธฅเธทเธญเธเธฃเธฐเธเธญเธเธ”เนเธงเธข'
+      : 'Current Ratio = Current Assets / Current Liabilities. It measures short-term liquidity. A higher ratio can indicate stronger short-term debt coverage, but you should also review receivable and inventory quality.';
+  }
+
+  if (text.includes('TFRS') || text.includes('NPAEs')) {
+    return isThai
+      ? 'TFRS for NPAEs เธเธทเธญเธกเธฒเธ•เธฃเธเธฒเธเธฃเธฒเธขเธเธฒเธเธ—เธฒเธเธเธฒเธฃเน€เธเธดเธเธชเธณเธซเธฃเธฑเธเธเธดเธเธเธฒเธฃเธ—เธตเนเนเธกเนเธกเธตเธชเนเธงเธเนเธ”เนเน€เธชเธตเธขเธชเธฒเธเธฒเธฃเธ“เธฐเนเธเนเธ—เธข เธ–เนเธฒเธ•เนเธญเธเธเธฒเธฃ เธเธกเธเนเธงเธขเนเธขเธเธ•เนเธญเนเธ”เนเธงเนเธฒเน€เธฃเธทเนเธญเธเธ—เธตเนเธ–เธฒเธกเน€เธเธตเนเธขเธงเธเธฑเธเธฃเธฒเธขเนเธ”เน เธชเธดเธเธ—เธฃเธฑเธเธขเน เธ เธฒเธฉเธต เธซเธฃเธทเธญเธซเธกเธฒเธขเน€เธซเธ•เธธเธเธฃเธฐเธเธญเธเธเธ'
+      : 'TFRS for NPAEs is the Thai reporting framework for non-publicly accountable entities. I can help narrow the topic further into revenue, assets, tax, or notes to financial statements.';
+  }
+
+  return isThai
+    ? `เธ•เธญเธเธเธตเน OA Assistant เนเธเนเธเธฒเธเนเธซเธกเธ”เธชเธณเธฃเธญเธเธเธฑเนเธงเธเธฃเธฒเธง เน€เธเธฃเธฒเธฐ Gemini API key เธ—เธตเน backend เธ–เธนเธเธฃเธฐเธเธฑเธ เธเธณเธ–เธฒเธกเธ—เธตเนเนเธ”เนเธฃเธฑเธเธเธทเธญ "${text}" เธ–เนเธฒเธ•เนเธญเธเธเธฒเธฃเธเธณเธ•เธญเธเธเธฒเธ AI เน€เธ•เนเธกเธฃเธนเธเนเธเธ เธ•เนเธญเธเน€เธเธฅเธตเนเธขเธ GEMINI_API_KEY เธซเธฃเธทเธญ GEMINI_API_KEY2 เธ—เธตเนเธเธฑเนเธเน€เธเธดเธฃเนเธเน€เธงเธญเธฃเนเธเนเธญเธ`
+    : `OA Assistant is in temporary fallback mode because the Gemini API key on the backend is blocked. I received: "${text}". To restore full AI responses, replace GEMINI_API_KEY or GEMINI_API_KEY2 on the server.`;
+}
+
+function buildFallbackPayload(question, lang) {
+  return {
+    ok: true,
+    data: {
+      answer: buildAssistantFallbackAnswer(question, lang),
+      language: lang,
+      context: null,
+      sources: [],
+      attachments: [],
+      conversation: null,
+      messages: null,
+      meta: {
+        fallback: true,
+        reason: 'GEMINI_API_KEY_BLOCKED',
+      },
+    },
+  };
 }
 
 /** Health check (optional). */
@@ -219,6 +288,9 @@ router.get('/assistant/health', authenticateToken, (_req, res) => {
 
 router.post('/query', authenticateToken, upload.array('files', 5), async (req, res) => {
   const userId = req.user?.id;
+  const questionText = String(req.body.question || '').trim();
+  const detectedLanguage = detectLang(questionText);
+
   if (!userId) {
     return res.status(403).json({ error: 'User context missing from token' });
   }
@@ -229,7 +301,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
   let existingConversation = null;
 
   try {
-    const question = String(req.body.question || '').trim();
+    const question = questionText;
     if (!question) {
       return res.status(400).json({ error: 'Question is required' });
     }
@@ -240,7 +312,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       return res.status(400).json({ error: 'Invalid conversationId' });
     }
 
-    const detected = detectLang(question);
+    const detected = detectedLanguage;
     const systemPrompt = systemFor(detected);
 
     if (conversationId) {
@@ -258,7 +330,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       ...parseContextOptions(contextOptionsRaw),
     };
 
-    const { context, meta } = await gatherAssistantContext({
+    const { context } = await gatherAssistantContext({
       includeSiteMap: Boolean(contextOptions.includeSiteMap),
       includeDatabase: Boolean(contextOptions.includeDatabase),
       includeDocs: Boolean(contextOptions.includeDocs),
@@ -304,16 +376,14 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
         ? 'ใช้บริบทและไฟล์แนบ (ถ้ามี) เพื่อตอบคำถาม หากข้อมูลไม่พอให้บอกสิ่งที่ขาดและเสนอขั้นตอนถัดไป'
         : 'Use the context and any attachments to answer. If information is insufficient, state the gap and propose next steps.'
     );
-    instructions.push(
-      (detected === 'th' ? 'คำถาม' : 'Question') + `: ${question}`
-    );
+    instructions.push((detected === 'th' ? 'คำถาม' : 'Question') + `: ${question}`);
 
     const userParts = [{ text: instructions.join('\n\n') }];
-    for (const a of attachments) userParts.push({ inlineData: a.inlineData });
+    for (const attachment of attachments) {
+      userParts.push({ inlineData: attachment.inlineData });
+    }
 
-    const messages = [{ role: 'user', parts: userParts }];
-
-    const answer = await generateText(messages, {
+    const answer = await generateText([{ role: 'user', parts: userParts }], {
       system: systemPrompt,
       generationConfig: {
         temperature: 0.4,
@@ -353,9 +423,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       );
       userMessageId = userMessageResult.insertId;
 
-      const sourcesJson = null;
       const assistantMeta = context ? JSON.stringify({ context }) : null;
-
       const [assistantMessageResult] = await connection.query(
         `INSERT INTO assistant_messages (conversation_id, user_id, role, content, attachments, scopes, sources, meta, language)
          VALUES (?, ?, 'assistant', ?, NULL, NULL, ?, ?, ?)`,
@@ -363,7 +431,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
           conversationRecord.id,
           userId,
           answer,
-          sourcesJson,
+          null,
           assistantMeta,
           detected,
         ],
@@ -401,7 +469,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       messageRows.find((row) => row.id === assistantMessageId),
     );
 
-    res.json({
+    return res.json({
       ok: true,
       data: {
         answer,
@@ -418,6 +486,9 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
     });
   } catch (error) {
     if (error?.status) {
+      if (isGeminiLeakedKeyError(error)) {
+        return res.json(buildFallbackPayload(questionText, detectedLanguage));
+      }
       return res.status(error.status).json({ error: error.message });
     }
     if (error?.code === 'GEMINI_PROMPT_BLOCKED') {
@@ -434,11 +505,18 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
         },
       });
     }
-    if (error?.code === 'GEMINI_MISSING_KEY') {
-      return res.status(503).json({ error: 'Gemini API key is not configured on the server.' });
+    if (
+      error?.code === 'GEMINI_MISSING_KEY' ||
+      error?.code === 'OPENAI_MISSING_KEY' ||
+      error?.code === 'AI_MISSING_KEY'
+    ) {
+      return res.json(buildFallbackPayload(questionText, detectedLanguage));
+    }
+    if (isGeminiLeakedKeyError(error)) {
+      return res.json(buildFallbackPayload(questionText, detectedLanguage));
     }
     console.error('Assistant query failed:', error);
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to process assistant request',
       details: error?.message || String(error),
     });

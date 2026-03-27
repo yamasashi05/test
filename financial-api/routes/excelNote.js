@@ -99,6 +99,42 @@ function resolveGroupCodeFromAccountCode(accountCode = "") {
   return null;
 }
 
+function normalizeTextValue(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  if (["null", "undefined", "-", "n/a", "na"].includes(text.toLowerCase())) return "";
+  return text;
+}
+
+function isTotalLikeRow(row) {
+  const text = [
+    row?.["Account name"],
+    row?.["account_name"],
+    row?.["Group Name"],
+    row?.["group_name"],
+  ]
+    .map((value) => normalizeTextValue(value))
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  return [
+    "รวมทั้งสิ้น",
+    "รวม",
+    "grand total",
+    "total",
+    "subtotal",
+  ].some((keyword) => text.includes(keyword));
+}
+
+function buildAccountJoinKey(row) {
+  const accountCode = normalizeTextValue(row?.["Account code"] || row?.["account_code"]);
+  if (accountCode) return `code:${accountCode}`;
+  const accountName = normalizeTextValue(row?.["Account name"] || row?.["account_name"]);
+  if (accountName) return `name:${accountName.toLowerCase()}`;
+  return "";
+}
+
 async function fetchAccountGroupsMap() {
   const [rows] = await db.query(
     `SELECT group_code, group_name, category
@@ -109,44 +145,99 @@ async function fetchAccountGroupsMap() {
 
 async function fetchAccountLevelRows(fileId) {
   const [candidateSheets] = await db.query(
-    `SELECT s.id
+    `SELECT
+        s.id,
+        s.sheet_name,
+        s.sheet_index,
+        SUM(CASE WHEN r.row_data LIKE '%"Account code"%' OR r.row_data LIKE '%"account_code"%' THEN 1 ELSE 0 END) AS has_account_code,
+        SUM(CASE WHEN r.row_data LIKE '%"Group"%' OR r.row_data LIKE '%"group_code"%' THEN 1 ELSE 0 END) AS has_grouping,
+        SUM(CASE WHEN r.row_data LIKE '%"PY(Final)"%' OR r.row_data LIKE '%"PY"%' OR r.row_data LIKE '%"YP1"%' OR r.row_data LIKE '%"Previous balance"%' THEN 1 ELSE 0 END) AS has_previous,
+        SUM(CASE WHEN r.row_data LIKE '%"Current balance"%' OR r.row_data LIKE '%"Current Balance"%' THEN 1 ELSE 0 END) AS has_current_balance
      FROM excel_sheets s
      JOIN excel_rows r ON r.sheet_id = s.id
      WHERE s.file_id = ?
-       AND (
-         r.row_data LIKE '%"Account code"%'
-         OR r.row_data LIKE '%"account_code"%'
-       )
-     GROUP BY s.id
-     ORDER BY s.sheet_index ASC
-     LIMIT 1`,
+     GROUP BY s.id, s.sheet_name, s.sheet_index
+     HAVING has_account_code > 0
+     ORDER BY
+       CASE
+         WHEN LOWER(COALESCE(s.sheet_name, '')) = 'lead' THEN 0
+         WHEN LOWER(COALESCE(s.sheet_name, '')) LIKE '%lead%' THEN 1
+         WHEN LOWER(COALESCE(s.sheet_name, '')) = 'input' THEN 2
+         ELSE 3
+       END ASC,
+       has_grouping DESC,
+       has_previous DESC,
+       has_current_balance DESC,
+       s.sheet_index ASC`,
     [fileId]
   );
 
   if (!candidateSheets.length) return [];
 
-  const [rows] = await db.query(
-    `SELECT row_data
-     FROM excel_rows
-     WHERE sheet_id = ?
-     ORDER BY row_index ASC`,
-    [candidateSheets[0].id]
-  );
+  const leadLikeSheet =
+    candidateSheets.find((sheet) => Number(sheet.has_grouping || 0) > 0 || Number(sheet.has_previous || 0) > 0) ||
+    null;
+  const inputLikeSheet =
+    candidateSheets.find((sheet) => Number(sheet.has_current_balance || 0) > 0) ||
+    null;
 
-  return (rows || []).map((row) => parseRowData(row.row_data)).filter(Boolean);
+  const fetchSheetRows = async (sheetId) => {
+    if (!sheetId) return [];
+    const [rows] = await db.query(
+      `SELECT row_data
+       FROM excel_rows
+       WHERE sheet_id = ?
+       ORDER BY row_index ASC`,
+      [sheetId]
+    );
+    return (rows || []).map((row) => parseRowData(row.row_data)).filter(Boolean);
+  };
+
+  const [leadRows, inputRows] = await Promise.all([
+    fetchSheetRows(leadLikeSheet?.id || null),
+    fetchSheetRows(inputLikeSheet?.id || null),
+  ]);
+
+  if (!leadRows.length) return inputRows;
+
+  const inputByKey = new Map();
+  inputRows.forEach((row) => {
+    const key = buildAccountJoinKey(row);
+    if (key && !inputByKey.has(key)) inputByKey.set(key, row);
+  });
+
+  return leadRows.map((row) => {
+    const inputRow = inputByKey.get(buildAccountJoinKey(row));
+    if (!inputRow) return row;
+
+    return {
+      ...inputRow,
+      ...row,
+      "Current balance":
+        row["Current balance"] ??
+        row["Current Balance"] ??
+        inputRow["Current balance"] ??
+        inputRow["Current Balance"] ??
+        inputRow["balance"] ??
+        inputRow["amount"] ??
+        0,
+      "Account code": normalizeTextValue(row["Account code"] || inputRow["Account code"]),
+      "Account name": normalizeTextValue(row["Account name"] || inputRow["Account name"]),
+    };
+  });
 }
 
 function getRowGroupCode(row) {
-  return String(
+  return normalizeTextValue(
     row["Group"] ||
     row["group"] ||
     row["group_code"] ||
     resolveGroupCodeFromAccountCode(row["Account code"] || row["account_code"] || "")
-  ).trim();
+  );
 }
 
 function getRowGroupName(row, fallbackCode) {
-  return String(
+  return normalizeTextValue(
     row["Group Name"] ||
     row["group_name"] ||
     row["Account name"] ||
@@ -189,6 +280,7 @@ async function buildNotesSummary(fileId) {
   const grouped = new Map();
 
   for (const row of accountRows) {
+    if (isTotalLikeRow(row)) continue;
     const groupCode = getRowGroupCode(row);
     if (!groupCode) continue;
 
@@ -248,6 +340,7 @@ async function buildGroupDetail(fileId, groupCode) {
   const detailMap = new Map();
 
   for (const row of accountRows) {
+    if (isTotalLikeRow(row)) continue;
     const rowGroupCode = getRowGroupCode(row);
     if (rowGroupCode !== groupCode) continue;
 

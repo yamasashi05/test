@@ -4461,42 +4461,120 @@ function SettingsPage() {
 // ══════════════════════════════════════════════════════════════
 // AI CHAT PANEL
 // ══════════════════════════════════════════════════════════════
+const AI_CHAT_WELCOME_MESSAGE =
+  "สวัสดีครับ! ผมคือ OA Assistant พร้อมช่วยวิเคราะห์งบการเงิน ตอบคำถาม TFRS/GAAP และให้คำแนะนำด้านบัญชีไทยครับ 😊";
+
+function normalizeAssistantErrorMessage(message) {
+  const raw = String(message || "").trim();
+  const lowered = raw.toLowerCase();
+
+  if (!raw) {
+    return "เกิดข้อผิดพลาด กรุณาลองใหม่";
+  }
+
+  if (
+    lowered.includes("api key was reported as leaked") ||
+    lowered.includes("gemini_api_key_blocked") ||
+    lowered.includes("generativelanguage.googleapis.com")
+  ) {
+    return "OA Assistant ใช้งานไม่ได้ชั่วคราว เพราะ Gemini API key ที่ backend ถูกระงับ";
+  }
+
+  if (lowered.includes("failed to fetch")) {
+    return "ไม่สามารถเชื่อมต่อบริการผู้ช่วยได้ในขณะนี้";
+  }
+
+  return raw;
+}
+
 function AIChatPanel({ open, setOpen }) {
-  const [msgs, setMsgs] = useState([
-    { from: "bot", text: "สวัสดีครับ! ผมคือ OA Assistant พร้อมช่วยวิเคราะห์งบการเงิน ตอบคำถาม TFRS/GAAP และให้คำแนะนำด้านบัญชีไทยครับ 😊" }
-  ]);
+  const [msgs, setMsgs] = useState([{ from: "bot", text: AI_CHAT_WELCOME_MESSAGE }]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef();
+  const [history, setHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [conversationId, setConversationId] = useState(null);
+  const bottomRef = useRef(null);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs]);
 
-  const send = useCallback(async () => {
-    if (!input.trim() || loading) return;
-    const msg = input.trim();
+  const send = useCallback(async (presetMessage = "") => {
+    const msg = String(presetMessage || input).trim();
+    if (!msg || loading) return;
+
     setInput("");
     setMsgs((m) => [...m, { from: "user", text: msg }]);
     setLoading(true);
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/assistant/query`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 1000,
-          system: "คุณเป็นผู้ช่วย AI ชื่อ OA Assistant สำหรับระบบ Office Accounting ตอบภาษาไทย กระชับ ชัดเจน เชี่ยวชาญ TFRS NPAEs การบัญชีไทย งบการเงิน",
-          messages: [{ role: "user", content: msg }],
+          question: msg,
+          conversationId,
+          scopes: {
+            includeSiteMap: false,
+            includeDatabase: false,
+            includeDocs: false,
+            includeProcessGuide: false,
+          },
         }),
       });
-      const data = await res.json();
-      setMsgs((m) => [...m, { from: "bot", text: data.content?.find((c) => c.type === "text")?.text || "ขออภัย ไม่สามารถตอบได้" }]);
-    } catch {
-      setMsgs((m) => [...m, { from: "bot", text: "❌ เกิดข้อผิดพลาด กรุณาลองใหม่" }]);
-    }
-    setLoading(false);
-  }, [input, loading]);
 
-  const quickQ = ["วิเคราะห์สภาพคล่อง", "Current Ratio คืออะไร", "อัตรากำไรขั้นต้น", "TFRS NPAEs"];
+      if (!res.ok) {
+        let errorMessage = "ขออภัย ไม่สามารถตอบได้";
+        try {
+          const errorData = await res.json();
+          errorMessage = errorData?.error || errorData?.message || errorMessage;
+        } catch (_error) {
+          // ignore JSON parse failure for non-JSON error bodies
+        }
+        throw new Error(errorMessage);
+      }
+
+      const data = await res.json();
+      const botText = data?.data?.answer || "ขออภัย ไม่สามารถตอบได้";
+      const nextConversationId = data?.data?.conversation?.id || null;
+
+      setMsgs((m) => [...m, { from: "bot", text: botText }]);
+      setHistory((h) => [...h, { question: msg, answer: botText, timestamp: new Date().toISOString() }]);
+      if (nextConversationId) {
+        setConversationId(nextConversationId);
+      }
+    } catch (error) {
+      const errorText = normalizeAssistantErrorMessage(error?.message || "เกิดข้อผิดพลาด กรุณาลองใหม่");
+      setMsgs((m) => [...m, { from: "bot", text: `❌ ${errorText}` }]);
+    } finally {
+      setLoading(false);
+    }
+  }, [conversationId, input, loading]);
+
+  const quickQ = ["วิเคราะห์สภาพคล่อง", "Current Ratio คืออะไร", "อัตรากำไรขั้นต้น", "TFRS NPAEs", "วิเคราะห์กระแสเงินสด", "วิธีบัญชีหุ้นลงทุน"];
+
+  const toggleHistory = () => setShowHistory((prev) => !prev);
+
+  const getSummary = () => {
+    if (!history.length) return "ไม่มีประวัติการสนทนา";
+
+    const recent = history.slice(-5);
+    return recent
+      .map((h, i) => `${i + 1}. ${h.question}\n  ตอบ: ${h.answer.substring(0, 30)}...`)
+      .join("\n\n");
+  };
+
+  const resetChat = () => {
+    setMsgs([{ from: "bot", text: AI_CHAT_WELCOME_MESSAGE }]);
+    setInput("");
+    setHistory([]);
+    setShowHistory(false);
+    setConversationId(null);
+  };
 
   return (
     <>
@@ -4509,7 +4587,7 @@ function AIChatPanel({ open, setOpen }) {
         }}>🤖</button>
       )}
       {open && (
-        <div style={{ position: "fixed", bottom: 28, right: 28, width: 360, height: 530, background: T.surface, borderRadius: T.rXl, boxShadow: T.shadowLg, display: "flex", flexDirection: "column", zIndex: 1000, overflow: "hidden", border: `1px solid ${T.border}` }}>
+        <div style={{ position: "fixed", bottom: 28, right: 28, width: 400, height: 600, background: T.surface, borderRadius: T.rXl, boxShadow: T.shadowLg, display: "flex", flexDirection: "column", zIndex: 1000, overflow: "hidden", border: `1px solid ${T.border}` }}>
           <div style={{ background: `linear-gradient(135deg,${T.navy},${T.navyLight})`, padding: "13px 18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ width: 32, height: 32, background: T.goldLight, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🤖</div>
@@ -4518,45 +4596,85 @@ function AIChatPanel({ open, setOpen }) {
                 <div style={{ color: T.gold, fontSize: 10, fontWeight: 600 }}>AI Financial Expert</div>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 30, height: 30, borderRadius: "50%", cursor: "pointer" }}>✕</button>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button onClick={toggleHistory} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 30, height: 30, borderRadius: "50%", cursor: "pointer", fontSize: 14 }} title="ประวัติ">
+                {showHistory ? "🗂️" : "📋"}
+              </button>
+              <button onClick={resetChat} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 30, height: 30, borderRadius: "50%", cursor: "pointer", fontSize: 14 }} title="เริ่มใหม่">🔄</button>
+              <button onClick={() => setOpen(false)} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "#fff", width: 30, height: 30, borderRadius: "50%", cursor: "pointer" }}>✕</button>
+            </div>
           </div>
 
-          <div style={{ padding: "8px 12px", background: T.bg, display: "flex", gap: 6, flexWrap: "wrap", borderBottom: `1px solid ${T.border}` }}>
-            {quickQ.map((q) => (
-              <button key={q} onClick={() => { setInput(q); setTimeout(() => send(), 10); }}
-                style={{ padding: "3px 10px", borderRadius: 20, border: `1px solid ${T.border}`, fontSize: 11, background: "#fff", cursor: "pointer", color: T.blue, fontFamily: T.font, fontWeight: 600 }}>{q}</button>
-            ))}
-          </div>
-
-          <div style={{ flex: 1, overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
-            {msgs.map((m, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: m.from === "user" ? "flex-end" : "flex-start" }}>
-                <div style={{
-                  maxWidth: "82%", padding: "9px 13px",
-                  borderRadius: m.from === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                  background: m.from === "user" ? T.blue : T.bg,
-                  color: m.from === "user" ? "#fff" : T.text, fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap",
-                }}>{m.text}</div>
+          {!showHistory ? (
+            <>
+              <div style={{ padding: "8px 12px", background: T.bg, display: "flex", gap: 6, flexWrap: "wrap", borderBottom: `1px solid ${T.border}` }}>
+                {quickQ.map((q) => (
+                  <button key={q} onClick={() => send(q)}
+                    style={{ padding: "3px 10px", borderRadius: 20, border: `1px solid ${T.border}`, fontSize: 11, background: "#fff", cursor: "pointer", color: T.blue, fontFamily: T.font, fontWeight: 600 }}>{q}</button>
+                ))}
               </div>
-            ))}
-            {loading && (
-              <div style={{ display: "flex" }}>
-                <div style={{ background: T.bg, borderRadius: "16px 16px 16px 4px", padding: "10px 16px", display: "flex", gap: 4 }}>
-                  {[0, 1, 2].map((i) => <div key={i} style={{ width: 7, height: 7, background: T.textMuted, borderRadius: "50%", animation: `bounce 1.2s ${i * 0.2}s infinite` }} />)}
-                </div>
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
 
-          <div style={{ padding: "10px 12px", borderTop: `1px solid ${T.border}`, display: "flex", gap: 8 }}>
-            <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
-              placeholder="พิมพ์คำถาม..." style={{ flex: 1, border: `1.5px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none" }}
-              onFocus={(e) => e.target.style.border = `1.5px solid ${T.blue}`}
-              onBlur={(e) => e.target.style.border = `1.5px solid ${T.border}`}
-            />
-            <button onClick={send} disabled={loading} style={{ width: 36, height: 36, background: T.blue, border: "none", borderRadius: 8, cursor: "pointer", color: "#fff", fontSize: 16 }}>➤</button>
-          </div>
+              <div style={{ flex: 1, overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                {msgs.map((m, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: m.from === "user" ? "flex-end" : "flex-start" }}>
+                    <div style={{
+                      maxWidth: "82%", padding: "9px 13px",
+                      borderRadius: m.from === "user" ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
+                      background: m.from === "user" ? T.blue : T.bg,
+                      color: m.from === "user" ? "#fff" : T.text, fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap",
+                    }}>{m.text}</div>
+                  </div>
+                ))}
+                {loading && (
+                  <div style={{ display: "flex" }}>
+                    <div style={{ background: T.bg, borderRadius: "16px 16px 16px 4px", padding: "10px 16px", display: "flex", gap: 4 }}>
+                      {[0, 1, 2].map((i) => <div key={i} style={{ width: 7, height: 7, background: T.textMuted, borderRadius: "50%", animation: `bounce 1.2s ${i * 0.2}s infinite` }} />)}
+                    </div>
+                  </div>
+                )}
+                <div ref={bottomRef} />
+              </div>
+
+              <div style={{ padding: "10px 12px", borderTop: `1px solid ${T.border}`, display: "flex", gap: 8 }}>
+                <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                  placeholder="พิมพ์คำถาม..." style={{ flex: 1, border: `1.5px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none" }}
+                  onFocus={(e) => e.target.style.border = `1.5px solid ${T.blue}`}
+                  onBlur={(e) => e.target.style.border = `1.5px solid ${T.border}`}
+                />
+                <button onClick={() => send()} disabled={loading} style={{ width: 36, height: 36, background: T.blue, border: "none", borderRadius: 8, cursor: "pointer", color: "#fff", fontSize: 16 }}>➤</button>
+              </div>
+            </>
+          ) : (
+            <div style={{ flex: 1, padding: "12px", overflowY: "auto", fontFamily: T.font }}>
+              <div style={{ marginBottom: 12, padding: 12, background: T.bg, borderRadius: T.rMd, border: `1px solid ${T.border}` }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: T.text, marginBottom: 6 }}>สรุปการสนทนาล่าสุด</div>
+                <div style={{ fontSize: 12, color: T.textMuted, whiteSpace: "pre-wrap" }}>{getSummary()}</div>
+              </div>
+
+              <div style={{ marginTop: 12 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: T.text, marginBottom: 8 }}>ประวัติการสนทนาทั้งหมด ({history.length} รายการ)</div>
+                {history.length === 0 ? (
+                  <div style={{ color: T.textMuted, textAlign: "center", paddingTop: 40 }}>ไม่มีประวัติการสนทนา</div>
+                ) : (
+                  history.slice().reverse().map((h, i) => (
+                    <div key={i} style={{ marginBottom: 12, padding: 12, background: T.bg, borderRadius: T.rMd, border: `1px solid ${T.border}` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                        <span style={{ fontSize: 11, color: T.textMuted }}>{new Date(h.timestamp).toLocaleString("th-TH", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                        <button onClick={() => setHistory((prev) => prev.filter((_, idx) => idx !== prev.length - 1 - i))} style={{ background: "none", border: "none", color: T.red, fontSize: 10, cursor: "pointer" }}>ลบ</button>
+                      </div>
+                      <div style={{ fontSize: 12, color: T.text, marginBottom: 4 }}><strong>คำถาม:</strong> {h.question}</div>
+                      <div style={{ fontSize: 11, color: T.textMuted, whiteSpace: "pre-wrap" }}><strong>ตอบ:</strong> {h.answer.substring(0, 50)}...</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -4575,7 +4693,7 @@ export default function App() {
   const [page, setPage] = useState("dashboard");
   const [collapsed, setCollapsed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
-  const [selectedFileId, setSelectedFileId] = useState(null);
+  const [, setSelectedFileId] = useState(null);
 
   return (
     <div style={{ display: "flex", height: "100vh", fontFamily: T.font, background: T.bg, overflow: "hidden" }}>
