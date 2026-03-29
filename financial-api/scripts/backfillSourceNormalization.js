@@ -1,7 +1,7 @@
 require("dotenv").config();
 
 const pool = require("../db").promise();
-const { normalizeSourceDocument } = require("../services/sourceNormalizationService");
+const { normalizeSourceDocument } = require("../services/reporting/sourceNormalizationService");
 
 async function main() {
   const [rows] = await pool.query(

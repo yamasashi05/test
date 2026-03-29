@@ -2,10 +2,10 @@
 
 const express = require("express");
 const router = express.Router();
-const db = require("../db").promise();
-const verifyToken = require("../verifyToken");
-const { apiOk, apiErr, sanitizeDate } = require("../shared/types");
-const { bootstrapWorkspaceFromLegacyExcelFile } = require("../services/reportingWorkspaceService");
+const db = require("../../db").promise();
+const verifyToken = require("../../verifyToken");
+const { apiOk, apiErr, sanitizeDate } = require("../../shared/types");
+const { bootstrapWorkspaceFromLegacyExcelFile } = require("../../services/reporting/reportingWorkspaceService");
 
 // helper: ประกอบที่อยู่ไทยจาก customers
 function buildThaiAddress(row = {}) {

@@ -1,5 +1,5 @@
 const express = require("express");
-const authenticateToken = require("../middleware/authenticateToken");
+const authenticateToken = require("../../middleware/authenticateToken");
 const {
   listWorkspaces,
   getWorkspaceById,
@@ -13,16 +13,16 @@ const {
   findWorkspaceByLegacyExcelFileId,
   bootstrapWorkspaceFromLegacyExcelFile,
   registerLegacyPriorSource,
-} = require("../services/reportingWorkspaceService");
-const { classifySourceFile } = require("../services/sourceDocumentClassifier");
-const { listParserRegistry } = require("../services/parserRegistry");
+} = require("../../services/reporting/reportingWorkspaceService");
+const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
+const { listParserRegistry } = require("../../services/reporting/parserRegistry");
 const {
   normalizeSourceDocument,
   normalizeWorkspaceSources,
-} = require("../services/sourceNormalizationService");
+} = require("../../services/reporting/sourceNormalizationService");
 const {
   generateWorkspaceStatements,
-} = require("../services/statementGenerationService");
+} = require("../../services/reporting/statementGenerationService");
 
 const router = express.Router();
 

@@ -1,5 +1,5 @@
 const ExcelJS = require("exceljs");
-const pool = require("../db");
+const pool = require("../../db");
 const db = pool.promise(); // ✅ promise pool
 
 /* ---------------- helpers ---------------- */

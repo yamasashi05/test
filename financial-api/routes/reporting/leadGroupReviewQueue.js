@@ -1,8 +1,8 @@
-// routes/leadGroupReviewQueue.js
+// routes/reporting/leadGroupReviewQueue.js
 const express = require('express');
 const router = express.Router();
-const db = require('../db'); // ❌ ห้ามแก้ไฟล์นี้ตามที่บอก
-const { apiOk, apiErr, n } = require('../shared/types');
+const db = require('../../db'); // ❌ ห้ามแก้ไฟล์นี้ตามที่บอก
+const { apiOk, apiErr, n } = require('../../shared/types');
 
 // ใช้ promise wrapper ของ mysql2
 const pool = db.promise();

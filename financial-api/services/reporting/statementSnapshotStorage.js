@@ -1,6 +1,6 @@
 "use strict";
 
-const pool = require("../db").promise();
+const pool = require("../../db").promise();
 
 let cachedMetadataField;
 

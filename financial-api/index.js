@@ -19,8 +19,8 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
-const documentCoverRoutes = require("./routes/document-cover");
-const fsPipelineRoutes = require("./routes/fsPipeline");
+const documentCoverRoutes = require("./routes/reporting/document-cover");
+const fsPipelineRoutes = require("./routes/reporting/fsPipeline");
 
 // (optional) trust proxy if behind reverse proxy / load balancer
 if (process.env.TRUST_PROXY) {
@@ -366,28 +366,28 @@ const bugTrackingRoutes = require("./routes/bugtracking");
 const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
 const regisItemsRoutes = require("./routes/regisItems");
-const reportingWorkspaceRoutes = require("./routes/reportingWorkspaces");
+const reportingWorkspaceRoutes = require("./routes/reporting/reportingWorkspaces");
 
 
 //ADJ
-const adjRouter = require('./routes/financialStatementAdj');
+const adjRouter = require('./routes/reporting/financialStatementAdj');
 
 app.use('/api/adj', adjRouter);
 app.use('/api/reporting', reportingWorkspaceRoutes);
 
 //AILeadreviewqueue
-const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
+const leadGroupReviewQueue = require('./routes/reporting/leadGroupReviewQueue');
 
 // n8n Proxy (แก้ CORS: Browser ไม่สามารถยิงตรงไป localhost:5678 ได้)
-const n8nProxyRoutes = require("./routes/n8nProxy");
+const n8nProxyRoutes = require("./routes/reporting/n8nProxy");
 
 //Generate Financial Statement
-const generateFinancialStatement = require('./routes/generateFinancialStatement');
+const generateFinancialStatement = require('./routes/reporting/generateFinancialStatement');
 
 //AIAGENT
-const fileExcel = require('./routes/filesExcel')
-const sheetsExcel = require('./routes/sheetsExcel')
-const noteExcel = require('./routes/excelNote')
+const fileExcel = require('./routes/reporting/filesExcel')
+const sheetsExcel = require('./routes/reporting/sheetsExcel')
+const noteExcel = require('./routes/reporting/excelNote')
 
 
 // const customerEmailsRouter = require('./routes/customerEmails');

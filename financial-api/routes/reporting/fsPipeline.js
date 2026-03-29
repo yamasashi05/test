@@ -3,9 +3,9 @@
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
-const authenticateToken = require("../middleware/authenticateToken");
-const { apiOk, apiErr } = require("../shared/types");
-const { classifySourceFile } = require("../services/sourceDocumentClassifier");
+const authenticateToken = require("../../middleware/authenticateToken");
+const { apiOk, apiErr } = require("../../shared/types");
+const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
 const {
   PIPELINE_UPLOAD_DIR,
   ensureUploadDir,
@@ -41,7 +41,7 @@ const {
   bulkRebuildFsSnapshots,
   claimQueuedJobItem,
   processImportJobItem,
-} = require("../services/fsPipelineService");
+} = require("../../services/reporting/fsPipelineService");
 
 ensureUploadDir();
 ensureTemplateUploadDir();

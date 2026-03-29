@@ -1,10 +1,10 @@
 /**
- * routes/generateFinancialStatement.js  (v2 — refactored)
+ * routes/reporting/generateFinancialStatement.js  (v2 — refactored)
  * ─────────────────────────────────────────────────────────────
  * ใช้ resolveSection() จาก shared/types ซึ่งอ้างอิง group_code จริงจาก
  * account_groups (A1.x / A2.x / L1.x / L2.x / O1.x / R1-R2 / E1-E5)
  *
- * Mount: app.use("/api/financial", require("./routes/generateFinancialStatement"));
+ * Mount: app.use("/api/financial", require("./routes/reporting/generateFinancialStatement"));
  *
  * Endpoints:
  *   GET  /api/financial/summary/:fileId   → FS summary (ใช้ preview)
@@ -17,17 +17,17 @@ const express = require("express");
 const router  = express.Router();
 const path    = require("path");
 const fs      = require("fs");
-const pool    = require("../db").promise();
+const pool    = require("../../db").promise();
 const {
   findWorkspaceByLegacyExcelFileId,
   bootstrapWorkspaceFromLegacyExcelFile,
   getWorkspaceReadiness,
   autoAttachUniqueLegacyPriorSource,
   ensureLegacyPriorNormalizationEnqueued,
-} = require("../services/reportingWorkspaceService");
+} = require("../../services/reporting/reportingWorkspaceService");
 const {
   generateWorkspaceStatements,
-} = require("../services/statementGenerationService");
+} = require("../../services/reporting/statementGenerationService");
 
 const {
   resolveSection,
@@ -36,7 +36,7 @@ const {
   apiErr,
   n,
   fmt,
-} = require("../shared/types");
+} = require("../../shared/types");
 
 // ─── helper: ดึง Sum Lead rows ──────────────────────────────
 function resolveGroupCodeFromAccountCode(accountCode = '') {

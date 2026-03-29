@@ -5,7 +5,7 @@ const path = require("path");
 const crypto = require("crypto");
 const ExcelJS = require("exceljs");
 const pdfParse = require("pdf-parse");
-const pool = require("../db");
+const pool = require("../../db");
 
 const db = pool.promise();
 

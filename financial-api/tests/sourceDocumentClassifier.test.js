@@ -4,7 +4,7 @@ const {
   classifyPdfSignature,
   inferSourceKind,
   classifySourceFile,
-} = require("../services/sourceDocumentClassifier");
+} = require("../services/reporting/sourceDocumentClassifier");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");

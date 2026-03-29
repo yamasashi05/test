@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * routes/excelNote.js
+ * routes/reporting/excelNote.js
  * ─────────────────────────────────────────────────────────────
  * GET    /api/notes/:fileId              → list notes สำหรับไฟล์
  * GET    /api/notes/:fileId/:noteId      → get single note
@@ -17,9 +17,9 @@
 
 const express = require("express");
 const router  = express.Router();
-const db      = require("../db").promise();
+const db      = require("../../db").promise();
 
-const { apiOk, apiErr, parseRowData } = require("../shared/types");
+const { apiOk, apiErr, parseRowData } = require("../../shared/types");
 
 // ─────────────────────────────────────────────────────────────
 // Constants

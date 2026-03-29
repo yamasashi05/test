@@ -338,17 +338,17 @@ Input:
 
 ### Keep and refactor
 
-- `financial-api/routes/filesExcel.js`
-- `financial-api/services/parseExcel.js`
-- `financial-api/routes/generateFinancialStatement.js`
-- `financial-api/services/fsPipelineService.js`
-- `financial-api/services/reportingWorkspaceService.js`
+- `financial-api/routes/reporting/filesExcel.js`
+- `financial-api/services/reporting/parseExcel.js`
+- `financial-api/routes/reporting/generateFinancialStatement.js`
+- `financial-api/services/reporting/fsPipelineService.js`
+- `financial-api/services/reporting/reportingWorkspaceService.js`
 
 ### Reduce over time
 
 - `Frontend/src/Ai/AiAnalyzeExcel.js`
-- `financial-api/routes/N8nproxy.js`
-- `financial-api/routes/financialStatementAdj.js`
+- `financial-api/routes/reporting/n8nProxy.js`
+- `financial-api/routes/reporting/financialStatementAdj.js`
 
 ### Retire from critical path
 

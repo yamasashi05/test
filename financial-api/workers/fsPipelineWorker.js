@@ -5,7 +5,7 @@ require("dotenv").config();
 const {
   claimQueuedJobItem,
   processImportJobItem,
-} = require("../services/fsPipelineService");
+} = require("../services/reporting/fsPipelineService");
 
 const POLL_MS = Number(process.env.FS_PIPELINE_WORKER_POLL_MS || 10000);
 const ONCE = process.argv.includes("--once");

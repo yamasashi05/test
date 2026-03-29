@@ -5,7 +5,7 @@ const pool = require("../db").promise();
 const {
   bootstrapWorkspaceFromLegacyExcelFile,
   registerLegacyPriorSource,
-} = require("../services/reportingWorkspaceService");
+} = require("../services/reporting/reportingWorkspaceService");
 
 async function main() {
   const limit = Number(process.argv[2] || 50);

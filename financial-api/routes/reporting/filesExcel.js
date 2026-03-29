@@ -5,13 +5,13 @@ const multer = require("multer");
 
 const upload = multer({ dest: "uploadfiles/" });
 
-const pool = require("../db");
+const pool = require("../../db");
 const db = pool.promise();
 
-const { parseExcel } = require("../services/parseExcel");
-const { bootstrapWorkspaceFromLegacyExcelFile } = require("../services/reportingWorkspaceService");
-const { classifySourceFile } = require("../services/sourceDocumentClassifier");
-const { apiOk, apiErr } = require("../shared/types");
+const { parseExcel } = require("../../services/reporting/parseExcel");
+const { bootstrapWorkspaceFromLegacyExcelFile } = require("../../services/reporting/reportingWorkspaceService");
+const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
+const { apiOk, apiErr } = require("../../shared/types");
 
 // ===== HELPERS =====
 

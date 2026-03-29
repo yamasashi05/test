@@ -1,7 +1,7 @@
 "use strict";
 
-const pool = require("../db").promise();
-const { resolveSection, n } = require("../shared/types");
+const pool = require("../../db").promise();
+const { resolveSection, n } = require("../../shared/types");
 const {
   getStatementSnapshotMetadataField,
   serializeStatementSnapshotMetadata,

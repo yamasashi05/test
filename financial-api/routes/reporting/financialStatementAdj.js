@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 
-const pool = require("../db");     // mysql2 pool
+const pool = require("../../db");     // mysql2 pool
 const db = pool.promise();         // ✅ ใช้ promise API ทั้งไฟล์
 
 // ✅ FIX: import recomputeSumLeadFromLead จาก sheetsExcel เพื่อ cascade ADJ → Lead → Sum Lead

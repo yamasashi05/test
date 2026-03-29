@@ -1,5 +1,5 @@
 /**
- * routes/n8nProxy.js
+ * routes/reporting/n8nProxy.js
  * ─────────────────────────────────────────────────────────────
  * Proxy route สำหรับส่ง request ต่อไปยัง n8n Webhook ทุก endpoint
  *
@@ -9,7 +9,7 @@
  *   การส่งผ่าน Express (Server-to-Server) จึงไม่มีปัญหา CORS
  *
  * Mount ใน index.js:
- *   app.use("/api/n8n", require("./routes/n8nProxy"));
+ *   app.use("/api/n8n", require("./routes/reporting/n8nProxy"));
  *
  * Endpoints:
  *   POST /api/n8n/note-balancesheet → n8n /webhook/note-balancesheet
@@ -26,7 +26,7 @@ const fs = require("fs");
 const path = require("path");
 
 
-const db = require("../db").promise();
+const db = require("../../db").promise();
 
 // URL ของ n8n — เปลี่ยนได้ผ่าน .env โดยไม่ต้องแก้โค้ด
 const N8N_BASE_URL = process.env.N8N_BASE_URL || "http://localhost:5678";

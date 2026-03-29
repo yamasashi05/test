@@ -4,7 +4,7 @@ const pool = require("../db").promise();
 const {
   classifySourceFile,
   mergeMetadataWithClassification,
-} = require("../services/sourceDocumentClassifier");
+} = require("../services/reporting/sourceDocumentClassifier");
 
 async function main() {
   const [rows] = await pool.query(
