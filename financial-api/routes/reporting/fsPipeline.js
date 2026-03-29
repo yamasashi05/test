@@ -7,6 +7,11 @@ const authenticateToken = require("../../middleware/authenticateToken");
 const { apiOk, apiErr } = require("../../shared/types");
 const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
 const {
+  getWorkspaceById,
+  registerSourceDocument,
+  registerLegacyPriorSource,
+} = require("../../services/reporting/reportingWorkspaceService");
+const {
   PIPELINE_UPLOAD_DIR,
   ensureUploadDir,
   TEMPLATE_UPLOAD_DIR,
@@ -99,6 +104,7 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
     const customerId = Number(req.body.customer_id || 0);
     const financialYear = Number(req.body.financial_year || 0);
     let fileRole = String(req.body.file_role || "").trim();
+    const workspaceId = Number(req.body.workspace_id || 0) || null;
 
     if (!file) return apiErr(res, 400, "No file uploaded", "INVALID_PARAM");
 
@@ -128,6 +134,13 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
         "company_id or customer_id, financial_year and file_role are required",
         "VALIDATION_ERROR"
       );
+    }
+
+    if (workspaceId) {
+      const workspace = await getWorkspaceById(workspaceId);
+      if (!workspace) {
+        return apiErr(res, 404, "Workspace not found", "WORKSPACE_NOT_FOUND");
+      }
     }
 
     let companyId = explicitCompanyId;
@@ -172,6 +185,15 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       uploadedBy: req.user?.id || null,
     });
 
+    let workspacePayload = null;
+    if (workspaceId && String(fileRole).toLowerCase().startsWith("prev_")) {
+      workspacePayload = await registerLegacyPriorSource({
+        workspaceId,
+        legacyFsSourceFileId: id,
+        createdBy: req.user?.id || null,
+      });
+    }
+
     return apiOk(res, {
       id,
       company_id: companyId,
@@ -181,6 +203,7 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       original_name: originalName,
       storage_path: file.path,
       classification,
+      workspace: workspacePayload?.workspace || null,
     }, "source_file_registered");
   } catch (err) {
     console.error("POST /fs-pipeline/source-files error:", err);
@@ -194,6 +217,7 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
     const companyId = req.body.company_id ? Number(req.body.company_id) : null;
     let templateRole = String(req.body.template_role || "").trim();
     const templateName = String(req.body.template_name || file?.originalname || "").trim();
+    const workspaceId = Number(req.body.workspace_id || 0) || null;
 
     if (!file) return apiErr(res, 400, "No template uploaded", "INVALID_PARAM");
 
@@ -219,6 +243,13 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
     if (!templateRole || !templateName) {
       return apiErr(res, 422, "template_role and template_name are required", "VALIDATION_ERROR");
     }
+    let workspace = null;
+    if (workspaceId) {
+      workspace = await getWorkspaceById(workspaceId);
+      if (!workspace) {
+        return apiErr(res, 404, "Workspace not found", "WORKSPACE_NOT_FOUND");
+      }
+    }
     if (companyId) {
       const company = await getSmeCompanyById(companyId);
       if (!company) {
@@ -241,7 +272,32 @@ router.post("/templates", templateUpload.single("file"), async (req, res) => {
       uploadedBy: req.user?.id || null,
     });
 
-    return apiOk(res, { id, classification }, "template_registered");
+    let sourceDocument = null;
+    if (workspaceId) {
+      sourceDocument = await registerSourceDocument({
+        workspaceId: workspace.id,
+        companyId: workspace.company_id,
+        financialYear: workspace.financial_year,
+        sourceRole: templateRole,
+        sourceKind: classification.source_kind || "docx_template",
+        originalName,
+        storagePath: file.path,
+        mimeType: file.mimetype,
+        parserStatus: "uploaded",
+        reviewStatus: "pending",
+        metadata: {
+          pipeline_template_id: id,
+        },
+        createdBy: req.user?.id || null,
+      });
+    }
+
+    return apiOk(res, {
+      id,
+      classification,
+      source_document_id: sourceDocument?.id || null,
+      workspace_id: workspaceId,
+    }, "template_registered");
   } catch (err) {
     console.error("POST /fs-pipeline/templates error:", err);
     return apiErr(res, 500, "Cannot register template", "DB_ERROR", err.message);

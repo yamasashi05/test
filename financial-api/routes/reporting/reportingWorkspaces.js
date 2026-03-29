@@ -13,6 +13,7 @@ const {
   findWorkspaceByLegacyExcelFileId,
   bootstrapWorkspaceFromLegacyExcelFile,
   registerLegacyPriorSource,
+  autoAttachUniqueLegacyPriorSource,
 } = require("../../services/reporting/reportingWorkspaceService");
 const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
 const { listParserRegistry } = require("../../services/reporting/parserRegistry");
@@ -23,10 +24,103 @@ const {
 const {
   generateWorkspaceStatements,
 } = require("../../services/reporting/statementGenerationService");
+const {
+  generateWorkspaceNotesDraft,
+  saveWorkspaceNotesDraft,
+} = require("../../services/reporting/notesDraftService");
 
 const router = express.Router();
 
 router.use(authenticateToken);
+
+function resolveCurrentSourceDocument(payload) {
+  if (!payload?.workspace || !Array.isArray(payload.sourceDocuments)) return null;
+  return (
+    payload.sourceDocuments.find(
+      (item) => Number(item.id) === Number(payload.workspace.current_source_document_id || 0)
+    ) || null
+  );
+}
+
+function buildWorkspaceExportContext(payload) {
+  const currentSourceDocument = resolveCurrentSourceDocument(payload);
+  const legacyFileId = Number(currentSourceDocument?.legacy_excel_file_id || 0) || null;
+
+  return {
+    currentSourceDocument,
+    exportContext: {
+      legacy_excel_file_id: legacyFileId,
+      summary_url: legacyFileId ? `/api/financial/summary/${legacyFileId}` : null,
+      pdf_payload_url: legacyFileId ? `/api/financial/${legacyFileId}/pdf-payload` : null,
+      pdf_post_url: legacyFileId ? `/api/financial/pdf/${legacyFileId}` : null,
+      word_url: legacyFileId ? `/api/financial/word/${legacyFileId}` : null,
+      notes_summary_url: legacyFileId ? `/api/fin-notes/${legacyFileId}/summary` : null,
+      notes_group_codes_url: legacyFileId ? `/api/fin-notes/${legacyFileId}/group-codes` : null,
+      notes_url: legacyFileId ? `/api/fin-notes/${legacyFileId}/summary` : null,
+      endpoints: {
+        summary: legacyFileId ? { method: "GET", url: `/api/financial/summary/${legacyFileId}` } : null,
+        pdf_payload: legacyFileId ? { method: "GET", url: `/api/financial/${legacyFileId}/pdf-payload` } : null,
+        pdf_post: legacyFileId ? { method: "POST", url: `/api/financial/pdf/${legacyFileId}` } : null,
+        word: legacyFileId ? { method: "POST", url: `/api/financial/word/${legacyFileId}` } : null,
+        notes_summary: legacyFileId ? { method: "GET", url: `/api/fin-notes/${legacyFileId}/summary` } : null,
+        notes_group_codes: legacyFileId ? { method: "GET", url: `/api/fin-notes/${legacyFileId}/group-codes` } : null,
+      },
+    },
+  };
+}
+
+async function runWorkspaceAutomation(workspaceId, options = {}) {
+  const scope = options.scope || "all";
+
+  await autoAttachUniqueLegacyPriorSource({
+    workspaceId,
+    createdBy: options.requestedBy || null,
+  });
+
+  const normalization = await normalizeWorkspaceSources(workspaceId, {
+    scope,
+    requestedBy: options.requestedBy || null,
+  });
+
+  let generation = null;
+  if (String(scope).toLowerCase() !== "templates") {
+    generation = await generateWorkspaceStatements(workspaceId, {
+      scope: ["current", "prior"].includes(String(scope).toLowerCase()) ? scope : "all",
+      requestedBy: options.requestedBy || null,
+      currentStatus: options.currentStatus || "review_required",
+      priorStatus: options.priorStatus || "review_required",
+    });
+  }
+
+  let notesDraft = null;
+  let notesSave = null;
+  if (options.includeNotes) {
+    try {
+      notesDraft = await generateWorkspaceNotesDraft(workspaceId);
+      if (options.saveNotes === true) {
+        notesSave = await saveWorkspaceNotesDraft(workspaceId, {
+          replaceExisting: options.replaceExisting === true,
+        });
+      }
+    } catch (notesErr) {
+      notesDraft = {
+        ok: false,
+        message: notesErr.message,
+        code: notesErr.code || "NOTES_DRAFT_FAILED",
+      };
+    }
+  }
+
+  const payload = await getWorkspaceReadiness(workspaceId);
+
+  return {
+    normalization,
+    generation,
+    notesDraft,
+    notesSave,
+    payload,
+  };
+}
 
 router.get("/parsers", async (_req, res) => {
   try {
@@ -295,6 +389,142 @@ router.post("/workspaces/:id/generate-statements", async (req, res) => {
       ok: false,
       message: err.message || "Cannot generate workspace statements",
       code: err.code || "WORKSPACE_STATEMENT_GENERATE_FAILED",
+    });
+  }
+});
+
+router.post("/workspaces/:id/run-auto", async (req, res) => {
+  try {
+    const workspaceId = Number(req.params.id);
+    const {
+      normalization,
+      generation,
+      notesDraft,
+      notesSave,
+      payload,
+    } = await runWorkspaceAutomation(workspaceId, {
+      scope: req.body.scope || "all",
+      requestedBy: req.user?.id || null,
+      currentStatus: req.body.current_status || "review_required",
+      priorStatus: req.body.prior_status || "review_required",
+      includeNotes: req.body.include_notes === true,
+      saveNotes: req.body.save_notes === true,
+      replaceExisting: req.body.replace_existing === true,
+    });
+    return res.json({
+      ok: true,
+      normalization,
+      generation,
+      notes_draft: notesDraft,
+      notes_save: notesSave,
+      ...payload,
+    });
+  } catch (err) {
+    console.error("POST /api/reporting/workspaces/:id/run-auto error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot run workspace automation",
+      code: err.code || "WORKSPACE_RUN_AUTO_FAILED",
+    });
+  }
+});
+
+router.post("/workspaces/:id/prepare-export", async (req, res) => {
+  try {
+    const workspaceId = Number(req.params.id);
+    const {
+      normalization,
+      generation,
+      notesDraft,
+      notesSave,
+      payload,
+    } = await runWorkspaceAutomation(workspaceId, {
+      scope: req.body.scope || "all",
+      requestedBy: req.user?.id || null,
+      currentStatus: req.body.current_status || "review_required",
+      priorStatus: req.body.prior_status || "review_required",
+      includeNotes: req.body.include_notes !== false,
+      saveNotes: req.body.save_notes !== false,
+      replaceExisting: req.body.replace_existing === true,
+    });
+
+    const { currentSourceDocument, exportContext } = buildWorkspaceExportContext(payload);
+
+    return res.json({
+      ok: true,
+      normalization,
+      generation,
+      notes_draft: notesDraft,
+      notes_save: notesSave,
+      workspace: payload.workspace,
+      readiness: payload.readiness,
+      snapshots: payload.snapshots,
+      sourceDocuments: payload.sourceDocuments,
+      current_source_document: currentSourceDocument,
+      export_context: exportContext,
+    });
+  } catch (err) {
+    console.error("POST /api/reporting/workspaces/:id/prepare-export error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot prepare workspace export",
+      code: err.code || "WORKSPACE_PREPARE_EXPORT_FAILED",
+    });
+  }
+});
+
+router.post("/workspaces/:id/generate-notes-draft", async (req, res) => {
+  try {
+    const draft = await generateWorkspaceNotesDraft(Number(req.params.id));
+    return res.json({ ok: true, draft });
+  } catch (err) {
+    console.error("POST /api/reporting/workspaces/:id/generate-notes-draft error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot generate workspace notes draft",
+      code: err.code || "WORKSPACE_NOTES_DRAFT_FAILED",
+    });
+  }
+});
+
+router.post("/workspaces/:id/save-notes-draft", async (req, res) => {
+  try {
+    const result = await saveWorkspaceNotesDraft(Number(req.params.id), {
+      replaceExisting: req.body.replace_existing === true,
+    });
+    return res.json({ ok: true, result });
+  } catch (err) {
+    console.error("POST /api/reporting/workspaces/:id/save-notes-draft error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot save workspace notes draft",
+      code: err.code || "WORKSPACE_NOTES_SAVE_FAILED",
+    });
+  }
+});
+
+router.get("/workspaces/:id/export-context", async (req, res) => {
+  try {
+    const payload = await getWorkspaceReadiness(Number(req.params.id));
+    if (!payload?.workspace) {
+      return res.status(404).json({ ok: false, message: "Workspace not found" });
+    }
+
+    const { currentSourceDocument, exportContext } = buildWorkspaceExportContext(payload);
+
+    return res.json({
+      ok: true,
+      workspace: payload.workspace,
+      current_source_document: currentSourceDocument,
+      export_context: exportContext,
+      readiness: payload.readiness,
+    });
+  } catch (err) {
+    console.error("GET /api/reporting/workspaces/:id/export-context error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot load workspace export context",
+      code: err.code || "WORKSPACE_EXPORT_CONTEXT_FAILED",
     });
   }
 });

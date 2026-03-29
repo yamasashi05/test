@@ -1,3 +1,8 @@
+const fs = require("fs");
+const path = require("path");
+const XLSX = require("xlsx");
+const PizZip = require("pizzip");
+const pdfParse = require("pdf-parse");
 const pool = require("../../db").promise();
 const {
   getStatementSnapshotMetadataField,
@@ -54,6 +59,567 @@ function cleanQuotedText(value) {
     .replace(/^"+|"+$/g, "");
 }
 
+function normalizeCellText(value) {
+  return String(value == null ? "" : value)
+    .replace(/\r?\n/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isBlankRow(row) {
+  return !Array.isArray(row) || row.every((cell) => !normalizeCellText(cell));
+}
+
+function isTotalLikeText(value) {
+  const normalized = normalizeKey(cleanQuotedText(value));
+  if (!normalized) return false;
+  return [
+    "total",
+    "grandtotal",
+    "subtotal",
+    "รวม",
+    "รวมทั้งสิ้น",
+    "รวมย่อย",
+  ].includes(normalized);
+}
+
+function resolveStoragePath(storagePath) {
+  if (!storagePath) return null;
+  const resolved = String(storagePath || "").trim();
+  if (!resolved) return null;
+  return path.isAbsolute(resolved)
+    ? resolved
+    : path.resolve(process.cwd(), resolved);
+}
+
+function ensureReadableSourcePath(sourceDocument) {
+  const absolutePath = resolveStoragePath(sourceDocument?.storage_path);
+  if (!absolutePath || !fs.existsSync(absolutePath)) {
+    const err = new Error("Source file not found on disk");
+    err.status = 404;
+    err.code = "SOURCE_FILE_NOT_FOUND";
+    throw err;
+  }
+  return absolutePath;
+}
+
+function readWorkbookSheetEntries(sourceDocument) {
+  const absolutePath = ensureReadableSourcePath(sourceDocument);
+  const workbook = XLSX.readFile(absolutePath, {
+    dense: true,
+    raw: false,
+    cellFormula: false,
+    cellNF: false,
+    cellText: true,
+  });
+
+  return workbook.SheetNames.map((sheetName, sheetIndex) => ({
+    sheet_name: sheetName,
+    sheet_index: sheetIndex,
+    rows: XLSX.utils
+      .sheet_to_json(workbook.Sheets[sheetName], {
+        header: 1,
+        raw: false,
+        defval: "",
+      })
+      .map((row) => (Array.isArray(row) ? row.map(normalizeCellText) : [])),
+  }));
+}
+
+function findHeaderIndex(rows, predicate, maxScanRows = 12) {
+  const limit = Math.min(Array.isArray(rows) ? rows.length : 0, maxScanRows);
+  for (let index = 0; index < limit; index += 1) {
+    const row = rows[index];
+    if (predicate(row || [])) return index;
+  }
+  return -1;
+}
+
+function rowsToObjects(rows, headerIndex) {
+  if (!Array.isArray(rows) || headerIndex < 0 || !rows[headerIndex]) return [];
+
+  const header = rows[headerIndex].map((cell, columnIndex) => {
+    const normalized = normalizeCellText(cell);
+    return normalized || `column_${columnIndex + 1}`;
+  });
+
+  return rows
+    .slice(headerIndex + 1)
+    .map((row, index) => {
+      if (isBlankRow(row)) return null;
+      const rowData = {};
+      for (let columnIndex = 0; columnIndex < header.length; columnIndex += 1) {
+        rowData[header[columnIndex]] = normalizeCellText(row?.[columnIndex]);
+      }
+      return {
+        row_index: headerIndex + index + 2,
+        row_data: rowData,
+      };
+    })
+    .filter(Boolean);
+}
+
+function isLikelyInputHeaderRow(row) {
+  const normalized = (row || []).map((cell) => normalizeKey(cell));
+  const hasCode = normalized.includes("accountcode");
+  const hasName = normalized.includes("accountname");
+  const hasBalance =
+    normalized.includes("currentbalance") ||
+    normalized.includes("endingbalance") ||
+    normalized.includes("balance") ||
+    normalized.includes("pyfinal") ||
+    normalized.includes("sumofpyfinal") ||
+    (normalized.includes("debit") && normalized.includes("credit"));
+
+  return hasCode && hasName && hasBalance;
+}
+
+function isLikelyGroupedHeaderRow(row) {
+  const normalized = (row || []).map((cell) => normalizeKey(cell));
+  return (
+    normalized.includes("group") &&
+    normalized.includes("accountcode") &&
+    normalized.includes("accountname")
+  );
+}
+
+function scoreSheetName(sheetName, tokens = []) {
+  const normalized = normalizeKey(sheetName);
+  return tokens.reduce((score, token) => (
+    normalized.includes(normalizeKey(token)) ? score + 10 : score
+  ), 0);
+}
+
+function buildGroupingMapFromObjects(rows, sheetName) {
+  const map = new Map();
+  for (const row of rows || []) {
+    const accountCode = cleanQuotedText(
+      getFieldValue(row.row_data, ["accountcode", /account.*code/, /^code$/])
+    );
+    const accountName = cleanQuotedText(
+      getFieldValue(row.row_data, ["accountname", /account.*name/, /^name$/])
+    );
+    const groupCode = cleanQuotedText(
+      getFieldValue(row.row_data, ["group", "groupcode", /^group$/, /group.*code/])
+    );
+    const groupName = cleanQuotedText(
+      getFieldValue(row.row_data, ["groupname", /group.*name/])
+    );
+    const subGroup = cleanQuotedText(
+      getFieldValue(row.row_data, ["subgroup", /sub.*group/])
+    );
+
+    if (!groupCode && !groupName && !subGroup) continue;
+
+    const key = buildGroupingLookupKey(accountCode, accountName);
+    if (!key) continue;
+
+    map.set(key, {
+      group_code: groupCode || null,
+      group_name: groupName || null,
+      sub_group: subGroup || null,
+      sheet_name: sheetName,
+      row_index: row.row_index,
+    });
+  }
+  return map;
+}
+
+function mergeGroupingMaps(...maps) {
+  const merged = new Map();
+  for (const currentMap of maps) {
+    for (const [key, value] of currentMap || []) {
+      if (!merged.has(key)) merged.set(key, value);
+    }
+  }
+  return merged;
+}
+
+function buildDirectWorkbookInputLines(sheetEntry, groupingMap) {
+  const headerIndex = findHeaderIndex(sheetEntry?.rows, isLikelyInputHeaderRow);
+  if (headerIndex < 0) return [];
+
+  const rows = rowsToObjects(sheetEntry.rows, headerIndex);
+  return rows
+    .map((row) => {
+      const account = extractTbAccount(row.row_data);
+      if (!account) return null;
+      const grouping = resolveGroupingFromMap(groupingMap, account);
+      return {
+        ...account,
+        group_code: account.group_code || grouping?.group_code || null,
+        group_name: account.group_name || grouping?.group_name || null,
+        source_ref_json: {
+          source_type: "direct_workbook",
+          sheet_name: sheetEntry.sheet_name,
+          sheet_index: sheetEntry.sheet_index,
+          row_index: row.row_index,
+          row_data: row.row_data,
+          grouping_source: grouping || null,
+        },
+      };
+    })
+    .filter(Boolean);
+}
+
+function buildDirectWorkbookGroupedLines(sheetEntry) {
+  const headerIndex = findHeaderIndex(sheetEntry?.rows, isLikelyGroupedHeaderRow);
+  if (headerIndex < 0) return [];
+
+  const rows = rowsToObjects(sheetEntry.rows, headerIndex);
+  return rows
+    .map((row) => {
+      const account = extractTbAccount(row.row_data);
+      if (!account) return null;
+      return {
+        ...account,
+        source_ref_json: {
+          source_type: "direct_grouped_workbook",
+          sheet_name: sheetEntry.sheet_name,
+          sheet_index: sheetEntry.sheet_index,
+          row_index: row.row_index,
+          row_data: row.row_data,
+        },
+      };
+    })
+    .filter(Boolean);
+}
+
+function findBestInputSheetEntry(sheetEntries) {
+  let best = null;
+  for (const sheetEntry of sheetEntries || []) {
+    const lines = buildDirectWorkbookInputLines(sheetEntry, new Map());
+    if (!lines.length) continue;
+
+    const score =
+      lines.length * 10 +
+      scoreSheetName(sheetEntry.sheet_name, ["input", "tb", "trialbalance"]);
+
+    if (!best || score > best.score) {
+      best = { sheetEntry, lines, score };
+    }
+  }
+  return best;
+}
+
+function findBestGroupedSheetEntry(sheetEntries) {
+  let best = null;
+  for (const sheetEntry of sheetEntries || []) {
+    const lines = buildDirectWorkbookGroupedLines(sheetEntry);
+    if (!lines.length) continue;
+
+    const score =
+      lines.length * 10 +
+      scoreSheetName(sheetEntry.sheet_name, ["lead", "sumlead", "tempsumlead", "group"]);
+
+    if (!best || score > best.score) {
+      best = { sheetEntry, lines, score };
+    }
+  }
+  return best;
+}
+
+function findFinancialYearSheetEntry(sheetEntries, financialYear) {
+  const tokens = [];
+  const year = Number(financialYear || 0) || null;
+  if (year) {
+    tokens.push(String(year));
+    tokens.push(String(year).slice(-2));
+  }
+
+  let best = null;
+  for (const sheetEntry of sheetEntries || []) {
+    const normalizedName = normalizeKey(sheetEntry.sheet_name);
+    const nameScore = tokens.reduce((score, token) => (
+      normalizedName.includes(normalizeKey(token)) ? score + 20 : score
+    ), 0);
+    const tbScore = normalizedName.includes("tb") ? 10 : 0;
+    const rowsScore = Math.min((sheetEntry.rows || []).length, 20);
+    const score = nameScore + tbScore + rowsScore;
+
+    if (!best || score > best.score) {
+      best = { sheetEntry, score };
+    }
+  }
+  return best?.sheetEntry || null;
+}
+
+function buildMultiYearTbLines(sheetEntry, groupingMap) {
+  const rows = sheetEntry?.rows || [];
+  if (rows.length < 3) return [];
+
+  return rows
+    .slice(2)
+    .map((row, index) => {
+      if (isBlankRow(row)) return null;
+
+      const accountCode = cleanQuotedText(row?.[0]);
+      const accountName = cleanQuotedText(row?.[1]);
+      if ((!accountCode && !accountName) || isTotalLikeText(accountCode) || isTotalLikeText(accountName)) {
+        return null;
+      }
+
+      const rawDebit = toNumber(row?.[6]);
+      const rawCredit = toNumber(row?.[7]);
+      const normalizedBalance =
+        rawDebit != null || rawCredit != null
+          ? Number((rawDebit || 0) - (rawCredit || 0))
+          : null;
+      if (normalizedBalance == null) return null;
+
+      const grouping = resolveGroupingFromMap(groupingMap, {
+        account_code: accountCode,
+        account_name: accountName,
+      });
+
+      return {
+        account_code: accountCode || null,
+        account_name: accountName || accountCode || "Unknown account",
+        raw_debit: rawDebit,
+        raw_credit: rawCredit,
+        raw_balance: normalizedBalance,
+        normalized_balance: normalizedBalance,
+        sign_type: normalizedBalance < 0 ? "credit" : "debit",
+        group_code: grouping?.group_code || null,
+        group_name: grouping?.group_name || null,
+        source_ref_json: {
+          source_type: "direct_multi_year_tb",
+          sheet_name: sheetEntry.sheet_name,
+          sheet_index: sheetEntry.sheet_index,
+          row_index: index + 3,
+          raw_row: row,
+          grouping_source: grouping || null,
+        },
+      };
+    })
+    .filter(Boolean);
+}
+
+function decodeXmlEntities(text) {
+  return String(text || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, "\"")
+    .replace(/&apos;/g, "'");
+}
+
+function extractDocxTemplateBlocks(sourceDocument) {
+  const absolutePath = ensureReadableSourcePath(sourceDocument);
+  const zip = new PizZip(fs.readFileSync(absolutePath));
+  const documentXml = zip.file("word/document.xml")?.asText() || "";
+  const paragraphMatches = documentXml.match(/<w:p[\s\S]*?<\/w:p>/g) || [];
+
+  return paragraphMatches
+    .map((paragraphXml, index) => {
+      const text = decodeXmlEntities(
+        Array.from(paragraphXml.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g))
+          .map((match) => match[1] || "")
+          .join("")
+      )
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!text) return null;
+
+      return {
+        block_no: index + 1,
+        text,
+        block_type:
+          /^\d+(\.\d+)*[\.)]?\s+/.test(text) || text.length <= 80
+            ? "heading"
+            : "paragraph",
+      };
+    })
+    .filter(Boolean);
+}
+
+function parsePdfAmountToken(token) {
+  const text = normalizeCellText(token);
+  if (!text || text === "-") return 0;
+  const isNegative = /^\(.*\)$/.test(text);
+  const numeric = Number(text.replace(/[(),]/g, ""));
+  if (!Number.isFinite(numeric)) return null;
+  return isNegative ? -numeric : numeric;
+}
+
+function extractPdfAmountMatches(text) {
+  return Array.from(
+    String(text || "").matchAll(/(?:-|\(?\d[\d,]*\.\d{1,2}\)?)/g)
+  );
+}
+
+function isAmountOnlyPdfLine(text) {
+  const normalized = normalizeCellText(text);
+  if (!normalized) return false;
+  const matches = extractPdfAmountMatches(normalized);
+  if (!matches.length) return false;
+  const stripped = normalized
+    .replace(/(?:-|\(?\d[\d,]*\.\d{1,2}\)?)/g, " ")
+    .replace(/[()\s]/g, "")
+    .trim();
+  return !stripped;
+}
+
+function buildPdfLineCode(statementType, sectionCode, index) {
+  const prefix =
+    statementType === "PL"
+      ? "pl"
+      : statementType === "BS_ASSET"
+        ? "asset"
+        : statementType === "BS_LIAB_EQUITY"
+          ? "liab_eq"
+          : "line";
+  const section = String(sectionCode || "general").replace(/[^a-z0-9_]+/gi, "_");
+  return `${prefix}_${section}_${index + 1}`;
+}
+
+function classifyPdfSectionHeading(text, currentMode) {
+  const normalized = normalizeKey(text);
+  if (!normalized) return null;
+
+  if (normalized.includes("สินทรัพย์หมุนเวียน")) {
+    return { statementType: "BS_ASSET", sectionCode: "current_asset" };
+  }
+  if (normalized.includes("สินทรัพย์ไม่หมุนเวียน")) {
+    return { statementType: "BS_ASSET", sectionCode: "non_current_asset" };
+  }
+  if (normalized.includes("หนี้สินหมุนเวียน")) {
+    return { statementType: "BS_LIAB_EQUITY", sectionCode: "current_liability" };
+  }
+  if (normalized.includes("หนี้สินไม่หมุนเวียน")) {
+    return { statementType: "BS_LIAB_EQUITY", sectionCode: "non_current_liability" };
+  }
+  if (normalized.includes("ส่วนของผู้ถือหุ้น") || normalized.includes("ทุน") || normalized.includes("กำไรสะสม")) {
+    return { statementType: "BS_LIAB_EQUITY", sectionCode: "equity" };
+  }
+  if (currentMode === "PL") {
+    if (
+      normalized.includes("รายได้") ||
+      normalized.includes("กำไร") ||
+      normalized.includes("รายได้อื่น")
+    ) {
+      return { statementType: "PL", sectionCode: "income" };
+    }
+    if (
+      normalized.includes("ต้นทุน") ||
+      normalized.includes("ค่าใช้จ่าย") ||
+      normalized.includes("ภาษีเงินได้")
+    ) {
+      return { statementType: "PL", sectionCode: "expense" };
+    }
+  }
+
+  return null;
+}
+
+function parsePdfStatementLines(lines = [], financialYear = null) {
+  const normalizedLines = (lines || [])
+    .map((line) => normalizeCellText(line))
+    .filter(Boolean);
+
+  const parsedLines = [];
+  let mode = null;
+  let currentSection = null;
+
+  for (let index = 0; index < normalizedLines.length; index += 1) {
+    let line = normalizedLines[index];
+    if (!line) continue;
+
+    const normalizedKey = normalizeKey(line);
+    if (!normalizedKey) continue;
+
+    if (normalizedKey.includes("งบฐานะการเงิน") || normalizedKey.includes("งบแสดงฐานะการเงิน")) {
+      mode = "BS";
+      currentSection = null;
+      continue;
+    }
+    if (normalizedKey.includes("งบกำไรขาดทุน") || normalizedKey.includes("งบกําไรขาดทุน")) {
+      mode = "PL";
+      currentSection = null;
+      continue;
+    }
+    if (!mode) continue;
+
+    if (
+      normalizedKey.includes("หมายเหตุ") ||
+      normalizedKey.includes("หน่วยบาท") ||
+      normalizedKey.includes("25672566") ||
+      normalizedKey.includes("31ธันวาคม") ||
+      normalizedKey.includes("ได้รับอนุมัติ") ||
+      normalizedKey.includes("ขอรับรองว่าถูกต้อง")
+    ) {
+      continue;
+    }
+
+    const nextLine = normalizedLines[index + 1] || "";
+    if (!extractPdfAmountMatches(line).length && isAmountOnlyPdfLine(nextLine)) {
+      line = `${line} ${nextLine}`;
+      index += 1;
+    }
+
+    const sectionHeading = classifyPdfSectionHeading(line, mode);
+    if (sectionHeading) {
+      currentSection = sectionHeading;
+      continue;
+    }
+
+    const amountMatches = extractPdfAmountMatches(line);
+    if (!amountMatches.length) continue;
+
+    const firstAmountIndex = amountMatches[0]?.index ?? -1;
+    if (firstAmountIndex <= 0) continue;
+
+    let label = normalizeCellText(line.slice(0, firstAmountIndex));
+    if (!label || isTotalLikeText(label)) continue;
+
+    const noteRefMatch = label.match(/(\d{1,2})$/);
+    const noteRef = noteRefMatch ? noteRefMatch[1] : null;
+    label = label.replace(/\d{1,2}$/, "").trim();
+    if (!label || isTotalLikeText(label)) continue;
+
+    const currentAmountToken = amountMatches.length >= 2
+      ? amountMatches[amountMatches.length - 2][0]
+      : amountMatches[0][0];
+    const comparativeAmountToken = amountMatches.length >= 2
+      ? amountMatches[amountMatches.length - 1][0]
+      : null;
+
+    const amount = parsePdfAmountToken(currentAmountToken);
+    const comparativeAmount = comparativeAmountToken != null
+      ? parsePdfAmountToken(comparativeAmountToken)
+      : null;
+    if (amount == null) continue;
+
+    const fallbackSection = (() => {
+      if (mode === "PL") {
+        return normalizeKey(label).includes("รายได้")
+          ? { statementType: "PL", sectionCode: "income" }
+          : { statementType: "PL", sectionCode: "expense" };
+      }
+      return currentSection || null;
+    })();
+
+    if (!fallbackSection?.statementType || !fallbackSection?.sectionCode) continue;
+
+    parsedLines.push({
+      statement_type: fallbackSection.statementType,
+      section_code: fallbackSection.sectionCode,
+      line_code: buildPdfLineCode(fallbackSection.statementType, fallbackSection.sectionCode, parsedLines.length),
+      line_label: label,
+      amount,
+      comparative_amount: comparativeAmount,
+      note_ref: noteRef,
+      source_ref_json: {
+        source_type: "direct_pdf_text",
+        raw_text: line,
+        parsed_financial_year: financialYear || null,
+      },
+    });
+  }
+
+  return parsedLines;
+}
+
 function extractTbAccount(row) {
   if (!row || typeof row !== "object") return null;
 
@@ -78,6 +644,9 @@ function extractTbAccount(row) {
     toNumber(
       getFieldValue(row, [
         "currentbalance",
+        "pyfinal",
+        "sumofpyfinal",
+        "sumofpy",
         "endingbalance",
         "balance",
         "ยอดคงเหลือ",
@@ -967,6 +1536,250 @@ async function normalizeLegacyFsSource(sourceDocument, requestedBy = null) {
   return { ok: true, kind: "statement", snapshotId, state: "normalized" };
 }
 
+async function normalizeDirectWorkbookTbSource(sourceDocument, requestedBy = null) {
+  const sheetEntries = readWorkbookSheetEntries(sourceDocument);
+  const basis = String(sourceDocument.source_role || "").startsWith("prev_") ? "prior" : "current";
+  const workspaceGroupingMap =
+    basis === "prior"
+      ? await buildWorkspaceCurrentGroupingMap(sourceDocument.workspace_id)
+      : new Map();
+  const groupedSheet = findBestGroupedSheetEntry(sheetEntries);
+  const workbookGroupingMap = groupedSheet
+    ? buildGroupingMapFromObjects(
+        rowsToObjects(groupedSheet.sheetEntry.rows, findHeaderIndex(groupedSheet.sheetEntry.rows, isLikelyGroupedHeaderRow)),
+        groupedSheet.sheetEntry.sheet_name
+      )
+    : new Map();
+  const groupingMap = mergeGroupingMaps(workspaceGroupingMap, workbookGroupingMap);
+
+  let lines = [];
+  let parserName = "direct_workbook_tb_normalizer";
+  let diagnostics = {
+    normalizer_version: NORMALIZER_VERSION,
+    basis,
+    source_sheet_names: sheetEntries.map((sheet) => sheet.sheet_name),
+  };
+
+  if (basis === "prior") {
+    const yearSheet = findFinancialYearSheetEntry(sheetEntries, sourceDocument.financial_year);
+    if (yearSheet) {
+      lines = buildMultiYearTbLines(yearSheet, groupingMap);
+      if (lines.length) {
+        parserName = "direct_multi_year_tb_normalizer";
+        diagnostics = {
+          ...diagnostics,
+          source_sheet_name: yearSheet.sheet_name,
+          line_count: lines.length,
+          grouping_matches: lines.filter((line) => line.group_code || line.group_name).length,
+        };
+      }
+    }
+  }
+
+  if (!lines.length && groupedSheet?.lines?.length) {
+    lines = groupedSheet.lines.map((line) => {
+      const grouping = resolveGroupingFromMap(groupingMap, line);
+      return {
+        ...line,
+        group_code: line.group_code || grouping?.group_code || null,
+        group_name: line.group_name || grouping?.group_name || null,
+        source_ref_json: {
+          ...(line.source_ref_json || {}),
+          grouping_source: grouping || null,
+        },
+      };
+    });
+    parserName = "direct_grouped_tb_normalizer";
+    diagnostics = {
+      ...diagnostics,
+      source_sheet_name: groupedSheet.sheetEntry.sheet_name,
+      line_count: lines.length,
+      grouping_matches: lines.filter((line) => line.group_code || line.group_name).length,
+    };
+  }
+
+  if (!lines.length) {
+    const inputSheet = findBestInputSheetEntry(sheetEntries);
+    if (inputSheet?.sheetEntry) {
+      lines = buildDirectWorkbookInputLines(inputSheet.sheetEntry, groupingMap);
+      if (lines.length) {
+        parserName = "direct_input_tb_normalizer";
+        diagnostics = {
+          ...diagnostics,
+          source_sheet_name: inputSheet.sheetEntry.sheet_name,
+          line_count: lines.length,
+          grouping_matches: lines.filter((line) => line.group_code || line.group_name).length,
+        };
+      }
+    }
+  }
+
+  if (!lines.length) {
+    const taskId = await createOrUpdateReviewTask({
+      workspaceId: sourceDocument.workspace_id,
+      sourceDocumentId: sourceDocument.id,
+      taskType: "SOURCE_NORMALIZATION_FAILED",
+      title: "Workbook source could not be parsed into canonical TB lines",
+      severity: "high",
+      payload: {
+        source_role: sourceDocument.source_role,
+        storage_path: sourceDocument.storage_path,
+      },
+    });
+    await updateSourceDocumentState(sourceDocument.id, "needs_review", "open", {
+      normalization_error: "direct_tb_parse_failed",
+      review_task_id: taskId,
+    });
+    return { ok: false, kind: "tb", reviewTaskId: taskId, state: "needs_review" };
+  }
+
+  const snapshotId = await upsertCanonicalTbSnapshot({
+    workspaceId: sourceDocument.workspace_id,
+    sourceDocumentId: sourceDocument.id,
+    companyId: sourceDocument.company_id,
+    financialYear: sourceDocument.financial_year,
+    basis,
+    parserName,
+    diagnostics,
+    lines,
+    createdBy: requestedBy,
+  });
+
+  if (sourceDocument.workspace_id && basis === "current") {
+    await pool.query(
+      `UPDATE reporting_workspaces
+       SET current_tb_snapshot_id = ?, updated_by = ?
+       WHERE id = ?`,
+      [snapshotId, requestedBy || null, sourceDocument.workspace_id]
+    );
+  }
+
+  await updateSourceDocumentState(sourceDocument.id, "normalized", "approved", {
+    canonical_tb_snapshot_id: snapshotId,
+    normalized_from_storage_path: true,
+  });
+
+  return { ok: true, kind: "tb", snapshotId, state: "normalized" };
+}
+
+async function normalizeDocxTemplateSource(sourceDocument) {
+  const blocks = extractDocxTemplateBlocks(sourceDocument);
+  if (!blocks.length) {
+    const taskId = await createOrUpdateReviewTask({
+      workspaceId: sourceDocument.workspace_id,
+      sourceDocumentId: sourceDocument.id,
+      taskType: "TEMPLATE_PARSE_FAILED",
+      title: "Template DOCX could not be parsed into reusable blocks",
+      severity: "medium",
+      payload: {
+        source_role: sourceDocument.source_role,
+        storage_path: sourceDocument.storage_path,
+      },
+    });
+    await updateSourceDocumentState(sourceDocument.id, "needs_review", "open", {
+      normalization_error: "template_blocks_empty",
+      review_task_id: taskId,
+    });
+    return { ok: false, kind: "template", reviewTaskId: taskId, state: "needs_review" };
+  }
+
+  const headings = blocks.filter((block) => block.block_type === "heading");
+  await updateSourceDocumentState(sourceDocument.id, "template_ready", "approved", {
+    template_normalized_at: new Date().toISOString(),
+    document_template_blocks: blocks,
+    document_template_summary: {
+      block_count: blocks.length,
+      heading_count: headings.length,
+      preview: blocks.slice(0, 8).map((block) => block.text),
+    },
+  });
+
+  return {
+    ok: true,
+    kind: "template",
+    state: "template_ready",
+    blockCount: blocks.length,
+    headingCount: headings.length,
+  };
+}
+
+async function normalizeDirectPdfStatementSource(sourceDocument) {
+  const absolutePath = ensureReadableSourcePath(sourceDocument);
+  const parsed = await pdfParse(fs.readFileSync(absolutePath));
+  const lines = String(parsed.text || "")
+    .split(/\r?\n/)
+    .map((line) => normalizeCellText(line))
+    .filter(Boolean);
+
+  const statementLines = parsePdfStatementLines(lines, sourceDocument.financial_year);
+  if (statementLines.length >= 6) {
+    const snapshotId = await upsertStatementSnapshot({
+      workspaceId: sourceDocument.workspace_id,
+      sourceDocumentId: sourceDocument.id,
+      companyId: sourceDocument.company_id,
+      financialYear: sourceDocument.financial_year,
+      snapshotKind: sourceDocument.workspace_id ? "prior" : "prior",
+      basis: "fs",
+      status: "review_required",
+      diagnostics: {
+        normalizer_version: NORMALIZER_VERSION,
+        pdf_page_count: parsed.numpages || 0,
+        extracted_line_count: lines.length,
+        parsed_statement_line_count: statementLines.length,
+        parser_name: "direct_pdf_text_statement_parser",
+      },
+      lines: statementLines,
+    });
+
+    await updateSourceDocumentState(sourceDocument.id, "normalized", "approved", {
+      statement_snapshot_id: snapshotId,
+      pdf_text_extract: {
+        page_count: parsed.numpages || 0,
+        parsed_statement_line_count: statementLines.length,
+        preview_lines: lines.slice(0, 20),
+      },
+    });
+
+    return {
+      ok: true,
+      kind: "statement",
+      snapshotId,
+      lineCount: statementLines.length,
+      state: "normalized",
+    };
+  }
+
+  const taskId = await createOrUpdateReviewTask({
+    workspaceId: sourceDocument.workspace_id,
+    sourceDocumentId: sourceDocument.id,
+    taskType: "PDF_STATEMENT_REVIEW_REQUIRED",
+    title: "Prior statement PDF text was extracted and needs structured review",
+    severity: lines.length >= 20 ? "medium" : "high",
+    payload: {
+      page_count: parsed.numpages || 0,
+      preview_lines: lines.slice(0, 20),
+      source_role: sourceDocument.source_role,
+    },
+  });
+
+  await updateSourceDocumentState(sourceDocument.id, "needs_review", "open", {
+    normalization_error: "direct_pdf_structured_parse_pending",
+    review_task_id: taskId,
+    pdf_text_extract: {
+      page_count: parsed.numpages || 0,
+      preview_lines: lines.slice(0, 20),
+    },
+  });
+
+  return {
+    ok: false,
+    kind: "statement",
+    reviewTaskId: taskId,
+    state: "needs_review",
+    pageCount: parsed.numpages || 0,
+  };
+}
+
 async function normalizeSourceDocument(sourceDocumentId, { requestedBy = null } = {}) {
   const [[sourceDocumentRow]] = await pool.query(
     `SELECT *
@@ -1009,19 +1822,31 @@ async function normalizeSourceDocument(sourceDocumentId, { requestedBy = null } 
     return normalizeLegacyExcelSource(sourceDocument, requestedBy);
   }
 
-  if (shouldUseTbPath && sourceDocument.legacy_fs_source_file_id) {
-    return normalizeLegacyTbSource(sourceDocument, requestedBy);
-  }
-
-  if (shouldUseFsPath && sourceDocument.legacy_fs_source_file_id) {
-    return normalizeLegacyFsSource(sourceDocument, requestedBy);
-  }
-
   if (role.endsWith("_template_docx")) {
+    if (sourceDocument.storage_path) {
+      return normalizeDocxTemplateSource(sourceDocument);
+    }
+
     await updateSourceDocumentState(sourceDocument.id, "template_ready", "approved", {
       template_normalized_at: new Date().toISOString(),
     });
     return { ok: true, kind: "template", state: "template_ready" };
+  }
+
+  if (shouldUseTbPath && sourceDocument.storage_path) {
+    return normalizeDirectWorkbookTbSource(sourceDocument, requestedBy);
+  }
+
+  if (shouldUseTbPath && sourceDocument.legacy_fs_source_file_id) {
+    return normalizeLegacyTbSource(sourceDocument, requestedBy);
+  }
+
+  if (shouldUseFsPath && sourceDocument.storage_path && String(sourceDocument.source_role || "").toLowerCase().endsWith("_pdf")) {
+    return normalizeDirectPdfStatementSource(sourceDocument);
+  }
+
+  if (shouldUseFsPath && sourceDocument.legacy_fs_source_file_id) {
+    return normalizeLegacyFsSource(sourceDocument, requestedBy);
   }
 
   const taskId = await createOrUpdateReviewTask({

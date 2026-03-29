@@ -111,6 +111,122 @@ const fmtDate = (s) => {
   } catch { return s; }
 };
 
+const API_ROOT = `${process.env.REACT_APP_API_URL || ""}/api`;
+
+const buildApiUrl = (pathname = "") => {
+  const normalized = String(pathname || "").trim();
+  if (!normalized) return "";
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  if (normalized.startsWith("/api/")) {
+    return `${process.env.REACT_APP_API_URL || ""}${normalized}`;
+  }
+  return `${API_ROOT}${normalized.startsWith("/") ? normalized : `/${normalized}`}`;
+};
+
+const extractFilenameFromDisposition = (value = "", fallback = "download.bin") => {
+  const utf8Match = String(value || "").match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      return utf8Match[1];
+    }
+  }
+
+  const asciiMatch = String(value || "").match(/filename=\"?([^\"]+)\"?/i);
+  if (asciiMatch?.[1]) return asciiMatch[1];
+  return fallback;
+};
+
+async function downloadApiBinary(pathname, { method = "GET", body = null, fallbackName = "download.bin" } = {}) {
+  const token = localStorage.getItem("token");
+  const response = await fetch(buildApiUrl(pathname), {
+    method,
+    headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    let message = `Download failed (${response.status})`;
+    try {
+      const payload = await response.json();
+      message = payload?.message || payload?.error || message;
+    } catch {
+      // ignore non-json error bodies
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const filename = extractFilenameFromDisposition(
+    response.headers.get("content-disposition"),
+    fallbackName
+  );
+
+  const objectUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(objectUrl);
+
+  return filename;
+}
+
+async function resolveReportingWorkspaceForLegacyFile({ fileId, companyId, financialYear }) {
+  try {
+    const { data } = await API.get(`/reporting/legacy/current-excel/${fileId}`);
+    return data;
+  } catch (error) {
+    if (error?.response?.status !== 404) throw error;
+    const { data } = await API.post(`/reporting/bootstrap/current-excel/${fileId}`, {
+      ...(companyId ? { company_id: Number(companyId) } : {}),
+      ...(financialYear ? { financial_year: Number(financialYear) } : {}),
+    });
+    return data;
+  }
+}
+
+async function prepareWorkspaceExportBundle({
+  fileId,
+  companyId,
+  financialYear,
+  includeNotes = true,
+  saveNotes = true,
+  replaceExisting = true,
+  scope = "all",
+} = {}) {
+  const workspacePayload = await resolveReportingWorkspaceForLegacyFile({
+    fileId,
+    companyId,
+    financialYear,
+  });
+
+  const workspaceId = Number(workspacePayload?.workspace?.id || 0) || null;
+  if (!workspaceId) {
+    throw new Error("Workspace not found for selected file");
+  }
+
+  const { data } = await API.post(`/reporting/workspaces/${workspaceId}/prepare-export`, {
+    scope,
+    current_status: "review_required",
+    prior_status: "review_required",
+    include_notes: includeNotes,
+    save_notes: saveNotes,
+    replace_existing: replaceExisting,
+  });
+
+  return {
+    workspaceId,
+    payload: data,
+  };
+}
+
 const STATUS_COLORS = {
   pending:  { bg: T.amberLight,  text: T.amber,  label: "รอตรวจ" },
   edited:   { bg: T.blueLight,   text: T.blue,   label: "แก้ไขแล้ว" },
@@ -1802,6 +1918,11 @@ function FinancialPage() {
   const [tab, setTab] = useState("bs");
   const [accountDetailModal, setAccountDetailModal] = useState(null);
   const [accountDetailLoading, setAccountDetailLoading] = useState(false);
+  const [preparingExport, setPreparingExport] = useState(false);
+  const [downloadingWord, setDownloadingWord] = useState(false);
+  const [workspaceInfo, setWorkspaceInfo] = useState(null);
+  const [exportContext, setExportContext] = useState(null);
+  const [exportStatusText, setExportStatusText] = useState("");
 
   useEffect(() => {
     API.get("/files").then(({ data }) => setFiles(Array.isArray(data) ? data : data.data || []));
@@ -1814,6 +1935,12 @@ function FinancialPage() {
 
   useEffect(() => {
     if (fileId) localStorage.setItem("excel_selected_file_id", String(fileId));
+  }, [fileId]);
+
+  useEffect(() => {
+    setWorkspaceInfo(null);
+    setExportContext(null);
+    setExportStatusText("");
   }, [fileId]);
 
   const selectedFile = useMemo(
@@ -1892,6 +2019,73 @@ function FinancialPage() {
     }
     setSavingSnapshot(false);
   };
+
+  const getWorkspaceSeed = useCallback(() => ({
+    companyId:
+      coverData?.sme_company_id ||
+      coverData?.company?.id ||
+      summary?.company_id ||
+      selectedFile?.customer_id ||
+      localStorage.getItem("excel_selected_company_id") ||
+      undefined,
+    financialYear:
+      coverData?.financial_year ||
+      summary?.financial_year ||
+      selectedFile?.financial_year ||
+      deriveYearFromFileName(selectedFile?.original_name) ||
+      undefined,
+  }), [coverData, summary, selectedFile, deriveYearFromFileName]);
+
+  const prepareExport = useCallback(async () => {
+    if (!fileId) return;
+    setPreparingExport(true);
+    setExportStatusText("");
+    try {
+      const { companyId, financialYear } = getWorkspaceSeed();
+      const { payload } = await prepareWorkspaceExportBundle({
+        fileId,
+        companyId,
+        financialYear,
+        includeNotes: true,
+        saveNotes: true,
+        replaceExisting: true,
+        scope: "all",
+      });
+
+      setWorkspaceInfo(payload?.workspace || null);
+      setExportContext(payload?.export_context || null);
+      setExportStatusText("เตรียม export และซิงก์ร่างหมายเหตุเรียบร้อยแล้ว");
+      await load(fileId);
+    } catch (e) {
+      const message = e?.response?.data?.message || e?.response?.data?.error || e.message;
+      alert(`เตรียม export ไม่สำเร็จ: ${message}`);
+    } finally {
+      setPreparingExport(false);
+    }
+  }, [fileId, getWorkspaceSeed, load]);
+
+  const openExportPath = useCallback((pathname) => {
+    const nextUrl = buildApiUrl(pathname);
+    if (!nextUrl) return;
+    window.open(nextUrl, "_blank", "noopener,noreferrer");
+  }, []);
+
+  const downloadWordExport = useCallback(async () => {
+    if (!exportContext?.word_url) return;
+    setDownloadingWord(true);
+    try {
+      await downloadApiBinary(exportContext.word_url, {
+        method: "POST",
+        body: {},
+        fallbackName: `${selectedFile?.original_name || "financial-statement"}.docx`,
+      });
+    } catch (e) {
+      const message = e?.response?.data?.message || e?.response?.data?.error || e.message;
+      alert(`ดาวน์โหลด Word ไม่สำเร็จ: ${message}`);
+    } finally {
+      setDownloadingWord(false);
+    }
+  }, [exportContext, selectedFile]);
 
   const showPrev = !!prevSummary;
 
@@ -2166,6 +2360,54 @@ function FinancialPage() {
             : "ยังไม่พบ snapshot งบปีก่อนของบริษัทนี้ ระบบจะแสดงเฉพาะปีปัจจุบันจนกว่าจะบันทึกงบของปีก่อน"}
         </div>
       </Card>
+
+      {fileId && (
+        <Card style={{ padding: "16px 20px", marginBottom: 20 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Btn variant="primary" onClick={prepareExport} disabled={preparingExport}>
+              {preparingExport ? <><Spinner size={14} /> เตรียม Export...</> : "🪄 เตรียม Export"}
+            </Btn>
+            {exportContext?.word_url && (
+              <Btn variant="default" onClick={downloadWordExport} disabled={downloadingWord}>
+                {downloadingWord ? <Spinner size={14} /> : "📝"} Word
+              </Btn>
+            )}
+            {exportContext?.pdf_payload_url && (
+              <Btn variant="default" onClick={() => openExportPath(exportContext.pdf_payload_url)}>
+                📄 PDF Payload
+              </Btn>
+            )}
+            {exportContext?.notes_summary_url && (
+              <Btn variant="default" onClick={() => openExportPath(exportContext.notes_summary_url)}>
+                📝 Notes
+              </Btn>
+            )}
+          </div>
+          {(exportStatusText || workspaceInfo || exportContext) && (
+            <div style={{ marginTop: 14 }}>
+              {exportStatusText && <div style={{ marginBottom: 12 }}><Alert type="success">{exportStatusText}</Alert></div>}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Workspace</div>
+                  <div style={{ marginTop: 4, fontWeight: 800, color: T.text }}>{workspaceInfo?.workspace_code || workspaceInfo?.id || "—"}</div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Word Export</div>
+                  <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.word_url ? T.green : T.textMuted }}>
+                    {exportContext?.word_url ? "พร้อมดาวน์โหลด" : "ยังไม่พร้อม"}
+                  </div>
+                </div>
+                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Notes Draft</div>
+                  <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.notes_summary_url ? T.green : T.textMuted }}>
+                    {exportContext?.notes_summary_url ? "ซิงก์แล้ว" : "ยังไม่พร้อม"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       {!fileId ? (
         <Card><Empty icon="⚖" title="เลือกไฟล์เพื่อดูงบการเงิน" desc="ต้องมีชีท 'Sum Lead' ในไฟล์" /></Card>
@@ -2750,6 +2992,7 @@ function NotesExplorerPage() {
   const [modal, setModal] = useState(false);
   const [form, setForm] = useState({ mapped_group_code: "", note_title: "", note_type: "STANDARD_TABLE", description_top: "", description_bottom: "" });
   const [saving, setSaving] = useState(false);
+  const [syncingWorkspaceNotes, setSyncingWorkspaceNotes] = useState(false);
 
   const deriveYearFromFileName = useCallback((name) => {
     const matches = String(name || "").match(/(?:^|[^0-9])(25\d{2}|20\d{2})(?=[^0-9]|$)/g);
@@ -2829,16 +3072,32 @@ function NotesExplorerPage() {
     const map = new Map();
     (detail?.accounts || []).forEach((item) => {
       const key = item.account_code || item.account_name;
-      map.set(key, { account_code: item.account_code, account_name: item.account_name, current_amount: Number(item.current_amount || 0), compare_amount: 0 });
+      map.set(key, {
+        account_code: item.account_code,
+        account_name: item.account_name,
+        current_amount: Number(item.current_amount || 0),
+        compare_amount: Number(item.previous_amount || 0),
+      });
     });
     (compareDetail?.accounts || []).forEach((item) => {
       const key = item.account_code || item.account_name;
       const next = map.get(key) || { account_code: item.account_code, account_name: item.account_name, current_amount: 0, compare_amount: 0 };
-      next.compare_amount = Number(item.current_amount || 0);
+      next.compare_amount = Number(item.current_amount || item.previous_amount || 0);
       map.set(key, next);
     });
     return Array.from(map.values());
   }, [detail, compareDetail]);
+
+  const getWorkspaceSeed = useCallback(() => ({
+    companyId:
+      selectedFile?.customer_id ||
+      localStorage.getItem("excel_selected_company_id") ||
+      undefined,
+    financialYear:
+      selectedFile?.financial_year ||
+      deriveYearFromFileName(selectedFile?.original_name) ||
+      undefined,
+  }), [selectedFile, deriveYearFromFileName]);
 
   const generateAI = async () => {
     if (!fileId) return alert("กรุณาเลือกไฟล์");
@@ -2852,6 +3111,33 @@ function NotesExplorerPage() {
       setAiResult("❌ เกิดข้อผิดพลาด: " + (e.response?.data?.error || e.message));
     }
     setGenerating(false);
+  };
+
+  const syncWorkspaceNotes = async () => {
+    if (!fileId) return alert("กรุณาเลือกไฟล์");
+    setSyncingWorkspaceNotes(true);
+    setAiResult("");
+    try {
+      const { companyId, financialYear } = getWorkspaceSeed();
+      const { payload } = await prepareWorkspaceExportBundle({
+        fileId,
+        companyId,
+        financialYear,
+        includeNotes: true,
+        saveNotes: true,
+        replaceExisting: true,
+        scope: "all",
+      });
+
+      await loadSummary(fileId, setSummaryRows);
+      const noteCount = payload?.notes_save?.result?.note_count || payload?.notes_save?.note_count || 0;
+      setAiResult(`✅ ซิงก์ร่างหมายเหตุจาก workspace สำเร็จ ${noteCount} รายการ`);
+    } catch (e) {
+      const message = e?.response?.data?.message || e?.response?.data?.error || e.message;
+      setAiResult(`❌ ซิงก์ร่างหมายเหตุจาก workspace ไม่สำเร็จ: ${message}`);
+    } finally {
+      setSyncingWorkspaceNotes(false);
+    }
   };
 
   const openAdd = () => {
@@ -2905,9 +3191,24 @@ function NotesExplorerPage() {
             </select>
           </div>
         </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>ซิงก์หมายเหตุจาก Workspace</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>
+              ใช้ current/prior snapshots และ template ในระบบใหม่เพื่ออัปเดตร่างหมายเหตุ
+            </div>
+          </div>
+          <Btn onClick={syncWorkspaceNotes} disabled={!fileId || syncingWorkspaceNotes}>
+            {syncingWorkspaceNotes ? <><Spinner size={14} /> กำลังซิงก์...</> : "ซิงก์หมายเหตุ"}
+          </Btn>
+        </div>
       </Card>
 
-      {aiResult && <div style={{ marginBottom: 16 }}><Alert type={aiResult.startsWith("❌") ? "error" : "success"}>{aiResult.startsWith("❌") ? aiResult : "✅ AI สร้างหมายเหตุสำเร็จแล้ว"}</Alert></div>}
+      {aiResult && (
+        <div style={{ marginBottom: 16 }}>
+          <Alert type={aiResult.startsWith("❌") ? "error" : "success"}>{aiResult}</Alert>
+        </div>
+      )}
 
       {!fileId ? (
         <Card><Empty icon="📝" title="เลือกไฟล์เพื่อดูหมายเหตุ" /></Card>

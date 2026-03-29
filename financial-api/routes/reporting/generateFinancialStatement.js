@@ -1090,6 +1090,452 @@ async function ensureDocumentCoverDefaults(fileId, { companyId, financialYear, c
   ).catch(() => null);
 }
 
+function buildComparativeKey(item = {}, index = 0) {
+  const code = String(item?.code || "").trim();
+  if (code) return `code:${code}`;
+
+  const label = String(item?.label || "").trim().toLowerCase();
+  if (label) return `label:${label}`;
+
+  return `index:${index}`;
+}
+
+function mergeComparativeItems(currentItems = [], priorItems = []) {
+  const priorMap = new Map();
+  for (let index = 0; index < (priorItems || []).length; index += 1) {
+    const item = priorItems[index] || {};
+    priorMap.set(buildComparativeKey(item, index), item);
+  }
+
+  const usedKeys = new Set();
+  const merged = (currentItems || []).map((item, index) => {
+    const key = buildComparativeKey(item, index);
+    const prior = priorMap.get(key);
+    if (prior) usedKeys.add(key);
+
+    return {
+      ...item,
+      prev: prior ? Number(n(prior.curr ?? prior.prev ?? 0)) : Number(n(item.prev || 0)),
+    };
+  });
+
+  for (let index = 0; index < (priorItems || []).length; index += 1) {
+    const item = priorItems[index] || {};
+    const key = buildComparativeKey(item, index);
+    if (usedKeys.has(key)) continue;
+
+    merged.push({
+      ...item,
+      curr: 0,
+      prev: Number(n(item.curr ?? item.prev ?? 0)),
+    });
+  }
+
+  return merged;
+}
+
+function sectionTotal(items = [], field = "curr") {
+  return (items || []).reduce((sum, item) => sum + Number(n(item?.[field] || 0)), 0);
+}
+
+function applyPriorSummaryToSections(currentSections, priorSummary) {
+  if (!currentSections || !priorSummary) return currentSections;
+
+  const assetsCurrentItems = mergeComparativeItems(
+    currentSections.assets?.current?.items || [],
+    priorSummary.assets?.current?.items || []
+  );
+  const assetsNonCurrentItems = mergeComparativeItems(
+    currentSections.assets?.non_current?.items || [],
+    priorSummary.assets?.non_current?.items || []
+  );
+  const liabilitiesCurrentItems = mergeComparativeItems(
+    currentSections.liabilities?.current?.items || [],
+    priorSummary.liabilities?.current?.items || []
+  );
+  const liabilitiesNonCurrentItems = mergeComparativeItems(
+    currentSections.liabilities?.non_current?.items || [],
+    priorSummary.liabilities?.non_current?.items || []
+  );
+  const equityItems = mergeComparativeItems(
+    currentSections.equity?.items || [],
+    priorSummary.equity?.items || []
+  );
+  const incomeItems = mergeComparativeItems(
+    currentSections.income?.items || [],
+    priorSummary.income?.items || []
+  );
+  const expenseItems = mergeComparativeItems(
+    currentSections.expenses?.items || [],
+    priorSummary.expenses?.items || []
+  );
+
+  const assetsCurrentPrevTotal =
+    Number(n(priorSummary.assets?.current?.total?.curr ?? priorSummary.assets?.current?.total?.prev)) ||
+    sectionTotal(assetsCurrentItems, "prev");
+  const assetsNonCurrentPrevTotal =
+    Number(n(priorSummary.assets?.non_current?.total?.curr ?? priorSummary.assets?.non_current?.total?.prev)) ||
+    sectionTotal(assetsNonCurrentItems, "prev");
+  const liabilitiesCurrentPrevTotal =
+    Number(n(priorSummary.liabilities?.current?.total?.curr ?? priorSummary.liabilities?.current?.total?.prev)) ||
+    sectionTotal(liabilitiesCurrentItems, "prev");
+  const liabilitiesNonCurrentPrevTotal =
+    Number(n(priorSummary.liabilities?.non_current?.total?.curr ?? priorSummary.liabilities?.non_current?.total?.prev)) ||
+    sectionTotal(liabilitiesNonCurrentItems, "prev");
+  const equityPrevTotal =
+    Number(n(priorSummary.equity?.total?.curr ?? priorSummary.equity?.total?.prev)) ||
+    sectionTotal(equityItems, "prev");
+  const incomePrevTotal =
+    Number(n(priorSummary.income?.total?.curr ?? priorSummary.income?.total?.prev)) ||
+    sectionTotal(incomeItems, "prev");
+  const expensePrevTotal =
+    Number(n(priorSummary.expenses?.total?.curr ?? priorSummary.expenses?.total?.prev)) ||
+    sectionTotal(expenseItems, "prev");
+
+  const totalAssetsCurr = Number(n(currentSections.assets?.total?.curr)) || (sectionTotal(assetsCurrentItems, "curr") + sectionTotal(assetsNonCurrentItems, "curr"));
+  const totalAssetsPrev = Number(n(priorSummary.assets?.total?.curr ?? priorSummary.assets?.total?.prev)) || (assetsCurrentPrevTotal + assetsNonCurrentPrevTotal);
+  const totalLiabilitiesCurr = Number(n(currentSections.liabilities?.total?.curr)) || (sectionTotal(liabilitiesCurrentItems, "curr") + sectionTotal(liabilitiesNonCurrentItems, "curr"));
+  const totalLiabilitiesPrev = Number(n(priorSummary.liabilities?.total?.curr ?? priorSummary.liabilities?.total?.prev)) || (liabilitiesCurrentPrevTotal + liabilitiesNonCurrentPrevTotal);
+  const totalEquityCurr = Number(n(currentSections.equity?.total?.curr)) || sectionTotal(equityItems, "curr");
+  const totalEquityPrev = Number(n(priorSummary.equity?.total?.curr ?? priorSummary.equity?.total?.prev)) || equityPrevTotal;
+  const netProfitCurr = Number(n(currentSections.profit_loss?.net_profit_loss?.curr)) || (sectionTotal(incomeItems, "curr") - sectionTotal(expenseItems, "curr"));
+  const netProfitPrev = Number(n(priorSummary.profit_loss?.net_profit_loss?.curr ?? priorSummary.profit_loss?.net_profit_loss?.prev)) || (incomePrevTotal - expensePrevTotal);
+
+  const issues = Array.from(
+    new Set([
+      ...(currentSections.checks?.issues || []),
+      ...(priorSummary.checks?.issues || []),
+    ])
+  );
+
+  return {
+    ...currentSections,
+    financial_year: currentSections.financial_year ?? priorSummary.financial_year ?? null,
+    assets: {
+      current: {
+        items: assetsCurrentItems,
+        total: {
+          curr: Number(n(currentSections.assets?.current?.total?.curr)) || sectionTotal(assetsCurrentItems, "curr"),
+          prev: assetsCurrentPrevTotal,
+        },
+      },
+      non_current: {
+        items: assetsNonCurrentItems,
+        total: {
+          curr: Number(n(currentSections.assets?.non_current?.total?.curr)) || sectionTotal(assetsNonCurrentItems, "curr"),
+          prev: assetsNonCurrentPrevTotal,
+        },
+      },
+      total: { curr: totalAssetsCurr, prev: totalAssetsPrev },
+      grand_total: { title: currentSections.assets?.grand_total?.title || "รวมสินทรัพย์", curr: totalAssetsCurr, prev: totalAssetsPrev },
+    },
+    liabilities: {
+      current: {
+        items: liabilitiesCurrentItems,
+        total: {
+          curr: Number(n(currentSections.liabilities?.current?.total?.curr)) || sectionTotal(liabilitiesCurrentItems, "curr"),
+          prev: liabilitiesCurrentPrevTotal,
+        },
+      },
+      non_current: {
+        items: liabilitiesNonCurrentItems,
+        total: {
+          curr: Number(n(currentSections.liabilities?.non_current?.total?.curr)) || sectionTotal(liabilitiesNonCurrentItems, "curr"),
+          prev: liabilitiesNonCurrentPrevTotal,
+        },
+      },
+      total: { curr: totalLiabilitiesCurr, prev: totalLiabilitiesPrev },
+      grand_total: { title: currentSections.liabilities?.grand_total?.title || "รวมหนี้สิน", curr: totalLiabilitiesCurr, prev: totalLiabilitiesPrev },
+    },
+    equity: {
+      items: equityItems,
+      total: { curr: totalEquityCurr, prev: totalEquityPrev },
+    },
+    income: {
+      items: incomeItems,
+      total: {
+        curr: Number(n(currentSections.income?.total?.curr)) || sectionTotal(incomeItems, "curr"),
+        prev: incomePrevTotal,
+      },
+    },
+    expenses: {
+      items: expenseItems,
+      total: {
+        curr: Number(n(currentSections.expenses?.total?.curr)) || sectionTotal(expenseItems, "curr"),
+        prev: expensePrevTotal,
+      },
+    },
+    profit_loss: {
+      net_profit_loss: { curr: netProfitCurr, prev: netProfitPrev },
+    },
+    total_liabilities_equity: {
+      title: currentSections.total_liabilities_equity?.title || "รวมหนี้สินและส่วนของผู้ถือหุ้น",
+      curr: totalLiabilitiesCurr + totalEquityCurr,
+      prev: totalLiabilitiesPrev + totalEquityPrev,
+    },
+    checks: {
+      balance_sheet_balanced:
+        Math.abs(totalAssetsCurr - (totalLiabilitiesCurr + totalEquityCurr)) < 1 &&
+        Math.abs(totalAssetsPrev - (totalLiabilitiesPrev + totalEquityPrev)) < 1,
+      issues,
+    },
+  };
+}
+
+function buildGroupArrayFromSections(sections) {
+  return [
+    ...(sections?.assets?.current?.items || []),
+    ...(sections?.assets?.non_current?.items || []),
+    ...(sections?.liabilities?.current?.items || []),
+    ...(sections?.liabilities?.non_current?.items || []),
+    ...(sections?.equity?.items || []),
+    ...(sections?.income?.items || []),
+    ...(sections?.expenses?.items || []),
+  ].map((item) => ({
+    code: String(item?.code || "").trim(),
+    name: String(item?.label || item?.code || "").trim(),
+    curr: Number(n(item?.curr || 0)),
+    prev: Number(n(item?.prev || 0)),
+  }));
+}
+
+async function resolveComparativeContextForFile(fileId, { customer = null, cover = null } = {}) {
+  const fileMeta = await fetchExcelFileMeta(fileId);
+  const currentFileName = customer?.file_original_name || fileMeta?.original_name || null;
+
+  let snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
+  let currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
+
+  if (!snapshotCompanyId || (cover?.sme_company_id && Number(snapshotCompanyId) === Number(cover.sme_company_id))) {
+    snapshotCompanyId =
+      await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
+      await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id) ||
+      await mapCustomerIdToSnapshotCompanyId(fileMeta?.customer_id);
+  }
+
+  if (currentFinancialYear == null) {
+    currentFinancialYear =
+      normalizeFinancialYear(fileMeta?.financial_year) ??
+      parseFinancialYearFromFilename(fileMeta?.original_name);
+  }
+
+  const inferredContext = (!snapshotCompanyId || currentFinancialYear == null)
+    ? await inferSnapshotContextFromPipeline(currentFileName, currentFinancialYear)
+    : null;
+
+  if (!snapshotCompanyId && inferredContext?.companyId) {
+    snapshotCompanyId = inferredContext.companyId;
+  }
+  if (currentFinancialYear == null && inferredContext?.priorYear != null) {
+    currentFinancialYear = inferredContext.priorYear + 1;
+  }
+
+  let workspace = await findWorkspaceByLegacyExcelFileId(fileId);
+  if (!workspace && currentFinancialYear) {
+    try {
+      const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
+        legacyExcelFileId: fileId,
+        companyId: snapshotCompanyId || null,
+        financialYear: currentFinancialYear,
+        createdBy: null,
+      });
+      workspace = bootstrapPayload?.workspace || null;
+    } catch (workspaceErr) {
+      console.warn("[financial/export] workspace bootstrap warning:", workspaceErr.message);
+    }
+  }
+
+  if (workspace?.company_id) {
+    snapshotCompanyId = Number(workspace.company_id) || snapshotCompanyId;
+  }
+  if (workspace?.financial_year) {
+    currentFinancialYear = normalizeFinancialYear(workspace.financial_year) ?? currentFinancialYear;
+  }
+
+  let workspaceReadiness = workspace ? await getWorkspaceReadiness(workspace.id) : null;
+  if (
+    workspace?.id &&
+    !workspaceReadiness?.workspace?.prior_source_document_id &&
+    !workspaceReadiness?.workspace?.approved_prior_snapshot_id
+  ) {
+    try {
+      const autoAttached = await autoAttachUniqueLegacyPriorSource({
+        workspaceId: workspace.id,
+        createdBy: null,
+      });
+      if (autoAttached?.workspace) {
+        workspaceReadiness = autoAttached;
+        workspace = autoAttached.workspace;
+      }
+    } catch (priorAttachErr) {
+      console.warn("[financial/export] prior source auto-attach warning:", priorAttachErr.message);
+    }
+  }
+
+  const sourceDocuments = workspaceReadiness?.sourceDocuments || [];
+  const priorSourceDocumentId =
+    Number(workspaceReadiness?.workspace?.prior_source_document_id || workspace?.prior_source_document_id || 0) || null;
+  const priorSourceDocument =
+    (priorSourceDocumentId
+      ? sourceDocuments.find((item) => Number(item.id) === priorSourceDocumentId)
+      : null) ||
+    sourceDocuments.find((item) => ["prev_tb_excel", "prev_tb_xlsx", "prev_fs_xlsx", "prev_fs_pdf"].includes(String(item.source_role || ""))) ||
+    null;
+
+  if (
+    workspace?.id &&
+    (
+      (workspaceReadiness?.readiness?.currentCanonicalTbReady && !workspaceReadiness?.readiness?.currentStatementReady) ||
+      (workspaceReadiness?.readiness?.priorCanonicalTbReady && !workspaceReadiness?.readiness?.priorStatementReady)
+    )
+  ) {
+    try {
+      await generateWorkspaceStatements(workspace.id, {
+        scope: "all",
+        requestedBy: null,
+        currentStatus: "review_required",
+        priorStatus: "review_required",
+      });
+      workspaceReadiness = await getWorkspaceReadiness(workspace.id);
+      workspace = workspaceReadiness?.workspace || workspace;
+    } catch (statementGenerationErr) {
+      console.warn("[financial/export] statement generation warning:", statementGenerationErr.message);
+    }
+  }
+
+  const previousFinancialYear = currentFinancialYear != null ? currentFinancialYear - 1 : null;
+  let previousSnapshot = null;
+
+  if (snapshotCompanyId && previousFinancialYear && (priorSourceDocument || workspaceReadiness?.workspace?.approved_prior_snapshot_id)) {
+    previousSnapshot = await fetchPriorYearSnapshot(
+      snapshotCompanyId,
+      previousFinancialYear,
+      {
+        sourceDocumentId: priorSourceDocument?.id || null,
+        legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
+        approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
+      }
+    );
+  }
+
+  if (!previousSnapshot) {
+    previousSnapshot = await fetchPriorYearSnapshot(snapshotCompanyId, previousFinancialYear);
+  }
+
+  if (!previousSnapshot && workspace?.id && priorSourceDocument?.legacy_fs_source_file_id) {
+    try {
+      const priorNormalizationJob = await ensureLegacyPriorNormalizationEnqueued({
+        workspaceId: workspace.id,
+        requestedBy: null,
+      });
+      if (["snapshot_exists", "snapshot_repaired"].includes(String(priorNormalizationJob?.state || ""))) {
+        previousSnapshot = await fetchPriorYearSnapshot(
+          snapshotCompanyId,
+          previousFinancialYear,
+          {
+            sourceDocumentId: priorSourceDocument?.id || null,
+            legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
+            approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
+          }
+        );
+      }
+    } catch (priorNormalizationErr) {
+      console.warn("[financial/export] prior normalization warning:", priorNormalizationErr.message);
+    }
+  }
+
+  return {
+    currentFinancialYear,
+    previousFinancialYear,
+    previousSnapshot,
+    workspace: workspaceReadiness?.workspace || workspace || null,
+  };
+}
+
+async function buildFinancialPayloadData(fileId) {
+  const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
+    fetchSumLeadRows(fileId),
+    fetchAccountGroupsMaster(),
+    fetchCompanyAndCover(fileId),
+  ]);
+
+  if (!sumLeadResult) {
+    const error = new Error("ไม่พบ Sum Lead sheet");
+    error.statusCode = 404;
+    error.errorCode = "NOT_FOUND";
+    throw error;
+  }
+
+  const { customer, cover } = companyAndCover;
+  const comparativeContext = await resolveComparativeContextForFile(fileId, { customer, cover });
+  const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
+
+  const sectionsRaw = buildFSSections(sumLeadResult.rows, masterMap);
+  const sectionsWithComparative = comparativeContext?.previousSnapshot?.summary
+    ? applyPriorSummaryToSections(sectionsRaw, comparativeContext.previousSnapshot.summary)
+    : sectionsRaw;
+  const sections = attachNoteRefsToSections(sectionsWithComparative, financialNotes);
+
+  let financialYearRaw =
+    comparativeContext?.currentFinancialYear ??
+    cover?.financial_year ??
+    null;
+  if (!Number.isFinite(Number(financialYearRaw)) && Array.isArray(financialNotes) && financialNotes.length > 0) {
+    financialYearRaw = financialNotes[0]?.financial_year ?? null;
+  }
+
+  const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
+  const yearBE = Number.isFinite(rawNum)
+    ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
+    : new Date().getFullYear() + 543;
+  const prevYearBE = yearBE - 1;
+  const companyName = buildCompanyName(customer);
+
+  return {
+    customer,
+    cover,
+    financialNotes,
+    sections,
+    yearBE,
+    prevYearBE,
+    companyName,
+    previousSnapshot: comparativeContext?.previousSnapshot || null,
+    workspace: comparativeContext?.workspace || null,
+    groupArr: buildGroupArrayFromSections(sections),
+    payload: {
+      meta: {
+        company_name: companyName,
+        company: {
+          company_name: companyName,
+          name: buildCompanyName(customer),
+          address: customer.address || "",
+          address_th: [customer.address, customer.subdistrict, customer.district, customer.province, customer.zipcode].filter(Boolean).join(" "),
+          tax_id: customer.tax_id || "",
+          entity_type: customer.entity_type || "",
+          business_type: customer.business_type || "",
+          registration_date: null,
+        },
+        financial_year: yearBE,
+        year: yearBE,
+        report_date: cover.report_date || null,
+        auditor_name: cover.auditor_name || "",
+        auditor_license: cover.auditor_license || "",
+        auditor_company: cover.auditor_company_name || "",
+        auditor_address: cover.auditor_address || "",
+        director1_name: customer.director1_name || "",
+        director2_name: customer.director2_name || "",
+        approval_meeting_no: `1/${yearBE}`,
+        approval_date: `30 เมษายน ${yearBE + 1}`,
+      },
+      ...sections,
+      financial_notes: financialNotes,
+      previous_snapshot: comparativeContext?.previousSnapshot || null,
+      _year_str: String(yearBE),
+      _prev_year_str: String(prevYearBE),
+    },
+  };
+}
+
 // ═══════════════════════════════════════════════════════════════
 // GET /api/financial/summary/:fileId
 // ─── ใช้ preview ก่อน generate (ตรวจ queue + แสดง group list)
@@ -1449,75 +1895,12 @@ router.post("/pdf/:fileId", async (req, res) => {
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
-    // ดึงข้อมูลทั้งหมดพร้อมกัน
-    const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
-      fetchSumLeadRows(fileId),
-      fetchAccountGroupsMaster(),
-      fetchCompanyAndCover(fileId),
-    ]);
-
-    if (!sumLeadResult) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
-    const sumLeadRowsResult = sumLeadResult.rows;
-
-    const { customer, cover } = companyAndCover;
-    const sectionsRaw = buildFSSections(sumLeadRowsResult, masterMap);
-
-    // ดึง financial notes
-    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
-    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
-
-    // build yearStr สำหรับ PDF header (รองรับกรณีปีเป็น AD/BE)
-    let financialYearRaw = cover?.financial_year ?? null;
-    if (
-      !Number.isFinite(Number(financialYearRaw)) &&
-      Array.isArray(financialNotes) &&
-      financialNotes.length > 0
-    ) {
-      financialYearRaw = financialNotes[0]?.financial_year ?? null;
-    }
-    const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
-    const yearBE = Number.isFinite(rawNum)
-      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
-      : new Date().getFullYear() + 543;
-    const prevYearBE = yearBE - 1;
-
-    const companyName = buildCompanyName(customer);
-
-    // payload ที่ FinancialStatementPreview รับได้
-    const payload = {
-      meta: {
-        company_name:    companyName,
-        company: {
-          company_name:  companyName,
-          name:          buildCompanyName(customer),
-          address:       customer.address || "",
-          address_th:    [customer.address, customer.subdistrict, customer.district,
-                          customer.province, customer.zipcode].filter(Boolean).join(" "),
-          tax_id:        customer.tax_id || "",
-          entity_type:   customer.entity_type || "",
-          business_type: customer.business_type || "",
-          registration_date: null, // TODO: เพิ่มใน customers table ถ้าต้องการ
-        },
-        financial_year:  yearBE,
-        year:            yearBE,
-        report_date:     cover.report_date    || null,
-        auditor_name:    cover.auditor_name   || "",
-        auditor_license: cover.auditor_license || "",
-        auditor_company: cover.auditor_company_name || "",
-        auditor_address: cover.auditor_address || "",
-        director1_name:  customer.director1_name || "",
-        director2_name:  customer.director2_name || "",
-        approval_meeting_no: `1/${yearBE}`,
-        approval_date:   `30 เมษายน ${yearBE + 1}`,
-      },
-      ...sections,
-      financial_notes: financialNotes,
-      _year_str:       String(yearBE),
-      _prev_year_str:  String(prevYearBE),
-    };
-
+    const { payload } = await buildFinancialPayloadData(fileId);
     return apiOk(res, payload);
   } catch (err) {
+    if (err?.statusCode) {
+      return apiErr(res, err.statusCode, err.message, err.errorCode || "ERROR");
+    }
     console.error("POST /financial/pdf error:", err);
     return apiErr(res, 500, err.message, "DB_ERROR");
   }
@@ -1612,48 +1995,24 @@ router.post("/word/:fileId", async (req, res) => {
       );
     }
 
-    // ดึงข้อมูลเดียวกับ /pdf
-    const [sumLeadRows, masterMap, { customer, cover }] = await Promise.all([
-      fetchSumLeadRows(fileId),
-      fetchAccountGroupsMaster(),
-      fetchCompanyAndCover(fileId),
-    ]);
-
-    if (!sumLeadRows) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
-    const sumLeadRowsData = sumLeadRows.rows;
-
-    const sectionsRaw = buildFSSections(sumLeadRowsData, masterMap);
-    const groupArr    = Object.values(
-      sumLeadRowsData.reduce((acc, r) => {
-        const d = parseRowData(r.row_data);
-        const code = String(d["Group"] || "").trim();
-        if (!code) return acc;
-        if (!acc[code]) acc[code] = { code, name: String(d["Group Name"] || ""), curr: 0, prev: 0 };
-        acc[code].curr += n(d["Sum of YP2"] || 0);
-        acc[code].prev += n(d["Sum of PY(Final)"] || 0);
-        return acc;
-      }, {})
-    );
-
-    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
-    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
-
-    let financialYearRaw = cover?.financial_year ?? null;
-    if (!Number.isFinite(Number(financialYearRaw)) && financialNotes?.length > 0) {
-      financialYearRaw = financialNotes[0]?.financial_year ?? null;
-    }
-    const rawNum = financialYearRaw === null || financialYearRaw === undefined ? null : Number(financialYearRaw);
-    const yearBE = Number.isFinite(rawNum)
-      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
-      : new Date().getFullYear() + 543;
+    const {
+      customer,
+      cover,
+      financialNotes,
+      sections,
+      groupArr,
+      yearBE,
+      companyName,
+    } = await buildFinancialPayloadData(fileId);
 
     const tplData = {
-      company_name:      buildCompanyName(customer),
+      company_name:      companyName,
       tax_id:            customer.tax_id || "",
       address:           customer.address || "",
       director1_name:    customer.director1_name || "",
       director2_name:    customer.director2_name || "",
       financial_year:    yearBE,
+      previous_year:     yearBE - 1,
       report_date:       cover.report_date || "",
       period_text:       `สำหรับปีสิ้นสุดวันที่ 31 ธันวาคม ${yearBE}`,
       auditor_name:      cover.auditor_name || "",
@@ -1666,7 +2025,9 @@ router.post("/word/:fileId", async (req, res) => {
       total_equity_curr: fmt(sections.equity.total.curr),
       total_equity_prev: fmt(sections.equity.total.prev),
       total_income_curr: fmt(sections.income.total.curr),
+      total_income_prev: fmt(sections.income.total.prev),
       total_expenses_curr: fmt(sections.expenses.total.curr),
+      total_expenses_prev: fmt(sections.expenses.total.prev),
       net_profit_curr:   fmt(sections.profit_loss.net_profit_loss.curr),
       net_profit_prev:   fmt(sections.profit_loss.net_profit_loss.prev),
       asset_items:       groupArr.filter(g => g.code.startsWith("A")).map(g => ({
@@ -1721,73 +2082,12 @@ router.get("/:fileId/pdf-payload", async (req, res) => {
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
-    const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
-      fetchSumLeadRows(fileId),
-      fetchAccountGroupsMaster(),
-      fetchCompanyAndCover(fileId),
-    ]);
-
-    if (!sumLeadResult) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
-    const sumLeadRowsResult = sumLeadResult.rows;
-
-    const { customer, cover } = companyAndCover;
-    const sectionsRaw = buildFSSections(sumLeadRowsResult, masterMap);
-
-    const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
-    const sections = attachNoteRefsToSections(sectionsRaw, financialNotes);
-
-    let financialYearRaw = cover?.financial_year ?? null;
-    if (
-      !Number.isFinite(Number(financialYearRaw)) &&
-      Array.isArray(financialNotes) &&
-      financialNotes.length > 0
-    ) {
-      financialYearRaw = financialNotes[0]?.financial_year ?? null;
-    }
-    const rawNum = financialYearRaw === null || financialYearRaw === undefined
-      ? null
-      : Number(financialYearRaw);
-    const yearBE = Number.isFinite(rawNum)
-      ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
-      : new Date().getFullYear() + 543;
-    const prevYearBE = yearBE - 1;
-
-    const companyName = buildCompanyName(customer);
-
-    const payload = {
-      meta: {
-        company_name:    companyName,
-        company: {
-          company_name:  companyName,
-          name:          buildCompanyName(customer),
-          address:       customer.address || "",
-          address_th:    [customer.address, customer.subdistrict, customer.district,
-                          customer.province, customer.zipcode].filter(Boolean).join(" "),
-          tax_id:        customer.tax_id || "",
-          entity_type:   customer.entity_type || "",
-          business_type: customer.business_type || "",
-          registration_date: null,
-        },
-        financial_year:  yearBE,
-        year:            yearBE,
-        report_date:     cover.report_date    || null,
-        auditor_name:    cover.auditor_name   || "",
-        auditor_license: cover.auditor_license || "",
-        auditor_company: cover.auditor_company_name || "",
-        auditor_address: cover.auditor_address || "",
-        director1_name:  customer.director1_name || "",
-        director2_name:  customer.director2_name || "",
-        approval_meeting_no: `1/${yearBE}`,
-        approval_date:   `30 เมษายน ${yearBE + 1}`,
-      },
-      ...sections,
-      financial_notes: financialNotes,
-      _year_str:       String(yearBE),
-      _prev_year_str:  String(prevYearBE),
-    };
-
+    const { payload } = await buildFinancialPayloadData(fileId);
     return apiOk(res, payload);
   } catch (err) {
+    if (err?.statusCode) {
+      return apiErr(res, err.statusCode, err.message, err.errorCode || "ERROR");
+    }
     console.error("GET /financial/:fileId/pdf-payload error:", err);
     return apiErr(res, 500, err.message, "DB_ERROR");
   }

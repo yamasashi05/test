@@ -19,6 +19,17 @@ function buildWorkspaceCode(companyId, financialYear) {
   return `WS-${companyId}-${financialYear}`;
 }
 
+function resolveWorkspaceFieldForSourceRole(sourceRole) {
+  const role = String(sourceRole || "").trim().toLowerCase();
+  if (!role) return null;
+  if (role === "current_tb_excel") return "current_source_document_id";
+  if (role.startsWith("prev_")) return "prior_source_document_id";
+  if (role === "cover_template_docx") return "cover_template_document_id";
+  if (role === "auditor_report_template_docx") return "auditor_template_document_id";
+  if (role === "notes_template_docx") return "notes_template_document_id";
+  return null;
+}
+
 function parseJsonColumn(value) {
   if (value == null) return null;
   if (typeof value === "object") return value;
@@ -231,7 +242,19 @@ async function registerSourceDocument({
     ]
   );
 
-  return getSourceDocumentById(result.insertId);
+  const sourceDocument = await getSourceDocumentById(result.insertId);
+  const workspaceField = workspaceId ? resolveWorkspaceFieldForSourceRole(sourceDocument?.source_role) : null;
+
+  if (workspaceId && workspaceField) {
+    await pool.query(
+      `UPDATE reporting_workspaces
+       SET ${workspaceField} = ?, updated_by = ?
+       WHERE id = ?`,
+      [result.insertId, createdBy || null, Number(workspaceId)]
+    );
+  }
+
+  return sourceDocument;
 }
 
 async function getSourceDocumentById(id) {
