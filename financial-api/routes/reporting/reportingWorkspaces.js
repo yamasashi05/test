@@ -29,6 +29,9 @@ const {
   generateWorkspaceNotesDraft,
   saveWorkspaceNotesDraft,
 } = require("../../services/reporting/notesDraftService");
+const {
+  resolveCurrentContext,
+} = require("../../services/reporting/currentContextResolver");
 
 const router = express.Router();
 
@@ -217,8 +220,11 @@ router.get("/workspaces/:id", async (req, res) => {
 
 router.get("/legacy/current-excel/:fileId", async (req, res) => {
   try {
-    const workspace = await findWorkspaceByLegacyExcelFileId(Number(req.params.fileId));
-    if (!workspace) {
+    const context = await resolveCurrentContext({
+      legacyExcelFileId: Number(req.params.fileId),
+      allowBootstrap: false,
+    });
+    if (!context?.workspace?.id || !context?.workspaceReadiness) {
       return res.status(404).json({
         ok: false,
         message: "Workspace not found for legacy excel file",
@@ -226,8 +232,17 @@ router.get("/legacy/current-excel/:fileId", async (req, res) => {
       });
     }
 
-    const payload = await getWorkspaceReadiness(workspace.id);
-    return res.json({ ok: true, ...payload });
+    return res.json({
+      ok: true,
+      ...context.workspaceReadiness,
+      context: {
+        legacy_excel_file_id: context.legacyExcelFileId,
+        company_id: context.companyId || null,
+        financial_year: context.financialYear || null,
+        current_source_document: context.currentSourceDocument || null,
+        prior_source_document: context.priorSourceDocument || null,
+      },
+    });
   } catch (err) {
     console.error("GET /api/reporting/legacy/current-excel/:fileId error:", err);
     return res.status(500).json({

@@ -386,6 +386,26 @@ async function ensureSmeCompanyForCustomer(customerId) {
   };
 }
 
+function normalizeFsSourceFileRole(fileRole, { preferPrior = false } = {}) {
+  const role = String(fileRole || "").trim().toLowerCase();
+  if (!role) return null;
+
+  const directMap = {
+    prev_fs_pdf: "prev_fs_pdf",
+    prev_fs_xlsx: "prev_fs_xlsx",
+    prev_tb_xlsx: "prev_tb_xlsx",
+    curr_fs_xlsx: "curr_fs_xlsx",
+    curr_tb_xlsx: "curr_tb_xlsx",
+    current_tb_excel: preferPrior ? "prev_tb_xlsx" : "curr_tb_xlsx",
+    current_tb_xlsx: preferPrior ? "prev_tb_xlsx" : "curr_tb_xlsx",
+    prev_tb_excel: "prev_tb_xlsx",
+    current_fs_excel: preferPrior ? "prev_fs_xlsx" : "curr_fs_xlsx",
+    current_fs_xlsx: preferPrior ? "prev_fs_xlsx" : "curr_fs_xlsx",
+  };
+
+  return directMap[role] || null;
+}
+
 async function listPipelineCompanies({ limit = 500 } = {}) {
   const [rows] = await db.query(
     `SELECT
@@ -450,6 +470,14 @@ async function registerSourceFile({
   mimeType,
   uploadedBy,
 }) {
+  const normalizedFileRole = normalizeFsSourceFileRole(fileRole);
+  if (!normalizedFileRole) {
+    const err = new Error(`Unsupported fs_source_files.file_role: ${fileRole}`);
+    err.status = 422;
+    err.code = "UNSUPPORTED_FS_SOURCE_FILE_ROLE";
+    throw err;
+  }
+
   const fileHash = await sha256File(storagePath);
   const [result] = await db.query(
     `INSERT INTO fs_source_files
@@ -458,7 +486,7 @@ async function registerSourceFile({
     [
       companyId,
       financialYear,
-      fileRole,
+      normalizedFileRole,
       originalName,
       storagePath,
       mimeType || null,
@@ -1939,6 +1967,7 @@ module.exports = {
   getSmeCompanyById,
   getCustomerCompanyById,
   ensureSmeCompanyForCustomer,
+  normalizeFsSourceFileRole,
   registerSourceFile,
   listSourceFiles,
   getSourceFileDetail,

@@ -19,15 +19,16 @@ const path    = require("path");
 const fs      = require("fs");
 const pool    = require("../../db").promise();
 const {
-  findWorkspaceByLegacyExcelFileId,
-  bootstrapWorkspaceFromLegacyExcelFile,
-  getWorkspaceReadiness,
-  autoAttachUniqueLegacyPriorSource,
-  ensureLegacyPriorNormalizationEnqueued,
-} = require("../../services/reporting/reportingWorkspaceService");
-const {
   generateWorkspaceStatements,
 } = require("../../services/reporting/statementGenerationService");
+const {
+  resolveCurrentContext,
+  buildLegacyCompanyName,
+} = require("../../services/reporting/currentContextResolver");
+const {
+  ensureCurrentStatementForContext,
+  resolvePriorSnapshotForContext,
+} = require("../../services/reporting/snapshotResolver");
 
 const {
   resolveSection,
@@ -1025,10 +1026,10 @@ async function upsertFinancialSnapshot({
   }
 }
 
-async function ensureDocumentCoverDefaults(fileId, { companyId, financialYear, cover }) {
-  if (!fileId || (!companyId && !financialYear)) return;
+async function ensureDocumentCoverDefaults(fileId, { legacyCustomerId = null, financialYear, cover }) {
+  if (!fileId || (!legacyCustomerId && !financialYear)) return;
 
-  const nextCompanyId = Number(companyId || cover?.sme_company_id || 0) || null;
+  const nextCompanyId = Number(legacyCustomerId || cover?.sme_company_id || 0) || null;
   const nextFinancialYear =
     normalizeFinancialYear(financialYear) ??
     normalizeFinancialYear(cover?.financial_year);
@@ -1300,163 +1301,84 @@ function buildGroupArrayFromSections(sections) {
 }
 
 async function resolveComparativeContextForFile(fileId, { customer = null, cover = null } = {}) {
-  const fileMeta = await fetchExcelFileMeta(fileId);
-  const currentFileName = customer?.file_original_name || fileMeta?.original_name || null;
-
-  let snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
-  let currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
-
-  if (!snapshotCompanyId || (cover?.sme_company_id && Number(snapshotCompanyId) === Number(cover.sme_company_id))) {
-    snapshotCompanyId =
-      await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
-      await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id) ||
-      await mapCustomerIdToSnapshotCompanyId(fileMeta?.customer_id);
-  }
-
-  if (currentFinancialYear == null) {
-    currentFinancialYear =
-      normalizeFinancialYear(fileMeta?.financial_year) ??
-      parseFinancialYearFromFilename(fileMeta?.original_name);
-  }
-
-  const inferredContext = (!snapshotCompanyId || currentFinancialYear == null)
-    ? await inferSnapshotContextFromPipeline(currentFileName, currentFinancialYear)
-    : null;
-
-  if (!snapshotCompanyId && inferredContext?.companyId) {
-    snapshotCompanyId = inferredContext.companyId;
-  }
-  if (currentFinancialYear == null && inferredContext?.priorYear != null) {
-    currentFinancialYear = inferredContext.priorYear + 1;
-  }
-
-  let workspace = await findWorkspaceByLegacyExcelFileId(fileId);
-  if (!workspace && currentFinancialYear) {
-    try {
-      const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
-        legacyExcelFileId: fileId,
-        companyId: snapshotCompanyId || null,
-        financialYear: currentFinancialYear,
-        createdBy: null,
-      });
-      workspace = bootstrapPayload?.workspace || null;
-    } catch (workspaceErr) {
-      console.warn("[financial/export] workspace bootstrap warning:", workspaceErr.message);
-    }
-  }
-
-  if (workspace?.company_id) {
-    snapshotCompanyId = Number(workspace.company_id) || snapshotCompanyId;
-  }
-  if (workspace?.financial_year) {
-    currentFinancialYear = normalizeFinancialYear(workspace.financial_year) ?? currentFinancialYear;
-  }
-
-  let workspaceReadiness = workspace ? await getWorkspaceReadiness(workspace.id) : null;
-  if (
-    workspace?.id &&
-    !workspaceReadiness?.workspace?.prior_source_document_id &&
-    !workspaceReadiness?.workspace?.approved_prior_snapshot_id
-  ) {
-    try {
-      const autoAttached = await autoAttachUniqueLegacyPriorSource({
-        workspaceId: workspace.id,
-        createdBy: null,
-      });
-      if (autoAttached?.workspace) {
-        workspaceReadiness = autoAttached;
-        workspace = autoAttached.workspace;
-      }
-    } catch (priorAttachErr) {
-      console.warn("[financial/export] prior source auto-attach warning:", priorAttachErr.message);
-    }
-  }
-
-  const sourceDocuments = workspaceReadiness?.sourceDocuments || [];
-  const priorSourceDocumentId =
-    Number(workspaceReadiness?.workspace?.prior_source_document_id || workspace?.prior_source_document_id || 0) || null;
-  const priorSourceDocument =
-    (priorSourceDocumentId
-      ? sourceDocuments.find((item) => Number(item.id) === priorSourceDocumentId)
-      : null) ||
-    sourceDocuments.find((item) => ["prev_tb_excel", "prev_tb_xlsx", "prev_fs_xlsx", "prev_fs_pdf"].includes(String(item.source_role || ""))) ||
+  const seedCompanyId =
+    Number(cover?.sme_company_id || 0) ||
+    Number(customer?.file_customer_id || 0) ||
+    null;
+  const seedFinancialYear =
+    deriveSnapshotFinancialYear(customer, cover) ??
     null;
 
-  if (
-    workspace?.id &&
-    (
-      (workspaceReadiness?.readiness?.currentCanonicalTbReady && !workspaceReadiness?.readiness?.currentStatementReady) ||
-      (workspaceReadiness?.readiness?.priorCanonicalTbReady && !workspaceReadiness?.readiness?.priorStatementReady)
-    )
-  ) {
-    try {
-      await generateWorkspaceStatements(workspace.id, {
-        scope: "all",
-        requestedBy: null,
-        currentStatus: "review_required",
-        priorStatus: "review_required",
-      });
-      workspaceReadiness = await getWorkspaceReadiness(workspace.id);
-      workspace = workspaceReadiness?.workspace || workspace;
-    } catch (statementGenerationErr) {
-      console.warn("[financial/export] statement generation warning:", statementGenerationErr.message);
+  let context = await resolveCurrentContext({
+    legacyExcelFileId: fileId,
+    companyId: seedCompanyId,
+    financialYear: seedFinancialYear,
+    allowBootstrap: true,
+  });
+
+  let statementGeneration = null;
+  try {
+    const currentStatementResolution = await ensureCurrentStatementForContext(context, {
+      requestedBy: null,
+      status: "review_required",
+    });
+    context = currentStatementResolution.context;
+    if (currentStatementResolution.generation?.current) {
+      statementGeneration = {
+        ...(statementGeneration || {}),
+        current: currentStatementResolution.generation.current,
+      };
     }
+  } catch (statementGenerationErr) {
+    console.warn("[financial/export] current statement generation warning:", statementGenerationErr.message);
   }
 
-  const previousFinancialYear = currentFinancialYear != null ? currentFinancialYear - 1 : null;
-  let previousSnapshot = null;
-
-  if (snapshotCompanyId && previousFinancialYear && (priorSourceDocument || workspaceReadiness?.workspace?.approved_prior_snapshot_id)) {
-    previousSnapshot = await fetchPriorYearSnapshot(
-      snapshotCompanyId,
-      previousFinancialYear,
-      {
-        sourceDocumentId: priorSourceDocument?.id || null,
-        legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
-        approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
-      }
-    );
-  }
-
-  if (!previousSnapshot) {
-    previousSnapshot = await fetchPriorYearSnapshot(snapshotCompanyId, previousFinancialYear);
-  }
-
-  if (!previousSnapshot && workspace?.id && priorSourceDocument?.legacy_fs_source_file_id) {
-    try {
-      const priorNormalizationJob = await ensureLegacyPriorNormalizationEnqueued({
-        workspaceId: workspace.id,
-        requestedBy: null,
-      });
-      if (["snapshot_exists", "snapshot_repaired"].includes(String(priorNormalizationJob?.state || ""))) {
-        previousSnapshot = await fetchPriorYearSnapshot(
-          snapshotCompanyId,
-          previousFinancialYear,
-          {
-            sourceDocumentId: priorSourceDocument?.id || null,
-            legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
-            approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
-          }
-        );
-      }
-    } catch (priorNormalizationErr) {
-      console.warn("[financial/export] prior normalization warning:", priorNormalizationErr.message);
+  let priorResolution = {
+    context,
+    previousFinancialYear: context?.financialYear != null ? context.financialYear - 1 : null,
+    previousSnapshot: null,
+    priorNormalizationJob: null,
+    generation: null,
+  };
+  try {
+    priorResolution = await resolvePriorSnapshotForContext(context, {
+      requestedBy: null,
+      status: "review_required",
+      autoAttachPrior: true,
+      autoNormalizePrior: true,
+      fetchPriorSnapshot: fetchPriorYearSnapshot,
+    });
+    context = priorResolution.context;
+    if (priorResolution.generation?.prior) {
+      statementGeneration = {
+        ...(statementGeneration || {}),
+        prior: priorResolution.generation.prior,
+      };
     }
+  } catch (priorResolutionErr) {
+    console.warn("[financial/export] prior snapshot resolution warning:", priorResolutionErr.message);
   }
 
   return {
-    currentFinancialYear,
-    previousFinancialYear,
-    previousSnapshot,
-    workspace: workspaceReadiness?.workspace || workspace || null,
+    snapshotCompanyId: context?.companyId || null,
+    currentFinancialYear: context?.financialYear || null,
+    previousFinancialYear: priorResolution.previousFinancialYear,
+    previousSnapshot: priorResolution.previousSnapshot || null,
+    workspace: context?.workspace || null,
+    workspaceReadiness: context?.workspaceReadiness || null,
+    priorSourceDocument: context?.priorSourceDocument || null,
+    priorNormalizationJob: priorResolution.priorNormalizationJob || null,
+    statementGeneration: statementGeneration || null,
+    customer: context?.legacyCustomer || customer || {},
+    cover: context?.cover || cover || {},
+    companyName: context?.companyName || buildCompanyName(customer),
   };
 }
 
 async function buildFinancialPayloadData(fileId) {
-  const [sumLeadResult, masterMap, companyAndCover] = await Promise.all([
+  const [sumLeadResult, masterMap] = await Promise.all([
     fetchSumLeadRows(fileId),
     fetchAccountGroupsMaster(),
-    fetchCompanyAndCover(fileId),
   ]);
 
   if (!sumLeadResult) {
@@ -1466,8 +1388,9 @@ async function buildFinancialPayloadData(fileId) {
     throw error;
   }
 
-  const { customer, cover } = companyAndCover;
-  const comparativeContext = await resolveComparativeContextForFile(fileId, { customer, cover });
+  const comparativeContext = await resolveComparativeContextForFile(fileId);
+  const customer = comparativeContext.customer || {};
+  const cover = comparativeContext.cover || {};
   const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
 
   const sectionsRaw = buildFSSections(sumLeadResult.rows, masterMap);
@@ -1489,7 +1412,7 @@ async function buildFinancialPayloadData(fileId) {
     ? (rawNum <= 2100 ? rawNum + 543 : rawNum)
     : new Date().getFullYear() + 543;
   const prevYearBE = yearBE - 1;
-  const companyName = buildCompanyName(customer);
+  const companyName = comparativeContext.companyName || buildCompanyName(customer);
 
   return {
     customer,
@@ -1575,169 +1498,33 @@ router.get("/summary/:fileId", async (req, res) => {
     // 4. build sections
     const sections = buildFSSections(sumLeadRows, masterMap);
 
-    // 5. company + cover
-    const { customer, cover } = await fetchCompanyAndCover(fileId);
-    const fileMeta = await fetchExcelFileMeta(fileId);
-    const currentFileName = customer?.file_original_name || fileMeta?.original_name || null;
-    let snapshotCompanyId = deriveSnapshotCompanyId(customer, cover);
-    let currentFinancialYear = deriveSnapshotFinancialYear(customer, cover);
-    if (!snapshotCompanyId || (cover?.sme_company_id && Number(snapshotCompanyId) === Number(cover.sme_company_id))) {
-      snapshotCompanyId =
-        await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
-        await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id) ||
-        await mapCustomerIdToSnapshotCompanyId(fileMeta?.customer_id);
-    }
-    if (currentFinancialYear == null) {
-      currentFinancialYear =
-        normalizeFinancialYear(fileMeta?.financial_year) ??
-        parseFinancialYearFromFilename(fileMeta?.original_name);
-    }
-    const inferredContext = (!snapshotCompanyId || currentFinancialYear == null)
-      ? await inferSnapshotContextFromPipeline(currentFileName, currentFinancialYear)
-      : null;
-
-    if (!snapshotCompanyId && inferredContext?.companyId) {
-      snapshotCompanyId = inferredContext.companyId;
-    }
-    if (currentFinancialYear == null && inferredContext?.priorYear != null) {
-      currentFinancialYear = inferredContext.priorYear + 1;
-    }
-
-    let workspace = await findWorkspaceByLegacyExcelFileId(fileId);
-    if (!workspace && currentFinancialYear) {
-      try {
-        const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
-          legacyExcelFileId: fileId,
-          companyId: snapshotCompanyId || null,
-          financialYear: currentFinancialYear,
-          createdBy: null,
-        });
-        workspace = bootstrapPayload?.workspace || null;
-      } catch (workspaceErr) {
-        console.warn("[financial/summary] workspace bootstrap warning:", workspaceErr.message);
-      }
-    }
-
-    if (workspace?.company_id) {
-      snapshotCompanyId = Number(workspace.company_id) || snapshotCompanyId;
-    }
-    if (workspace?.financial_year) {
-      currentFinancialYear = normalizeFinancialYear(workspace.financial_year) ?? currentFinancialYear;
-    }
-
-    let workspaceReadiness = workspace ? await getWorkspaceReadiness(workspace.id) : null;
-    if (
-      workspace?.id &&
-      !workspaceReadiness?.workspace?.prior_source_document_id &&
-      !workspaceReadiness?.workspace?.approved_prior_snapshot_id
-    ) {
-      try {
-        const autoAttached = await autoAttachUniqueLegacyPriorSource({
-          workspaceId: workspace.id,
-          createdBy: null,
-        });
-        if (autoAttached?.workspace) {
-          workspaceReadiness = autoAttached;
-          workspace = autoAttached.workspace;
-        }
-      } catch (priorAttachErr) {
-        console.warn("[financial/summary] prior source auto-attach warning:", priorAttachErr.message);
-      }
-    }
-    const sourceDocuments = workspaceReadiness?.sourceDocuments || [];
-    const priorSourceDocumentId =
-      Number(workspaceReadiness?.workspace?.prior_source_document_id || workspace?.prior_source_document_id || 0) || null;
-    const priorSourceDocument =
-      (priorSourceDocumentId
-        ? sourceDocuments.find((item) => Number(item.id) === priorSourceDocumentId)
-        : null) ||
-      sourceDocuments.find((item) => ["prev_tb_excel", "prev_tb_xlsx", "prev_fs_xlsx", "prev_fs_pdf"].includes(String(item.source_role || ""))) ||
-      null;
-
-    let statementGeneration = null;
-    if (
-      workspace?.id &&
-      (
-        (workspaceReadiness?.readiness?.currentCanonicalTbReady && !workspaceReadiness?.readiness?.currentStatementReady) ||
-        (workspaceReadiness?.readiness?.priorCanonicalTbReady && !workspaceReadiness?.readiness?.priorStatementReady)
-      )
-    ) {
-      try {
-        statementGeneration = await generateWorkspaceStatements(workspace.id, {
-          scope: "all",
-          requestedBy: null,
-          currentStatus: "review_required",
-          priorStatus: "review_required",
-        });
-        workspaceReadiness = await getWorkspaceReadiness(workspace.id);
-        workspace = workspaceReadiness?.workspace || workspace;
-      } catch (statementGenerationErr) {
-        console.warn("[financial/summary] statement generation warning:", statementGenerationErr.message);
-      }
-    }
-
-    const previousFinancialYear = currentFinancialYear != null ? currentFinancialYear - 1 : null;
-    let previousSnapshot = null;
-    let priorNormalizationJob = null;
-    if (snapshotCompanyId && previousFinancialYear && (priorSourceDocument || workspaceReadiness?.workspace?.approved_prior_snapshot_id)) {
-      previousSnapshot = await fetchPriorYearSnapshot(
-        snapshotCompanyId,
-        previousFinancialYear,
-        {
-          sourceDocumentId: priorSourceDocument?.id || null,
-          legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
-          approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
-        }
-      );
-    }
-    if (!previousSnapshot) {
-      previousSnapshot = await fetchPriorYearSnapshot(
-        snapshotCompanyId,
-        previousFinancialYear
-      );
-    }
-
-    if (!previousSnapshot && workspace?.id && priorSourceDocument?.legacy_fs_source_file_id) {
-      try {
-        priorNormalizationJob = await ensureLegacyPriorNormalizationEnqueued({
-          workspaceId: workspace.id,
-          requestedBy: null,
-        });
-        if (
-          !previousSnapshot &&
-          ["snapshot_exists", "snapshot_repaired"].includes(String(priorNormalizationJob?.state || ""))
-        ) {
-          previousSnapshot = await fetchPriorYearSnapshot(
-            snapshotCompanyId,
-            previousFinancialYear,
-            {
-              sourceDocumentId: priorSourceDocument?.id || null,
-              legacySourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
-              approvedStatementSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
-            }
-          );
-        }
-      } catch (priorNormalizationErr) {
-        console.warn("[financial/summary] prior normalization enqueue warning:", priorNormalizationErr.message);
-      }
-    }
+    const comparativeContext = await resolveComparativeContextForFile(fileId);
+    const customer = comparativeContext.customer || {};
+    const cover = comparativeContext.cover || {};
+    const snapshotCompanyId = comparativeContext.snapshotCompanyId || null;
+    const currentFinancialYear = comparativeContext.currentFinancialYear || null;
+    const previousFinancialYear = comparativeContext.previousFinancialYear || null;
+    const workspace = comparativeContext.workspace || null;
+    const workspaceReadiness = comparativeContext.workspaceReadiness || null;
+    const priorSourceDocument = comparativeContext.priorSourceDocument || null;
+    const previousSnapshot = comparativeContext.previousSnapshot || null;
+    const priorNormalizationJob = comparativeContext.priorNormalizationJob || null;
+    const statementGeneration = comparativeContext.statementGeneration || null;
 
     console.log("[financial/summary] previous snapshot lookup", {
       fileId,
-      currentFileName,
-      inferredContext,
       snapshotCompanyId,
       currentFinancialYear,
       previousFinancialYear,
-      workspaceId: workspaceReadiness?.workspace?.id || workspace?.id || null,
+      workspaceId: workspace?.id || null,
       workspacePriorSourceDocumentId: priorSourceDocument?.id || null,
       workspacePriorSourceRole: priorSourceDocument?.source_role || null,
       workspacePriorLegacyFsSourceFileId: priorSourceDocument?.legacy_fs_source_file_id || null,
-      approvedPriorSnapshotId: workspaceReadiness?.workspace?.approved_prior_snapshot_id || null,
+      approvedPriorSnapshotId: workspace?.approved_prior_snapshot_id || null,
       previousSnapshotId: previousSnapshot?.id || null,
       previousSnapshotStatus: previousSnapshot?.status || null,
       previousSnapshotSourceType: previousSnapshot?.source_type || null,
-      currentStatementSnapshotId: workspaceReadiness?.workspace?.current_statement_snapshot_id || null,
+      currentStatementSnapshotId: workspace?.current_statement_snapshot_id || null,
       statementGenerationCurrentId: statementGeneration?.current?.snapshotId || null,
       statementGenerationPriorId: statementGeneration?.prior?.snapshotId || null,
       priorNormalizationJobId: priorNormalizationJob?.enqueuedJobId || null,
@@ -1751,12 +1538,12 @@ router.get("/summary/:fileId", async (req, res) => {
       sum_lead_sheet_id: sumLead.sheetId,
       company_id: snapshotCompanyId,
       financial_year: currentFinancialYear,
-      workspace: workspaceReadiness?.workspace || workspace || null,
+      workspace: workspace || null,
       workspace_readiness: workspaceReadiness?.readiness || null,
       statement_generation: statementGeneration || null,
       prior_source_document: priorSourceDocument || null,
       prior_source_normalization: priorNormalizationJob || null,
-      customer_company_name: buildCompanyName(customer) || null,
+      customer_company_name: buildLegacyCompanyName(customer) || null,
       cover,
       previous_snapshot: previousSnapshot,
       ...sections,
@@ -1785,23 +1572,24 @@ router.post("/snapshot/:fileId", async (req, res) => {
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
-    const [sumLead, masterMap, companyAndCover] = await Promise.all([
+    const [sumLead, masterMap] = await Promise.all([
       fetchSumLeadRows(fileId),
       fetchAccountGroupsMaster(),
-      fetchCompanyAndCover(fileId),
     ]);
 
     if (!sumLead) return apiErr(res, 404, "ไม่พบ Sum Lead sheet", "NOT_FOUND");
 
-    const { customer, cover } = companyAndCover;
-    const companyId =
-      Number(req.body?.company_id || 0) ||
-      await mapCustomerIdToSnapshotCompanyId(cover?.sme_company_id) ||
-      deriveSnapshotCompanyId(customer, cover) ||
-      await mapCustomerIdToSnapshotCompanyId(customer?.file_customer_id);
-    const financialYear =
-      normalizeFinancialYear(req.body?.financial_year) ??
-      deriveSnapshotFinancialYear(customer, cover);
+    const baseContext = await resolveCurrentContext({
+      legacyExcelFileId: fileId,
+      companyId: req.body?.company_id || null,
+      financialYear: req.body?.financial_year || null,
+      allowBootstrap: false,
+    });
+
+    const customer = baseContext.legacyCustomer || {};
+    const cover = baseContext.cover || {};
+    const companyId = baseContext.companyId || null;
+    const financialYear = baseContext.financialYear || null;
 
     if (!companyId || !financialYear) {
       const missing = [];
@@ -1830,12 +1618,12 @@ router.post("/snapshot/:fileId", async (req, res) => {
     const financialNotes = await fetchFinancialNotesForFile(fileId, { customer, cover });
     const normalizedCover = {
       ...(cover || {}),
-      sme_company_id: companyId,
       financial_year: financialYear,
+      resolved_company_id: companyId,
     };
 
     await ensureDocumentCoverDefaults(fileId, {
-      companyId,
+      legacyCustomerId: baseContext.legacyCustomerId || null,
       financialYear,
       cover: normalizedCover,
     });
@@ -1861,11 +1649,17 @@ router.post("/snapshot/:fileId", async (req, res) => {
 
     let workspaceStatementGeneration = null;
     try {
-      const workspace = await findWorkspaceByLegacyExcelFileId(fileId);
-      if (workspace?.id) {
-        const readiness = await getWorkspaceReadiness(workspace.id);
+      const postSaveContext = await resolveCurrentContext({
+        legacyExcelFileId: fileId,
+        companyId,
+        financialYear,
+        allowBootstrap: true,
+        createdBy: req.user?.id || null,
+      });
+      if (postSaveContext?.workspace?.id) {
+        const readiness = postSaveContext.workspaceReadiness;
         if (readiness?.snapshots?.currentCanonicalTb?.id) {
-          workspaceStatementGeneration = await generateWorkspaceStatements(workspace.id, {
+          workspaceStatementGeneration = await generateWorkspaceStatements(postSaveContext.workspace.id, {
             scope: "current",
             requestedBy: req.user?.id || null,
             currentStatus: "approved",

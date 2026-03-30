@@ -3,6 +3,9 @@ const express = require('express');
 const router = express.Router();
 const db = require('../../db'); // ❌ ห้ามแก้ไฟล์นี้ตามที่บอก
 const { apiOk, apiErr, n } = require('../../shared/types');
+const {
+  assistQueueGroupingWithPriorStatement,
+} = require('../../services/reporting/priorStatementGroupingService');
 
 // ใช้ promise wrapper ของ mysql2
 const pool = db.promise();
@@ -207,6 +210,45 @@ router.get('/groups', async (req, res) => {
   } catch (err) {
     console.error('GET /lead-group-review-queue/groups error:', err);
     return apiErr(res, 500, 'Internal server error', 'DB_ERROR');
+  }
+});
+
+/**
+ * POST /lead-group-review-queue/llm-assist
+ * ใช้ LLM อ่านงบปีก่อน / prior snapshot แล้วช่วยเสนอ Group/Sub Group ให้ review queue
+ */
+router.post('/llm-assist', async (req, res) => {
+  try {
+    const excelFileId = Number(req.body?.excel_file_id || 0) || null;
+    const queueIds = Array.isArray(req.body?.queue_ids) ? req.body.queue_ids : [];
+    const maxRows = Math.max(
+      1,
+      Math.min(50, Number(req.body?.max_rows || queueIds.length || 25))
+    );
+    const resetStatusToPending = req.body?.reset_status_to_pending !== false;
+    const requestedBy = Number(req.user?.id || req.user?.user_id || 0) || null;
+
+    if (!excelFileId) {
+      return apiErr(res, 422, 'excel_file_id is required', 'MISSING_EXCEL_FILE_ID');
+    }
+
+    const result = await assistQueueGroupingWithPriorStatement({
+      excelFileId,
+      queueIds,
+      maxRows,
+      requestedBy,
+      resetStatusToPending,
+    });
+
+    return apiOk(res, result, 'LLM prior-year assist completed');
+  } catch (err) {
+    console.error('POST /lead-group-review-queue/llm-assist error:', err);
+    return apiErr(
+      res,
+      Number(err?.status || 500),
+      err?.message || 'Internal server error',
+      err?.code || 'DB_ERROR'
+    );
   }
 });
 

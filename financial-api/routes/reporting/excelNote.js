@@ -20,6 +20,10 @@ const router  = express.Router();
 const db      = require("../../db").promise();
 
 const { apiOk, apiErr, parseRowData } = require("../../shared/types");
+const {
+  findSuggestedLegacyCompareFile,
+  resolveCurrentContext,
+} = require("../../services/reporting/currentContextResolver");
 
 // ─────────────────────────────────────────────────────────────
 // Constants
@@ -410,6 +414,39 @@ router.get("/:fileId/group-codes", async (req, res) => {
     return apiOk(res, rows);
   } catch (err) {
     return apiErr(res, 500, "Cannot load group codes", "DB_ERROR", err.message);
+  }
+});
+
+router.get("/:fileId/context", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
+
+  try {
+    const context = await resolveCurrentContext({
+      legacyExcelFileId: fileId,
+      allowBootstrap: false,
+    });
+    const suggestedCompareFile = await findSuggestedLegacyCompareFile({
+      currentFileId: fileId,
+      financialYear: context?.financialYear || null,
+      legacyCustomerId: context?.legacyCustomerId || null,
+    });
+
+    return apiOk(res, {
+      file_id: fileId,
+      legacy_customer_id: context?.legacyCustomerId || null,
+      company_id: context?.companyId || null,
+      financial_year: context?.financialYear || null,
+      workspace: context?.workspace || null,
+      current_source_document: context?.currentSourceDocument || null,
+      prior_source_document: context?.priorSourceDocument || null,
+      company_name: context?.companyName || null,
+      suggested_compare_file_id: suggestedCompareFile?.id || null,
+      suggested_compare_file: suggestedCompareFile || null,
+    });
+  } catch (err) {
+    console.error("[excelNote] GET /:fileId/context", err);
+    return apiErr(res, 500, "Cannot load note context", "DB_ERROR", err.message);
   }
 });
 

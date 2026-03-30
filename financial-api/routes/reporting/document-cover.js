@@ -5,7 +5,7 @@ const router = express.Router();
 const db = require("../../db").promise();
 const verifyToken = require("../../verifyToken");
 const { apiOk, apiErr, sanitizeDate } = require("../../shared/types");
-const { bootstrapWorkspaceFromLegacyExcelFile } = require("../../services/reporting/reportingWorkspaceService");
+const { resolveCurrentContext } = require("../../services/reporting/currentContextResolver");
 
 // helper: ประกอบที่อยู่ไทยจาก customers
 function buildThaiAddress(row = {}) {
@@ -28,6 +28,10 @@ router.get("/:fileId", verifyToken, async (req, res) => {
   if (!fileId) return apiErr(res, 400, "Invalid fileId", "INVALID_PARAM");
 
   try {
+    const context = await resolveCurrentContext({
+      legacyExcelFileId: fileId,
+      allowBootstrap: false,
+    });
     const [rows] = await db.query(
       `
       SELECT
@@ -71,6 +75,8 @@ router.get("/:fileId", verifyToken, async (req, res) => {
       id: r.id,
       excel_file_id: r.excel_file_id,
       sme_company_id: r.sme_company_id,
+      legacy_customer_id: r.sme_company_id,
+      resolved_company_id: context?.companyId || null,
       financial_year: r.financial_year,
       report_date: r.report_date,
       auditor_name: r.auditor_name || "",
@@ -79,6 +85,8 @@ router.get("/:fileId", verifyToken, async (req, res) => {
       auditor_address: r.auditor_address || null,
       company: {
         id: r.sme_company_id,
+        legacy_customer_id: r.sme_company_id,
+        canonical_company_id: context?.companyId || null,
         name: companyName,
         tax_id: r.tax_id || "",
         address: companyAddress,
@@ -88,6 +96,7 @@ router.get("/:fileId", verifyToken, async (req, res) => {
         director1_name: "",
         director2_name: "",
       },
+      workspace: context?.workspace || null,
     });
   } catch (err) {
     console.error("GET /document-cover/:fileId error:", err);
@@ -192,18 +201,27 @@ router.post("/:fileId", verifyToken, async (req, res, next) => {
     );
 
     let workspace = null;
+    let resolvedCompanyId = null;
     try {
-      const bootstrapPayload = await bootstrapWorkspaceFromLegacyExcelFile({
+      const context = await resolveCurrentContext({
         legacyExcelFileId: fileId,
+        companyId: selectedCustomerId,
         financialYear: Number(financial_year),
         createdBy: req.user?.id || null,
+        allowBootstrap: true,
       });
-      workspace = bootstrapPayload?.workspace || null;
+      workspace = context?.workspace || null;
+      resolvedCompanyId = context?.companyId || null;
     } catch (workspaceErr) {
       console.warn("POST /document-cover/:fileId workspace bootstrap warning:", workspaceErr.message);
     }
 
-    return apiOk(res, { excel_file_id: fileId, workspace }, "บันทึกข้อมูลหน้าปกสำเร็จ");
+    return apiOk(res, {
+      excel_file_id: fileId,
+      legacy_customer_id: selectedCustomerId,
+      resolved_company_id: resolvedCompanyId,
+      workspace,
+    }, "บันทึกข้อมูลหน้าปกสำเร็จ");
   } catch (err) {
     console.error("POST /document-cover/:fileId error:", err);
     return apiErr(res, 500, "บันทึกข้อมูลหน้าปกไม่สำเร็จ", "DB_ERROR", err.message);

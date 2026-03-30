@@ -7,6 +7,9 @@ const authenticateToken = require("../../middleware/authenticateToken");
 const { apiOk, apiErr } = require("../../shared/types");
 const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
 const {
+  resolveCurrentContext,
+} = require("../../services/reporting/currentContextResolver");
+const {
   getWorkspaceById,
   registerSourceDocument,
   registerLegacyPriorSource,
@@ -19,6 +22,7 @@ const {
   listPipelineCompanies,
   getSmeCompanyById,
   ensureSmeCompanyForCustomer,
+  normalizeFsSourceFileRole,
   registerSourceFile,
   listSourceFiles,
   getSourceFileDetail,
@@ -102,9 +106,10 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
     const file = req.file;
     const explicitCompanyId = Number(req.body.company_id || 0);
     const customerId = Number(req.body.customer_id || 0);
-    const financialYear = Number(req.body.financial_year || 0);
+    const requestedFinancialYear = Number(req.body.financial_year || 0);
     let fileRole = String(req.body.file_role || "").trim();
     const workspaceId = Number(req.body.workspace_id || 0) || null;
+    const legacyExcelFileId = Number(req.body.legacy_excel_file_id || 0) || null;
 
     if (!file) return apiErr(res, 400, "No file uploaded", "INVALID_PARAM");
 
@@ -127,23 +132,66 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       fileRole = classification.compatibility_source_role;
     }
 
-    if ((!explicitCompanyId && !customerId) || !financialYear || !fileRole) {
+    if ((!explicitCompanyId && !customerId && !workspaceId && !legacyExcelFileId) || (!requestedFinancialYear && !workspaceId && !legacyExcelFileId)) {
       return apiErr(
         res,
         422,
-        "company_id or customer_id, financial_year and file_role are required",
+        "company_id or customer_id, financial_year are required unless workspace_id or legacy_excel_file_id is provided",
         "VALIDATION_ERROR"
       );
     }
 
+    let workspace = null;
     if (workspaceId) {
-      const workspace = await getWorkspaceById(workspaceId);
+      workspace = await getWorkspaceById(workspaceId);
       if (!workspace) {
         return apiErr(res, 404, "Workspace not found", "WORKSPACE_NOT_FOUND");
       }
     }
 
-    let companyId = explicitCompanyId;
+    let currentContext = null;
+    if (!workspace && legacyExcelFileId) {
+      currentContext = await resolveCurrentContext({
+        legacyExcelFileId,
+        allowBootstrap: true,
+        createdBy: req.user?.id || null,
+      });
+      workspace = currentContext?.workspace || null;
+      if (!workspace?.id) {
+        return apiErr(
+          res,
+          422,
+          "Cannot resolve workspace from legacy_excel_file_id. Please set company/year first or use advanced mode.",
+          "WORKSPACE_RESOLUTION_FAILED"
+        );
+      }
+    }
+
+    if (!fileRole && classification.compatibility_source_role) {
+      fileRole = classification.compatibility_source_role;
+    }
+
+    const prefersPriorRole = Boolean(legacyExcelFileId || (workspace?.id && !workspaceId));
+    const normalizedFsSourceFileRole = normalizeFsSourceFileRole(fileRole, {
+      preferPrior: prefersPriorRole,
+    });
+    if (normalizedFsSourceFileRole) {
+      fileRole = normalizedFsSourceFileRole;
+    }
+
+    if (!fileRole) {
+      return apiErr(
+        res,
+        422,
+        "Cannot determine file_role automatically. Please use advanced mode and choose file role.",
+        "FILE_ROLE_INFERENCE_FAILED"
+      );
+    }
+
+    let companyId =
+      Number(currentContext?.companyId || 0) ||
+      Number(workspace?.company_id || 0) ||
+      explicitCompanyId;
     if (companyId) {
       const company = await getSmeCompanyById(companyId);
       if (!company) {
@@ -175,6 +223,19 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       }
     }
 
+    const financialYear = (() => {
+      const workspaceYear = Number(workspace?.financial_year || 0) || null;
+      const normalizedRole = String(fileRole || "").toLowerCase();
+      if (workspaceYear && normalizedRole.startsWith("prev_")) {
+        return workspaceYear - 1;
+      }
+      return workspaceYear || Number(currentContext?.financialYear || 0) || requestedFinancialYear;
+    })();
+
+    if (!financialYear) {
+      return apiErr(res, 422, "financial_year could not be resolved", "VALIDATION_ERROR");
+    }
+
     const id = await registerSourceFile({
       companyId,
       financialYear,
@@ -186,9 +247,9 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
     });
 
     let workspacePayload = null;
-    if (workspaceId && String(fileRole).toLowerCase().startsWith("prev_")) {
+    if (workspace?.id && String(fileRole).toLowerCase().startsWith("prev_")) {
       workspacePayload = await registerLegacyPriorSource({
-        workspaceId,
+        workspaceId: workspace.id,
         legacyFsSourceFileId: id,
         createdBy: req.user?.id || null,
       });
@@ -203,11 +264,18 @@ router.post("/source-files", upload.single("file"), async (req, res) => {
       original_name: originalName,
       storage_path: file.path,
       classification,
-      workspace: workspacePayload?.workspace || null,
+      legacy_excel_file_id: legacyExcelFileId,
+      workspace: workspacePayload?.workspace || workspace || null,
     }, "source_file_registered");
   } catch (err) {
     console.error("POST /fs-pipeline/source-files error:", err);
-    return apiErr(res, 500, "Cannot register source file", "DB_ERROR", err.message);
+    return apiErr(
+      res,
+      err.status || 500,
+      err.message || "Cannot register source file",
+      err.code || "DB_ERROR",
+      err.message
+    );
   }
 });
 

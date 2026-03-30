@@ -227,6 +227,37 @@ async function prepareWorkspaceExportBundle({
   };
 }
 
+function resolveLegacyFileContextSeed({
+  summary = null,
+  coverData = null,
+  selectedFile = null,
+  workspace = null,
+  deriveYearFromFileName,
+} = {}) {
+  const workspaceRow = workspace || summary?.workspace || null;
+  const companyId =
+    workspaceRow?.company_id ||
+    coverData?.resolved_company_id ||
+    coverData?.company?.canonical_company_id ||
+    summary?.company_id ||
+    selectedFile?.customer_id ||
+    undefined;
+
+  const financialYear =
+    workspaceRow?.financial_year ||
+    summary?.financial_year ||
+    coverData?.financial_year ||
+    selectedFile?.financial_year ||
+    deriveYearFromFileName?.(selectedFile?.original_name) ||
+    undefined;
+
+  return {
+    workspaceId: workspaceRow?.id || null,
+    companyId,
+    financialYear,
+  };
+}
+
 const STATUS_COLORS = {
   pending:  { bg: T.amberLight,  text: T.amber,  label: "รอตรวจ" },
   edited:   { bg: T.blueLight,   text: T.blue,   label: "แก้ไขแล้ว" },
@@ -1561,57 +1592,132 @@ function QueuePage() {
       addLog("✅ AI ประมวลผลสำเร็จ — กำลังดึงผลลัพธ์...", "success");
       setAiPhase("processing");
 
-      // 3) โหลด queue ทั้งหมด (ไม่ filter status เพื่อ count)
-     const { data } = await API.get(
-  `/lead-group-review-queue?excel_file_id=${selectedFileId}&limit=500`
-);
-const normalized = normalizeListPayload(data);
-const allRows = normalized.rows.map(enrichQueueRow);
+      const fetchQueueRowsForAi = async () => {
+        const { data: queueData } = await API.get(
+          `/lead-group-review-queue?excel_file_id=${selectedFileId}&limit=500`
+        );
+        const normalizedQueue = normalizeListPayload(queueData);
+        return normalizedQueue.rows.map(enrichQueueRow);
+      };
 
-      // 4) แยก high-confidence → auto-approve
-      const highConf = allRows.filter(
-        (r) => Number(r.confidence || 0) >= AUTO_APPROVE_THRESHOLD && r.status === "pending"
-      );
-      const needReview = allRows.filter(
-        (r) => Number(r.confidence || 0) < AUTO_APPROVE_THRESHOLD || r.status !== "pending"
-      );
+      const summarizeQueueRows = (queueRows) => {
+        const highConfPending = queueRows.filter(
+          (r) => Number(r.confidence || 0) >= AUTO_APPROVE_THRESHOLD && r.status === "pending"
+        );
+        const needReviewRows = queueRows.filter(
+          (r) => Number(r.confidence || 0) < AUTO_APPROVE_THRESHOLD || r.status !== "pending"
+        );
+        return { highConfPending, needReviewRows };
+      };
 
+      const autoApproveRows = async (items) => {
+        let approvedCount = 0;
+        for (const r of items) {
+          try {
+            await API.put(`/lead-group-review-queue/${r.queue_id}/status`, {
+              status: "approved",
+              username: localStorage.getItem("username") || "system",
+              suggested_sub_group: r.suggested_sub_group || null,
+            });
+            approvedCount++;
+          } catch {
+            // skip individual failures and continue
+          }
+        }
+        return approvedCount;
+      };
+
+      let workingRows = await fetchQueueRowsForAi();
+      let autoApproved = 0;
+
+      let { highConfPending, needReviewRows } = summarizeQueueRows(workingRows);
       addLog(
-        `🎯 Auto-approve รายการที่ confidence ≥ ${AUTO_APPROVE_THRESHOLD * 100}%: ${highConf.length} รายการ`,
+        `🎯 Auto-approve รายการที่ confidence ≥ ${AUTO_APPROVE_THRESHOLD * 100}%: ${highConfPending.length} รายการ`,
         "info"
       );
 
-      // 5) bulk approve high-confidence
-      let autoApproved = 0;
-      for (const r of highConf) {
-        try {
-          await API.put(`/lead-group-review-queue/${r.queue_id}/status`, {
-            status: "approved",
-            username: localStorage.getItem("username") || "system",
-            suggested_sub_group: r.suggested_sub_group || null,
-          });
-          autoApproved++;
-        } catch { /* ข้ามถ้าล้มเหลว */ }
+      autoApproved += await autoApproveRows(highConfPending);
+      addLog(`✅ Auto-approved ${autoApproved} รายการ`, "success");
+
+      if (needReviewRows.length > 0) {
+        const queueIdsForPriorAssist = needReviewRows
+          .filter((row) => row?.queue_id && !String(row.queue_id).startsWith("lead-"))
+          .map((row) => row.queue_id);
+
+        if (queueIdsForPriorAssist.length > 0) {
+          addLog("🤖 AI กำลังอ่านงบปีก่อนเพื่อช่วยแมป Group / Sub Group...", "info");
+          try {
+            const assistResponse = await API.post("/lead-group-review-queue/llm-assist", {
+              excel_file_id: selectedFileId,
+              queue_ids: queueIdsForPriorAssist,
+              max_rows: Math.min(queueIdsForPriorAssist.length, 25),
+              reset_status_to_pending: true,
+            });
+
+            const assistPayload = assistResponse?.data?.data || assistResponse?.data || {};
+            const assistedCount = Number(assistPayload?.totals?.applied || 0);
+            const priorSourceType = String(assistPayload?.prior_reference?.source_type || "").trim();
+
+            addLog(
+              assistedCount > 0
+                ? `✅ AI อ่านงบปีก่อนแล้วช่วยแมปได้ ${assistedCount} รายการ${priorSourceType ? ` (${priorSourceType})` : ""}`
+                : "ℹ AI อ่านงบปีก่อนแล้ว แต่ยังไม่พบรายการที่กล้าแมปเพิ่ม",
+              assistedCount > 0 ? "success" : "warning"
+            );
+
+            workingRows = await fetchQueueRowsForAi();
+            ({ highConfPending, needReviewRows } = summarizeQueueRows(workingRows));
+
+            const llmHighConfPending = highConfPending.filter(
+              (row) => queueIdsForPriorAssist.includes(row.queue_id)
+            );
+
+            if (llmHighConfPending.length > 0) {
+              addLog(
+                `🎯 Auto-approve เพิ่มจาก AI งบปีก่อน: ${llmHighConfPending.length} รายการ`,
+                "info"
+              );
+              const approvedFromPrior = await autoApproveRows(llmHighConfPending);
+              autoApproved += approvedFromPrior;
+              addLog(`✅ Auto-approved เพิ่ม ${approvedFromPrior} รายการจาก AI งบปีก่อน`, "success");
+              workingRows = await fetchQueueRowsForAi();
+              ({ highConfPending, needReviewRows } = summarizeQueueRows(workingRows));
+            }
+          } catch (assistError) {
+            addLog(
+              `⚠ AI อ่านงบปีก่อนไม่สำเร็จ: ${assistError?.response?.data?.error || assistError.message}`,
+              "warning"
+            );
+          }
+        }
       }
 
-      addLog(`✅ Auto-approved ${autoApproved} รายการ`, "success");
       addLog(
-        `⚠ ต้องตรวจสอบเพิ่มเติม: ${needReview.length} รายการ (confidence ต่ำ หรือ status อื่น)`,
-        needReview.length > 0 ? "warning" : "success"
+        `⚠ ต้องตรวจสอบเพิ่มเติม: ${needReviewRows.length} รายการ (confidence ต่ำ หรือ status อื่น)`,
+        needReviewRows.length > 0 ? "warning" : "success"
       );
 
       setAiStats({
-        total: allRows.length,
+        total: workingRows.length,
         autoApproved,
-        needReview: needReview.length,
-        highConfPct: allRows.length ? Math.round((autoApproved / allRows.length) * 100) : 0,
+        needReview: needReviewRows.length,
+        highConfPct: workingRows.length ? Math.round((autoApproved / workingRows.length) * 100) : 0,
       });
+
+      if (needReviewRows.length > 0) {
+        setDisplayMode("queue");
+        setRows(needReviewRows.slice(0, LIMIT));
+        setTotal(needReviewRows.length);
+      } else if (workingRows.length > 0) {
+        setDisplayMode("queue");
+        setRows([]);
+        setTotal(0);
+      }
 
       setAiPhase("done");
       // รีโหลดแสดงเฉพาะรายการที่ต้องตรวจ
       setFilterStatus("");
       setPage(1);
-      setTimeout(load, 300);
     } catch (e) {
       addLog("❌ เกิดข้อผิดพลาด: " + (e.response?.data?.error || e.message), "error");
       setAiPhase("error");
@@ -2115,6 +2221,7 @@ function FinancialPage() {
       const summaryData = sumRes.value?.data?.data || sumRes.value?.data || null;
       setSummary(summaryData);
       setPrevSummary(summaryData?.previous_snapshot?.summary || null);
+      setWorkspaceInfo(summaryData?.workspace || null);
       setCoverData(coverRes.value?.data?.data || null);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -2135,21 +2242,16 @@ function FinancialPage() {
     if (!fileId) return;
     setSavingSnapshot(true);
     try {
-      const selectedCompanyId = localStorage.getItem("excel_selected_company_id");
+      const { companyId, financialYear } = resolveLegacyFileContextSeed({
+        summary,
+        coverData,
+        selectedFile,
+        workspace: workspaceInfo,
+        deriveYearFromFileName,
+      });
       const payload = {
-        company_id:
-          coverData?.sme_company_id ||
-          coverData?.company?.id ||
-          summary?.company_id ||
-          selectedFile?.customer_id ||
-          selectedCompanyId ||
-          undefined,
-        financial_year:
-          coverData?.financial_year ||
-          summary?.financial_year ||
-          selectedFile?.financial_year ||
-          deriveYearFromFileName(selectedFile?.original_name) ||
-          undefined,
+        ...(companyId ? { company_id: companyId } : {}),
+        ...(financialYear ? { financial_year: financialYear } : {}),
       };
       await API.post(`/financial/snapshot/${fileId}`, payload);
       await load(fileId);
@@ -2162,26 +2264,19 @@ function FinancialPage() {
       alert(`บันทึกงบปีนี้ไม่สำเร็จ: ${message}`);
       setSavingSnapshot(false);
       return;
-      alert("บันทึกงบปีนี้ไม่สำเร็จ: " + (e.response?.data?.error || e.message));
     }
     setSavingSnapshot(false);
   };
 
   const getWorkspaceSeed = useCallback(() => ({
-    companyId:
-      coverData?.sme_company_id ||
-      coverData?.company?.id ||
-      summary?.company_id ||
-      selectedFile?.customer_id ||
-      localStorage.getItem("excel_selected_company_id") ||
-      undefined,
-    financialYear:
-      coverData?.financial_year ||
-      summary?.financial_year ||
-      selectedFile?.financial_year ||
-      deriveYearFromFileName(selectedFile?.original_name) ||
-      undefined,
-  }), [coverData, summary, selectedFile, deriveYearFromFileName]);
+    ...resolveLegacyFileContextSeed({
+      summary,
+      coverData,
+      selectedFile,
+      workspace: workspaceInfo,
+      deriveYearFromFileName,
+    }),
+  }), [coverData, summary, selectedFile, workspaceInfo, deriveYearFromFileName]);
 
   const prepareExport = useCallback(async () => {
     if (!fileId) return;
@@ -3132,6 +3227,8 @@ function NotesExplorerPage() {
   const [selectedGroupCode, setSelectedGroupCode] = useState("");
   const [detail, setDetail] = useState(null);
   const [compareDetail, setCompareDetail] = useState(null);
+  const [noteContext, setNoteContext] = useState(null);
+  const [compareNoteContext, setCompareNoteContext] = useState(null);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -3167,28 +3264,68 @@ function NotesExplorerPage() {
     setter(Array.isArray(data) ? data : data.data || []);
   }, []);
 
-  useEffect(() => {
-    if (!fileId) return setSummaryRows([]);
-    setLoading(true);
-    loadSummary(fileId, setSummaryRows).catch(() => setSummaryRows([])).finally(() => setLoading(false));
-  }, [fileId, loadSummary]);
+  const loadNoteContext = useCallback(async (id, setter) => {
+    if (!id) return setter(null);
+    const { data } = await API.get(`/fin-notes/${id}/context`);
+    setter(data?.data || data || null);
+  }, []);
 
   useEffect(() => {
-    if (!compareFileId) return setCompareSummaryRows([]);
-    loadSummary(compareFileId, setCompareSummaryRows).catch(() => setCompareSummaryRows([]));
-  }, [compareFileId, loadSummary]);
+    if (!fileId) {
+      setSummaryRows([]);
+      setNoteContext(null);
+      return;
+    }
+    setLoading(true);
+    Promise.allSettled([
+      loadSummary(fileId, setSummaryRows),
+      loadNoteContext(fileId, setNoteContext),
+    ]).finally(() => setLoading(false));
+  }, [fileId, loadSummary, loadNoteContext]);
+
+  useEffect(() => {
+    if (!compareFileId) {
+      setCompareSummaryRows([]);
+      setCompareNoteContext(null);
+      return;
+    }
+    Promise.allSettled([
+      loadSummary(compareFileId, setCompareSummaryRows),
+      loadNoteContext(compareFileId, setCompareNoteContext),
+    ]);
+  }, [compareFileId, loadSummary, loadNoteContext]);
 
   useEffect(() => {
     if (!fileId || !files.length || compareFileId) return;
-    const currentYear = Number(deriveYearFromFileName(selectedFile?.original_name) || selectedFile?.financial_year || 0);
+    const suggestedCompareFileId = String(noteContext?.suggested_compare_file?.id || "");
+    if (suggestedCompareFileId && String(suggestedCompareFileId) !== String(fileId)) {
+      const existsInFileList = files.some((f) => String(f.id) === suggestedCompareFileId);
+      if (existsInFileList) {
+        setCompareFileId(suggestedCompareFileId);
+        return;
+      }
+    }
+    const currentYear = Number(noteContext?.financial_year || selectedFile?.financial_year || deriveYearFromFileName(selectedFile?.original_name) || 0);
     if (!currentYear) return;
+    const currentCustomerId = Number(noteContext?.legacy_customer_id || selectedFile?.customer_id || 0) || null;
     const fallback = files.find((f) => {
       if (String(f.id) === String(fileId)) return false;
-      const year = Number(deriveYearFromFileName(f.original_name) || f.financial_year || 0);
+      const year = Number(f.financial_year || deriveYearFromFileName(f.original_name) || 0);
+      if (year !== currentYear - 1) return false;
+      if (!currentCustomerId) return true;
+      return Number(f.customer_id || 0) === currentCustomerId;
+    });
+    if (fallback) {
+      setCompareFileId(String(fallback.id));
+      return;
+    }
+    const yearOnlyFallback = files.find((f) => {
+      if (String(f.id) === String(fileId)) return false;
+      const year = Number(f.financial_year || deriveYearFromFileName(f.original_name) || 0);
       return year === currentYear - 1;
     });
-    if (fallback) setCompareFileId(String(fallback.id));
-  }, [fileId, files, compareFileId, deriveYearFromFileName, selectedFile]);
+    if (yearOnlyFallback) setCompareFileId(String(yearOnlyFallback.id));
+  }, [fileId, files, compareFileId, deriveYearFromFileName, selectedFile, noteContext]);
 
   useEffect(() => {
     if (summaryRows.length && !summaryRows.find((row) => row.group_code === selectedGroupCode)) {
@@ -3236,15 +3373,26 @@ function NotesExplorerPage() {
   }, [detail, compareDetail]);
 
   const getWorkspaceSeed = useCallback(() => ({
-    companyId:
-      selectedFile?.customer_id ||
-      localStorage.getItem("excel_selected_company_id") ||
-      undefined,
-    financialYear:
-      selectedFile?.financial_year ||
-      deriveYearFromFileName(selectedFile?.original_name) ||
-      undefined,
-  }), [selectedFile, deriveYearFromFileName]);
+    ...resolveLegacyFileContextSeed({
+      summary: noteContext
+        ? {
+            company_id: noteContext.company_id,
+            financial_year: noteContext.financial_year,
+            workspace: noteContext.workspace,
+          }
+        : null,
+      selectedFile,
+      deriveYearFromFileName,
+    }),
+  }), [selectedFile, deriveYearFromFileName, noteContext]);
+
+  const currentFinancialYearLabel = noteContext?.financial_year || getWorkspaceSeed().financialYear || "-";
+  const compareFinancialYearLabel =
+    compareNoteContext?.financial_year ||
+    noteContext?.suggested_compare_file?.financial_year ||
+    selectedCompareFile?.financial_year ||
+    deriveYearFromFileName(selectedCompareFile?.original_name) ||
+    (Number(currentFinancialYearLabel) ? Number(currentFinancialYearLabel) - 1 : "ปีเปรียบเทียบ");
 
   const generateAI = async () => {
     if (!fileId) return alert("กรุณาเลือกไฟล์");
@@ -3317,7 +3465,7 @@ function NotesExplorerPage() {
     <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
       <PageHeader
         title="หมายเหตุประกอบงบการเงิน"
-        subtitle={`Notes to Financial Statements${selectedFile ? ` — ปีบัญชี ${deriveYearFromFileName(selectedFile.original_name) || selectedFile.financial_year || "-"}` : ""}`}
+        subtitle={`Notes to Financial Statements${selectedFile ? ` — ปีบัญชี ${currentFinancialYearLabel}` : ""}`}
         actions={<div style={{ display: "flex", gap: 8 }}>{fileId && <Btn onClick={openAdd}>＋ เพิ่มหมายเหตุ</Btn>}<Btn variant="primary" onClick={generateAI} disabled={generating || !fileId} style={{ background: `linear-gradient(135deg,${T.blue},${T.purple})`, border: "none" }}>{generating ? <><Spinner size={14} /> กำลังสร้าง...</> : "✨ สร้างด้วย AI"}</Btn></div>}
       />
 
@@ -3327,14 +3475,20 @@ function NotesExplorerPage() {
             <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปัจจุบัน</label>
             <select value={fileId} onChange={(e) => setFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: fileId ? T.blueLight : "#fff" }}>
               <option value="">— เลือกไฟล์ —</option>
-              {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}{deriveYearFromFileName(f.original_name) ? ` (${deriveYearFromFileName(f.original_name)})` : ""}</option>)}
+              {files.map((f) => {
+                const optionYear = f.financial_year || deriveYearFromFileName(f.original_name) || "";
+                return <option key={f.id} value={f.id}>{f.original_name}{optionYear ? ` (${optionYear})` : ""}</option>;
+              })}
             </select>
           </div>
           <div>
             <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปีเปรียบเทียบ</label>
             <select value={compareFileId} onChange={(e) => setCompareFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${compareFileId ? T.amber : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: compareFileId ? "#fff7ed" : "#fff" }}>
               <option value="">— ไม่บังคับ —</option>
-              {files.filter((f) => String(f.id) !== String(fileId)).map((f) => <option key={f.id} value={f.id}>{f.original_name}{deriveYearFromFileName(f.original_name) ? ` (${deriveYearFromFileName(f.original_name)})` : ""}</option>)}
+              {files.filter((f) => String(f.id) !== String(fileId)).map((f) => {
+                const optionYear = f.financial_year || deriveYearFromFileName(f.original_name) || "";
+                return <option key={f.id} value={f.id}>{f.original_name}{optionYear ? ` (${optionYear})` : ""}</option>;
+              })}
             </select>
           </div>
         </div>
@@ -3406,8 +3560,8 @@ function NotesExplorerPage() {
                       <thead>
                         <tr>
                           <Th>รายการ</Th>
-                          <Th right>{deriveYearFromFileName(selectedFile?.original_name) || selectedFile?.financial_year || "ปีปัจจุบัน"} (บาท)</Th>
-                          <Th right>{deriveYearFromFileName(selectedCompareFile?.original_name) || selectedCompareFile?.financial_year || "ปีเปรียบเทียบ"} (บาท)</Th>
+                          <Th right>{currentFinancialYearLabel || "ปีปัจจุบัน"} (บาท)</Th>
+                          <Th right>{compareFinancialYearLabel || "ปีเปรียบเทียบ"} (บาท)</Th>
                         </tr>
                       </thead>
                       <tbody>
@@ -3501,6 +3655,11 @@ function PipelinePage() {
   const [financialYear, setFinancialYear] = useState("2567");
   const [fileRole, setFileRole] = useState("prev_fs_pdf");
   const [uploadFile, setUploadFile] = useState(null);
+  const [legacyExcelFiles, setLegacyExcelFiles] = useState([]);
+  const [quickCurrentFileId, setQuickCurrentFileId] = useState(() => localStorage.getItem("excel_selected_file_id") || "");
+  const [quickPriorFile, setQuickPriorFile] = useState(null);
+  const [quickImporting, setQuickImporting] = useState(false);
+  const [quickWorkspaceContext, setQuickWorkspaceContext] = useState(null);
   const [templateCompanyId, setTemplateCompanyId] = useState("");
   const [templateRole, setTemplateRole] = useState("cover");
   const [templateName, setTemplateName] = useState("");
@@ -3596,6 +3755,12 @@ function PipelinePage() {
   useEffect(() => { loadAll(); }, [loadAll]);
 
   useEffect(() => {
+    API.get("/files")
+      .then(({ data }) => setLegacyExcelFiles(unwrapRows(data)))
+      .catch(() => setLegacyExcelFiles([]));
+  }, [unwrapRows]);
+
+  useEffect(() => {
     localStorage.setItem("fs_pipeline_filter_customer_id", filterCustomerId);
     localStorage.setItem("fs_pipeline_filter_company_id", filterCompanyId);
     localStorage.setItem("fs_pipeline_filter_year", filterYear);
@@ -3623,6 +3788,28 @@ function PipelinePage() {
       .then(({ data }) => setUsers(unwrapRows(data)))
       .catch(() => setUsers([]));
   }, [unwrapRows]);
+
+  useEffect(() => {
+    if (!quickCurrentFileId) {
+      setQuickWorkspaceContext(null);
+      return;
+    }
+
+    let cancelled = false;
+    resolveReportingWorkspaceForLegacyFile({ fileId: quickCurrentFileId })
+      .then((data) => {
+        if (!cancelled) {
+          setQuickWorkspaceContext(data?.data || data || null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setQuickWorkspaceContext(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [quickCurrentFileId]);
 
   useEffect(() => {
     if (!selectedJobId) {
@@ -3832,6 +4019,39 @@ function PipelinePage() {
       showBanner("error", e.response?.data?.error || e.message);
     }
     setUploading(false);
+  };
+
+  const quickImportPriorFile = async () => {
+    if (!quickCurrentFileId || !quickPriorFile) {
+      showBanner("warning", "กรุณาเลือกไฟล์งานปัจจุบันและไฟล์ปีก่อนให้ครบ");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", quickPriorFile);
+    formData.append("legacy_excel_file_id", quickCurrentFileId);
+
+    setQuickImporting(true);
+    try {
+      const response = await API.post("/fs-pipeline/source-files", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const saved = response?.data?.data || response?.data || {};
+      setQuickPriorFile(null);
+      const fileInput = document.getElementById("pipeline-quick-upload-input");
+      if (fileInput) fileInput.value = "";
+      setSelectedSourceId(saved?.id || null);
+      if (saved?.workspace?.company_id) setFilterCompanyId(String(saved.workspace.company_id));
+      if (saved?.financial_year) setFilterYear(String(saved.financial_year));
+      showBanner(
+        "success",
+        `นำเข้าไฟล์ปีก่อนสำเร็จ (${fileRoleLabel(saved?.file_role || saved?.classification?.compatibility_source_role || "auto")})`
+      );
+      await loadAll();
+    } catch (e) {
+      showBanner("error", e.response?.data?.message || e.response?.data?.error || e.message);
+    }
+    setQuickImporting(false);
   };
 
   const createJob = async () => {
@@ -4113,6 +4333,67 @@ function PipelinePage() {
           <Alert type={banner.type}>{banner.text}</Alert>
         </div>
       )}
+
+      <Card style={{ padding: 18, marginBottom: 18, border: `1.5px solid ${T.blue}`, background: T.blueLight }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 14 }}>
+          <div>
+            <div style={{ fontWeight: 900, fontSize: 18, color: T.text }}>นำเข้าแบบง่าย</div>
+            <div style={{ fontSize: 13, color: T.textSub, marginTop: 4 }}>
+              เลือกไฟล์งานปัจจุบัน แล้วอัปโหลดไฟล์ปีก่อน ระบบจะพยายามหา workspace, ปี และประเภทไฟล์ให้อัตโนมัติ
+            </div>
+          </div>
+          <div style={{ fontSize: 12, color: T.textSub }}>
+            เหมาะกับ PDF งบปีก่อน, Excel งบปีก่อน และ TB ปีก่อน
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr auto", gap: 10, alignItems: "center" }}>
+          <select
+            value={quickCurrentFileId}
+            onChange={(e) => setQuickCurrentFileId(e.target.value)}
+            style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "10px 12px", fontFamily: T.font }}
+          >
+            <option value="">เลือกไฟล์งานปัจจุบันในระบบ</option>
+            {legacyExcelFiles.map((file) => (
+              <option key={file.id} value={file.id}>
+                {file.original_name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            id="pipeline-quick-upload-input"
+            type="file"
+            onChange={(e) => setQuickPriorFile(e.target.files?.[0] || null)}
+            style={{ width: "100%" }}
+          />
+
+          <Btn variant="primary" onClick={quickImportPriorFile} disabled={quickImporting || !quickCurrentFileId || !quickPriorFile}>
+            {quickImporting ? "กำลังนำเข้า..." : "นำเข้าปีก่อน 1 ไฟล์"}
+          </Btn>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 14 }}>
+          <div style={{ padding: "10px 12px", background: "#fff", borderRadius: T.r, border: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>Workspace</div>
+            <div style={{ marginTop: 4, fontWeight: 700, color: T.text }}>
+              {quickWorkspaceContext?.workspace?.workspace_code || quickWorkspaceContext?.workspace?.workspace_name || "ยังไม่พบ"}
+            </div>
+          </div>
+          <div style={{ padding: "10px 12px", background: "#fff", borderRadius: T.r, border: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>ปีงานปัจจุบัน</div>
+            <div style={{ marginTop: 4, fontWeight: 700, color: T.text }}>
+              {quickWorkspaceContext?.workspace?.financial_year || quickWorkspaceContext?.context?.financial_year || "-"}
+            </div>
+          </div>
+          <div style={{ padding: "10px 12px", background: "#fff", borderRadius: T.r, border: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: T.textSub }}>ระบบจะผูกเป็นปี</div>
+            <div style={{ marginTop: 4, fontWeight: 700, color: T.text }}>
+              {quickWorkspaceContext?.workspace?.financial_year ? Number(quickWorkspaceContext.workspace.financial_year) - 1 : "-"}
+            </div>
+          </div>
+        </div>
+      </Card>
 
       <Card style={{ padding: 18, marginBottom: 18, background: "#f8fbff" }}>
         <div style={{ fontWeight: 800, marginBottom: 8 }}>วิธีใช้หน้านี้</div>
