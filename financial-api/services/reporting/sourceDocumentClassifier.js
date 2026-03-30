@@ -5,7 +5,7 @@ const pdfParse = require("pdf-parse");
 const PizZip = require("pizzip");
 const { resolveParserForClassification } = require("./parserRegistry");
 
-const CLASSIFIER_VERSION = "2026-03-27.1";
+const CLASSIFIER_VERSION = "2026-03-30.1";
 
 const EXPLICIT_ROLE_CANONICAL_MAP = {
   current_tb_excel: {
@@ -108,6 +108,32 @@ function detectTemplateRoleFromName(name) {
   return null;
 }
 
+function inferWorkbookRoleHints(originalName = "") {
+  const normalizedName = normalizeText(originalName);
+  const compactName = normalizedName.replace(/\s+/g, "");
+
+  const nameImpliesTbWorkbook =
+    normalizedName.includes("trial balance") ||
+    normalizedName.includes("input") ||
+    normalizedName.includes("lead") ||
+    compactName.includes("tb") ||
+    compactName.includes("งบทดลอง");
+
+  const nameImpliesStatementWorkbook =
+    compactName.includes("3.") ||
+    normalizedName.includes("งบการเงิน") ||
+    normalizedName.includes("financial statement") ||
+    normalizedName.includes("statement") ||
+    normalizedName.includes("งบ ") ||
+    normalizedName.includes(" งบ");
+
+  return {
+    normalized_name: normalizedName,
+    name_implies_tb_workbook: nameImpliesTbWorkbook,
+    name_implies_statement_workbook: nameImpliesStatementWorkbook && !nameImpliesTbWorkbook,
+  };
+}
+
 function extractDocxText(buffer) {
   const zip = new PizZip(buffer.toString("binary"));
   const xml = zip.file("word/document.xml")?.asText?.() || "";
@@ -163,6 +189,7 @@ function buildWorkbookSignals(sheetNames = [], sheetSamples = [], originalName =
   const hasEnglishTbHeaders = allText.includes("account code") || allText.includes("account name") || allText.includes("current balance");
   const hasGroupingColumns = allText.includes("group name") || allText.includes("sub group") || allText.includes("groupping");
   const detectedYears = flattenUnique(extractPossibleYears(allText).map(String)).map(Number);
+  const nameHints = inferWorkbookRoleHints(originalName);
 
   return {
     sheet_names: sheetNames,
@@ -173,6 +200,9 @@ function buildWorkbookSignals(sheetNames = [], sheetSamples = [], originalName =
     has_english_tb_headers: hasEnglishTbHeaders,
     has_grouping_columns: hasGroupingColumns,
     detected_years: detectedYears,
+    normalized_name: nameHints.normalized_name,
+    name_implies_tb_workbook: nameHints.name_implies_tb_workbook,
+    name_implies_statement_workbook: nameHints.name_implies_statement_workbook,
     signal_text: allText.slice(0, 4000),
   };
 }
@@ -213,7 +243,18 @@ function classifyWorkbookSignature(signals = {}) {
     };
   }
 
-  if (signals.has_trial_balance_sheets || signals.has_thai_tb_headers || signals.has_english_tb_headers) {
+  if (signals.name_implies_statement_workbook && !signals.has_trial_balance_sheets && !signals.has_thai_tb_headers && !signals.has_english_tb_headers) {
+    reasons.push("Workbook file name indicates prior-year financial statements");
+    return {
+      canonical_role: "prior_fs_workbook",
+      compatibility_source_role: "prev_fs_xlsx",
+      confidence: 0.82,
+      needs_review: false,
+      reasons,
+    };
+  }
+
+  if (signals.has_trial_balance_sheets || signals.has_thai_tb_headers || signals.has_english_tb_headers || signals.name_implies_tb_workbook) {
     reasons.push("Detected TB sheet names or TB header patterns");
     if (signals.has_grouping_columns) {
       reasons.push("Grouping columns already exist in workbook");
@@ -319,6 +360,21 @@ function classifyPdfSignature({ originalName = "", text = "", pageCount = 0 }) {
       compatibility_source_role: null,
       confidence: 0.88,
       needs_review: false,
+      reasons,
+    };
+  }
+
+  const fileNameLooksLikeStatement =
+    (normalizedName.includes("3.") || normalizedName.includes("งบ")) &&
+    (normalizedName.includes("งบการเงิน") || normalizedName.includes("งบ") || normalizedName.includes("statement"));
+
+  if (fileNameLooksLikeStatement) {
+    reasons.push("PDF file name indicates financial statements");
+    return {
+      canonical_role: normalizedText ? "prior_statement_pdf_text" : "prior_statement_pdf_ocr",
+      compatibility_source_role: "prev_fs_pdf",
+      confidence: normalizedText ? 0.84 : 0.8,
+      needs_review: !normalizedText,
       reasons,
     };
   }

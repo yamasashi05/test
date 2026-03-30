@@ -1,7 +1,13 @@
+const fs = require("fs");
+const path = require("path");
+
 const pool = require("../../db").promise();
 const {
   ensureSmeCompanyForCustomer,
   createImportJob,
+  PIPELINE_UPLOAD_DIR,
+  ensureUploadDir,
+  registerSourceFile,
 } = require("./fsPipelineService");
 const {
   classifySourceFile,
@@ -46,6 +52,178 @@ function hydrateSourceDocument(row) {
     ...row,
     metadata_json: parseJsonColumn(row.metadata_json),
   };
+}
+
+function extractPossibleYears(value) {
+  const raw = String(value || "");
+  const matches = raw.match(/(?:25\d{2}|20\d{2}|\b6[0-9]\b|\b5[0-9]\b)/g) || [];
+  const years = new Set();
+
+  for (const match of matches) {
+    const year = Number(match);
+    if (!Number.isFinite(year)) continue;
+    if (year >= 2500) {
+      years.add(year);
+      continue;
+    }
+    if (year >= 2000) {
+      years.add(year + 543);
+      continue;
+    }
+    if (year >= 50 && year <= 99) {
+      years.add(2500 + year);
+    }
+  }
+
+  return Array.from(years).sort((a, b) => a - b);
+}
+
+function pickFinancialYear(years = []) {
+  const currentBeYear = new Date().getFullYear() + 543;
+  const candidates = Array.from(
+    new Set(
+      (years || [])
+        .map((value) => Number(value))
+        .filter((value) => Number.isFinite(value) && value >= 2500 && value <= currentBeYear + 2)
+    )
+  ).sort((a, b) => b - a);
+
+  return candidates[0] || null;
+}
+
+function normalizeCompanyNameForMatch(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/[0-9๐-๙]/g, "")
+    .replace(/[()_.\-,'"`]/g, "")
+    .replace(/\s+/g, "");
+}
+
+function extractCompanyNameFromFilename(originalName) {
+  let baseName = path.basename(String(originalName || ""), path.extname(String(originalName || "")));
+  baseName = baseName.replace(/^\s*\d+\s*\.\s*/, "").trim();
+
+  const markers = [
+    /(?:^|\s)(?:1\.)?\s*ปก.*$/i,
+    /(?:^|\s)(?:2\.)?\s*รายงานผู้สอบ.*$/i,
+    /(?:^|\s)(?:4\.)?\s*หมายเหตุ.*$/i,
+    /(?:^|\s)(?:3\.)?\s*งบการเงิน.*$/i,
+    /\s*งบการเงิน.*$/i,
+    /\s*งบ.*$/i,
+    /\s*รายงาน.*$/i,
+    /\s*หมายเหตุ.*$/i,
+    /\s*note.*$/i,
+  ];
+
+  for (const marker of markers) {
+    baseName = baseName.replace(marker, "").trim();
+  }
+
+  baseName = baseName.replace(/\s*[1-4]\.\s*$/g, "").trim();
+
+  return baseName.trim();
+}
+
+function guessMimeTypeFromFileName(fileName) {
+  const ext = String(path.extname(fileName || "") || "").toLowerCase();
+  if (ext === ".xlsx") return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (ext === ".xlsm") return "application/vnd.ms-excel.sheet.macroEnabled.12";
+  if (ext === ".xls") return "application/vnd.ms-excel";
+  if (ext === ".pdf") return "application/pdf";
+  if (ext === ".docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (ext === ".doc") return "application/msword";
+  return null;
+}
+
+function buildPipelineUploadFilename(originalName) {
+  const ext = path.extname(originalName || "");
+  const safeBase = path
+    .basename(originalName || "upload", ext)
+    .replace(/[^\wก-๙.-]+/g, "_")
+    .slice(0, 120);
+  return `${Date.now()}_${safeBase || "upload"}${ext}`;
+}
+
+async function listCompanyDirectory() {
+  const [rows] = await pool.query(
+    `SELECT id, company_name, tax_id
+     FROM sme_company
+     ORDER BY id ASC`
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    normalized_name: normalizeCompanyNameForMatch(row.company_name),
+  }));
+}
+
+function matchCompanyByName(companyName, companyDirectory = []) {
+  const target = normalizeCompanyNameForMatch(companyName);
+  if (!target) return null;
+
+  const exactMatches = companyDirectory.filter((item) => item.normalized_name === target);
+  if (exactMatches.length === 1) return exactMatches[0];
+
+  const containsMatches = companyDirectory
+    .filter(
+      (item) =>
+        item.normalized_name &&
+        (item.normalized_name.includes(target) || target.includes(item.normalized_name))
+    )
+    .sort((a, b) => Math.abs(a.normalized_name.length - target.length) - Math.abs(b.normalized_name.length - target.length));
+
+  return containsMatches[0] || null;
+}
+
+async function findLatestWorkspaceByCompanyYear(companyId, financialYear) {
+  if (!companyId || !financialYear) return null;
+  const [[row]] = await pool.query(
+    `SELECT id
+     FROM reporting_workspaces
+     WHERE company_id = ? AND financial_year = ?
+     ORDER BY id DESC
+     LIMIT 1`,
+    [Number(companyId), Number(financialYear)]
+  );
+  return row || null;
+}
+
+async function findExistingLegacySourceFile({
+  companyId,
+  financialYear,
+  fileRole,
+  originalName,
+}) {
+  const [[row]] = await pool.query(
+    `SELECT id
+     FROM fs_source_files
+     WHERE company_id = ?
+       AND financial_year = ?
+       AND file_role = ?
+       AND original_name = ?
+     ORDER BY id DESC
+     LIMIT 1`,
+    [Number(companyId), Number(financialYear), String(fileRole), String(originalName)]
+  );
+  return row || null;
+}
+
+async function findExistingSourceDocumentByLegacySource({
+  legacyFsSourceFileId,
+  workspaceId = null,
+}) {
+  const [[row]] = await pool.query(
+    `SELECT id
+     FROM source_documents
+     WHERE legacy_fs_source_file_id = ?
+       AND ${workspaceId ? "workspace_id = ?" : "workspace_id IS NULL"}
+     ORDER BY id DESC
+     LIMIT 1`,
+    workspaceId ? [Number(legacyFsSourceFileId), Number(workspaceId)] : [Number(legacyFsSourceFileId)]
+  );
+  return row || null;
 }
 
 async function listWorkspaces({ companyId, financialYear, status, limit = 100 }) {
@@ -553,6 +731,21 @@ async function bootstrapWorkspaceFromLegacyExcelFile({
   return getWorkspaceReadiness(workspaceId);
 }
 
+function rankLegacyPriorRole(fileRole = "") {
+  switch (String(fileRole || "").trim().toLowerCase()) {
+    case "prev_tb_xlsx":
+      return 0;
+    case "prev_tb_excel":
+      return 1;
+    case "prev_fs_xlsx":
+      return 2;
+    case "prev_fs_pdf":
+      return 3;
+    default:
+      return 9;
+  }
+}
+
 async function autoAttachUniqueLegacyPriorSource({
   workspaceId,
   createdBy = null,
@@ -569,18 +762,46 @@ async function autoAttachUniqueLegacyPriorSource({
     return getWorkspaceReadiness(workspace.id);
   }
 
-  const [sourceFiles] = await pool.query(
+  const desiredPriorYear =
+    Number(workspace.financial_year || 0) > 0 ? Number(workspace.financial_year) - 1 : null;
+
+  const [exactYearSourceFiles] = await pool.query(
     `SELECT id, company_id, financial_year, file_role, original_name, storage_path, mime_type, parser_status
      FROM fs_source_files
      WHERE company_id = ?
+       AND (? IS NULL OR financial_year = ?)
        AND file_role IN ('prev_tb_excel', 'prev_tb_xlsx', 'prev_fs_xlsx', 'prev_fs_pdf')
      ORDER BY id DESC`,
-    [Number(workspace.company_id)]
+    [Number(workspace.company_id), desiredPriorYear, desiredPriorYear]
   );
 
-  if (sourceFiles.length !== 1) {
-    return getWorkspaceReadiness(workspace.id);
+  let sourceFiles = exactYearSourceFiles || [];
+
+  if (!sourceFiles.length) {
+    const [fallbackSourceFiles] = await pool.query(
+      `SELECT id, company_id, financial_year, file_role, original_name, storage_path, mime_type, parser_status
+       FROM fs_source_files
+       WHERE company_id = ?
+         AND file_role IN ('prev_tb_excel', 'prev_tb_xlsx', 'prev_fs_xlsx', 'prev_fs_pdf')
+       ORDER BY id DESC`,
+      [Number(workspace.company_id)]
+    );
+    sourceFiles = fallbackSourceFiles || [];
   }
+
+  if (!sourceFiles.length) return getWorkspaceReadiness(workspace.id);
+
+  sourceFiles.sort((a, b) => {
+    const aYearPenalty = desiredPriorYear != null && Number(a.financial_year || 0) === desiredPriorYear ? 0 : 1;
+    const bYearPenalty = desiredPriorYear != null && Number(b.financial_year || 0) === desiredPriorYear ? 0 : 1;
+    if (aYearPenalty !== bYearPenalty) return aYearPenalty - bYearPenalty;
+
+    const aRoleRank = rankLegacyPriorRole(a.file_role);
+    const bRoleRank = rankLegacyPriorRole(b.file_role);
+    if (aRoleRank !== bRoleRank) return aRoleRank - bRoleRank;
+
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
 
   return registerLegacyPriorSource({
     workspaceId: workspace.id,
@@ -808,6 +1029,237 @@ async function registerLegacyPriorSource({
   return getWorkspaceReadiness(workspace.id);
 }
 
+async function importPriorSourceFolder({
+  folderPath,
+  attachToWorkspaces = true,
+  createUnattachedSourceDocuments = true,
+  skipExisting = true,
+  dryRun = false,
+  createdBy = null,
+}) {
+  if (!folderPath) {
+    const err = new Error("folder_path is required");
+    err.status = 422;
+    err.code = "MISSING_FOLDER_PATH";
+    throw err;
+  }
+
+  const resolvedFolderPath = path.resolve(String(folderPath));
+  const folderStat = await fs.promises.stat(resolvedFolderPath).catch(() => null);
+  if (!folderStat?.isDirectory?.()) {
+    const err = new Error(`Folder not found: ${resolvedFolderPath}`);
+    err.status = 404;
+    err.code = "FOLDER_NOT_FOUND";
+    throw err;
+  }
+
+  ensureUploadDir();
+
+  const companyDirectory = await listCompanyDirectory();
+  const entries = (await fs.promises.readdir(resolvedFolderPath, { withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "th"));
+
+  const results = [];
+  const importedSourceFileIds = [];
+
+  for (const entry of entries) {
+    const sourcePath = path.join(resolvedFolderPath, entry.name);
+    const mimeType = guessMimeTypeFromFileName(entry.name);
+    const fileNameYears = extractPossibleYears(entry.name);
+    const classification = await classifySourceFile({
+      filePath: sourcePath,
+      originalName: entry.name,
+      mimeType,
+    });
+
+    const fileRole = classification.compatibility_source_role || null;
+    const inferredCompanyName = extractCompanyNameFromFilename(entry.name);
+    const matchedCompany = matchCompanyByName(inferredCompanyName, companyDirectory);
+    const financialYear = pickFinancialYear(
+      fileNameYears.length ? fileNameYears : classification.detected_years
+    );
+
+    const item = {
+      original_name: entry.name,
+      file_path: sourcePath,
+      classification,
+      file_role: fileRole,
+      inferred_company_name: inferredCompanyName || null,
+      matched_company_id: matchedCompany?.id || null,
+      matched_company_name: matchedCompany?.company_name || null,
+      financial_year: financialYear || null,
+      workspace_id: null,
+      source_file_id: null,
+      source_document_id: null,
+      action: "skipped",
+      reason: null,
+    };
+
+    if (!fileRole || !String(fileRole).toLowerCase().startsWith("prev_")) {
+      item.reason = "unsupported_prior_role";
+      results.push(item);
+      continue;
+    }
+
+    if (!financialYear) {
+      item.reason = "financial_year_not_detected";
+      results.push(item);
+      continue;
+    }
+
+    if (!matchedCompany?.id) {
+      item.reason = "company_not_matched";
+      results.push(item);
+      continue;
+    }
+
+    const targetWorkspace = attachToWorkspaces
+      ? await findLatestWorkspaceByCompanyYear(matchedCompany.id, Number(financialYear) + 1)
+      : null;
+    item.workspace_id = targetWorkspace?.id || null;
+
+    const existingSourceFile = skipExisting
+      ? await findExistingLegacySourceFile({
+          companyId: matchedCompany.id,
+          financialYear,
+          fileRole,
+          originalName: entry.name,
+        })
+      : null;
+
+    if (dryRun) {
+      item.action = existingSourceFile?.id ? "would_reuse_existing" : "would_import";
+      item.source_file_id = existingSourceFile?.id || null;
+      item.reason = targetWorkspace?.id ? "workspace_match_found" : "no_workspace_match";
+      results.push(item);
+      continue;
+    }
+
+    let sourceFileId = existingSourceFile?.id || null;
+    let storedPath = sourcePath;
+
+    if (!sourceFileId) {
+      const uploadName = buildPipelineUploadFilename(entry.name);
+      storedPath = path.join(PIPELINE_UPLOAD_DIR, uploadName);
+      await fs.promises.copyFile(sourcePath, storedPath);
+
+      sourceFileId = await registerSourceFile({
+        companyId: matchedCompany.id,
+        financialYear,
+        fileRole,
+        originalName: entry.name,
+        storagePath: storedPath,
+        mimeType,
+        uploadedBy: createdBy,
+      });
+      importedSourceFileIds.push(sourceFileId);
+    }
+
+    item.source_file_id = sourceFileId;
+
+    if (targetWorkspace?.id) {
+      const existingWorkspaceSource = await findExistingSourceDocumentByLegacySource({
+        legacyFsSourceFileId: sourceFileId,
+        workspaceId: targetWorkspace.id,
+      });
+
+      if (existingWorkspaceSource?.id) {
+        await pool.query(
+          `UPDATE reporting_workspaces
+           SET prior_source_document_id = ?, updated_by = ?
+           WHERE id = ?`,
+          [existingWorkspaceSource.id, createdBy || null, targetWorkspace.id]
+        );
+        item.source_document_id = existingWorkspaceSource.id;
+        item.action = existingSourceFile?.id ? "reused_existing_and_attached" : "attached_existing_document";
+        item.reason = "workspace_prior_source_updated";
+        results.push(item);
+        continue;
+      }
+
+      const payload = await registerLegacyPriorSource({
+        workspaceId: targetWorkspace.id,
+        legacyFsSourceFileId: sourceFileId,
+        createdBy,
+      });
+      item.workspace_id = payload?.workspace?.id || targetWorkspace.id;
+      item.source_document_id = payload?.workspace?.prior_source_document_id || null;
+      item.action = existingSourceFile?.id ? "reused_existing_and_attached" : "imported_and_attached";
+      item.reason = "workspace_prior_source_registered";
+      results.push(item);
+      continue;
+    }
+
+    if (createUnattachedSourceDocuments) {
+      const existingUnattachedSource = await findExistingSourceDocumentByLegacySource({
+        legacyFsSourceFileId: sourceFileId,
+      });
+
+      if (existingUnattachedSource?.id) {
+        item.source_document_id = existingUnattachedSource.id;
+        item.action = existingSourceFile?.id ? "reused_existing" : "imported_reused_unattached_document";
+        item.reason = "unattached_source_document_exists";
+        results.push(item);
+        continue;
+      }
+
+      const sourceDocument = await registerSourceDocument({
+        workspaceId: null,
+        companyId: matchedCompany.id,
+        financialYear,
+        sourceRole: fileRole,
+        sourceKind: classification.source_kind || inferSourceKind({ filePath: sourcePath, mimeType, originalName: entry.name }),
+        originalName: entry.name,
+        storagePath: storedPath,
+        mimeType,
+        parserStatus: "uploaded",
+        reviewStatus: classification.needs_review ? "pending" : "approved",
+        legacyFsSourceFileId: sourceFileId,
+        metadata: mergeMetadataWithClassification(
+          {
+            batch_import_folder: resolvedFolderPath,
+            inferred_company_name: inferredCompanyName || null,
+            matched_company_name: matchedCompany.company_name || null,
+          },
+          classification
+        ),
+        createdBy,
+      });
+
+      item.source_document_id = sourceDocument?.id || null;
+      item.action = existingSourceFile?.id ? "reused_existing" : "imported_unattached";
+      item.reason = "no_matching_workspace";
+      results.push(item);
+      continue;
+    }
+
+    item.action = existingSourceFile?.id ? "reused_existing" : "imported_only";
+    item.reason = "source_file_registered_without_workspace";
+    results.push(item);
+  }
+
+  const summary = results.reduce(
+    (acc, item) => {
+      acc.total += 1;
+      acc.byAction[item.action] = (acc.byAction[item.action] || 0) + 1;
+      if (item.workspace_id) acc.attached += 1;
+      if (item.source_file_id) acc.registered += 1;
+      if (item.reason) acc.byReason[item.reason] = (acc.byReason[item.reason] || 0) + 1;
+      return acc;
+    },
+    { total: 0, attached: 0, registered: 0, byAction: {}, byReason: {} }
+  );
+
+  return {
+    folder_path: resolvedFolderPath,
+    dry_run: dryRun,
+    imported_source_file_ids: importedSourceFileIds,
+    summary,
+    results,
+  };
+}
+
 module.exports = {
   listWorkspaces,
   getWorkspaceById,
@@ -823,4 +1275,5 @@ module.exports = {
   autoAttachUniqueLegacyPriorSource,
   ensureLegacyPriorNormalizationEnqueued,
   registerLegacyPriorSource,
+  importPriorSourceFolder,
 };

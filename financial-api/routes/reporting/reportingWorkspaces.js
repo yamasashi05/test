@@ -14,6 +14,7 @@ const {
   bootstrapWorkspaceFromLegacyExcelFile,
   registerLegacyPriorSource,
   autoAttachUniqueLegacyPriorSource,
+  importPriorSourceFolder,
 } = require("../../services/reporting/reportingWorkspaceService");
 const { classifySourceFile } = require("../../services/reporting/sourceDocumentClassifier");
 const { listParserRegistry } = require("../../services/reporting/parserRegistry");
@@ -143,6 +144,27 @@ router.post("/classify", async (req, res) => {
   } catch (err) {
     console.error("POST /api/reporting/classify error:", err);
     return res.status(500).json({ ok: false, message: "Cannot classify source", error: err.message });
+  }
+});
+
+router.post("/import-prior-folder", async (req, res) => {
+  try {
+    const result = await importPriorSourceFolder({
+      folderPath: req.body.folder_path || null,
+      attachToWorkspaces: req.body.attach_to_workspaces !== false,
+      createUnattachedSourceDocuments: req.body.create_unattached_source_documents !== false,
+      skipExisting: req.body.skip_existing !== false,
+      dryRun: req.body.dry_run === true,
+      createdBy: req.user?.id || null,
+    });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error("POST /api/reporting/import-prior-folder error:", err);
+    return res.status(err.status || 500).json({
+      ok: false,
+      message: err.message || "Cannot import prior source folder",
+      code: err.code || "IMPORT_PRIOR_FOLDER_FAILED",
+    });
   }
 });
 

@@ -1256,6 +1256,63 @@ const normalizeListPayload = (payload) => {
   return { rows: [], total: 0 };
 };
 
+const normalizeSubGroupText = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[()\-_/.,]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const compactSubGroupText = (value) =>
+  normalizeSubGroupText(value).replace(/\s+/g, "");
+
+const inferSubGroupValue = (accountName, subGroups) => {
+  if (!accountName || !Array.isArray(subGroups) || !subGroups.length) return "";
+
+  const accountNorm = normalizeSubGroupText(accountName);
+  const accountCompact = compactSubGroupText(accountName);
+  if (!accountCompact) return "";
+
+  let bestMatch = "";
+  let bestScore = 0;
+
+  for (const candidate of subGroups) {
+    const subGroup = String(candidate || "").trim();
+    if (!subGroup) continue;
+
+    const subNorm = normalizeSubGroupText(subGroup);
+    const subCompact = compactSubGroupText(subGroup);
+    if (!subCompact) continue;
+
+    let score = 0;
+
+    if (accountCompact === subCompact) {
+      score = 1000 + subCompact.length;
+    } else {
+      if (accountCompact.includes(subCompact)) {
+        score = Math.max(score, 800 + subCompact.length);
+      }
+
+      if (subCompact.includes(accountCompact) && accountCompact.length >= 4) {
+        score = Math.max(score, 600 + accountCompact.length);
+      }
+
+      const subWords = subNorm.split(" ").filter((word) => word.length >= 2);
+      const matchedWords = subWords.filter((word) => accountNorm.includes(word)).length;
+      if (matchedWords > 0) {
+        score = Math.max(score, matchedWords * 100 + subCompact.length);
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = subGroup;
+    }
+  }
+
+  return bestScore > 0 ? bestMatch : "";
+};
+
 function QueuePage() {
   const [files, setFiles] = useState([]);
   const [selectedFileId, setSelectedFileId] = useState("");
@@ -1276,6 +1333,7 @@ function QueuePage() {
   const [selected, setSelected] = useState(new Set());
   const [editRow, setEditRow] = useState(null);
   const [editGroup, setEditGroup] = useState("");
+  const [editSubGroup, setEditSubGroup] = useState("");
   const [saving, setSaving] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
 
@@ -1293,6 +1351,47 @@ function QueuePage() {
       return {};
     }
   };
+
+  const editGroupMeta = useMemo(
+    () => groups.find((x) => x.group_code === editGroup) || null,
+    [groups, editGroup]
+  );
+
+  const editGroupSubGroups = useMemo(
+    () => Array.isArray(editGroupMeta?.sub_groups) ? editGroupMeta.sub_groups : [],
+    [editGroupMeta]
+  );
+
+  const groupsByCode = useMemo(
+    () => new Map(groups.map((group) => [String(group.group_code || "").trim(), group])),
+    [groups]
+  );
+
+  const inferSubGroupForRow = useCallback((row) => {
+    const existingSubGroup = String(row?.suggested_sub_group || "").trim();
+    if (existingSubGroup) {
+      return { value: existingSubGroup, inferred: false };
+    }
+
+    const groupCode = String(row?.suggested_group_code || "").trim();
+    const groupMeta = groupsByCode.get(groupCode);
+    const subGroups = Array.isArray(groupMeta?.sub_groups) ? groupMeta.sub_groups : [];
+    const inferredSubGroup = inferSubGroupValue(row?.account_name, subGroups);
+
+    return {
+      value: inferredSubGroup,
+      inferred: Boolean(inferredSubGroup),
+    };
+  }, [groupsByCode]);
+
+  const enrichQueueRow = useCallback((row) => {
+    const inferred = inferSubGroupForRow(row);
+    return {
+      ...row,
+      suggested_sub_group: inferred.value,
+      sub_group_inferred: inferred.inferred,
+    };
+  }, [inferSubGroupForRow]);
 
   
     useEffect(() => {
@@ -1328,6 +1427,21 @@ function QueuePage() {
 }, []);
 
   useEffect(() => {
+    if (!editGroupSubGroups.length) {
+      if (editSubGroup) setEditSubGroup("");
+      return;
+    }
+    if (!editSubGroup || !editGroupSubGroups.includes(editSubGroup)) {
+      setEditSubGroup(editGroupSubGroups[0] || "");
+    }
+  }, [editGroupSubGroups, editSubGroup]);
+
+  useEffect(() => {
+    if (!groups.length) return;
+    setRows((prev) => prev.map(enrichQueueRow));
+  }, [groups, enrichQueueRow]);
+
+  useEffect(() => {
     const savedFileId = localStorage.getItem("excel_selected_file_id");
     if (savedFileId) setSelectedFileId(savedFileId);
   }, []);
@@ -1359,7 +1473,7 @@ function QueuePage() {
 
     if ((normalized.total || 0) > 0 || normalized.rows.length > 0) {
       setDisplayMode("queue");
-      setRows(normalized.rows);
+      setRows(normalized.rows.map(enrichQueueRow));
       setTotal(normalized.total);
       return;
     }
@@ -1394,11 +1508,13 @@ function QueuePage() {
           account_name: rowData["Account name"] ?? "",
           suggested_group_code: suggestedGroupCode,
           suggested_group_name: suggestedGroupName,
+          suggested_sub_group: String(rowData["Sub Group"] ?? "").trim(),
           confidence: suggestedGroupCode ? 1 : 0,
           reason: suggestedGroupCode ? "แสดงผลจากชีท Lead" : "ยังไม่พบการจัดกลุ่มในชีท Lead",
           status: mappedStatus,
         };
       })
+      .map(enrichQueueRow)
       .filter((r) => !filterStatus || r.status === filterStatus);
 
     setDisplayMode("lead");
@@ -1411,7 +1527,7 @@ function QueuePage() {
     setDisplayMode("queue");
   }
   setLoading(false);
-}, [page, filterStatus, selectedFileId]);
+}, [page, filterStatus, selectedFileId, enrichQueueRow]);
 
 
   useEffect(() => { load(); }, [load]);
@@ -1450,7 +1566,7 @@ function QueuePage() {
   `/lead-group-review-queue?excel_file_id=${selectedFileId}&limit=500`
 );
 const normalized = normalizeListPayload(data);
-const allRows = normalized.rows;
+const allRows = normalized.rows.map(enrichQueueRow);
 
       // 4) แยก high-confidence → auto-approve
       const highConf = allRows.filter(
@@ -1470,9 +1586,11 @@ const allRows = normalized.rows;
       for (const r of highConf) {
         try {
           await API.put(`/lead-group-review-queue/${r.queue_id}/status`, {
-  status: "approved",
-  username: localStorage.getItem("username") || "system",
-});          autoApproved++;
+            status: "approved",
+            username: localStorage.getItem("username") || "system",
+            suggested_sub_group: r.suggested_sub_group || null,
+          });
+          autoApproved++;
         } catch { /* ข้ามถ้าล้มเหลว */ }
       }
 
@@ -1501,7 +1619,7 @@ const allRows = normalized.rows;
   };
 
   // ── single row actions ─────────────────────────────────────
-  const updateStatus = async (queueId, newStatus, groupCode, groupName) => {
+  const updateStatus = async (queueId, newStatus, groupCode, groupName, subGroup = "") => {
   setSaving(true);
   try {
     if (newStatus === "edited") {
@@ -1510,11 +1628,13 @@ const allRows = normalized.rows;
         suggested_group_id: g?.id || null,
         suggested_group_code: groupCode || null,
         suggested_group_name: groupName || g?.group_name || null,
+        suggested_sub_group: subGroup || null,
       });
     } else {
       await API.put(`/lead-group-review-queue/${queueId}/status`, {
         status: newStatus,
         username: localStorage.getItem("username") || "system",
+        suggested_sub_group: subGroup || null,
       });
     }
 
@@ -1524,6 +1644,7 @@ const allRows = normalized.rows;
   }
   setSaving(false);
   setEditRow(null);
+  setEditSubGroup("");
 };
 
   // ── bulk approve selected ──────────────────────────────────
@@ -1558,9 +1679,11 @@ const bulkApprove = async () => {
 
   for (const qid of selected) {
     try {
+      const row = rows.find((item) => item.queue_id === qid);
       await API.put(`/lead-group-review-queue/${qid}/status`, {
         status: "approved",
         username: localStorage.getItem("username") || "system",
+        suggested_sub_group: row?.suggested_sub_group || null,
       });
       ok++;
     } catch {
@@ -1809,7 +1932,7 @@ const toggleAll = () =>
                           {/* AI group suggestion */}
                           <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, minWidth: 200 }}>
                             {editRow === r.queue_id ? (
-                              <select value={editGroup} onChange={(e) => setEditGroup(e.target.value)}
+                              <div style={{ display: "grid", gap: 6 }}><select value={editGroup} onChange={(e) => setEditGroup(e.target.value)}
                                 style={{ border: `1.5px solid ${T.blue}`, borderRadius: 8, padding: "5px 8px", fontSize: 12, fontFamily: T.font, outline: "none", width: "100%" }}>
                                 <option value="">เลือกกลุ่ม</option>
                                 {groups.map((g) => (
@@ -1817,7 +1940,20 @@ const toggleAll = () =>
                                     {g.group_code} — {g.group_name}
                                   </option>
                                 ))}
-                              </select>
+                              </select>{editGroupSubGroups.length > 0 && (
+                                <select
+                                  value={editSubGroup}
+                                  onChange={(e) => setEditSubGroup(e.target.value)}
+                                  style={{ border: `1.5px solid ${T.border}`, borderRadius: 8, padding: "5px 8px", fontSize: 12, fontFamily: T.font, outline: "none", width: "100%" }}
+                                >
+                                  <option value="">Select Sub Group (optional)</option>
+                                  {editGroupSubGroups.map((subGroup) => (
+                                    <option key={subGroup} value={subGroup}>
+                                      {subGroup}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}</div>
                             ) : (
                               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                                 {isHighConf && (
@@ -1829,6 +1965,11 @@ const toggleAll = () =>
                                 <div>
                                   <span style={{ fontSize: 11, fontFamily: T.mono, color: T.purple, fontWeight: 700 }}>{r.suggested_group_code}</span>
                                   <div style={{ fontSize: 11, color: T.textSub }}>{r.suggested_group_name}</div>
+                                  {r.suggested_sub_group && (
+                                    <div style={{ fontSize: 10, color: T.textMuted }}>
+                                      Sub Group{r.sub_group_inferred ? " (auto)" : ""}: {r.suggested_sub_group}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             )}
@@ -1856,7 +1997,7 @@ const toggleAll = () =>
                                 <Btn size="sm" variant="success" disabled={saving || !editGroup}
                                   onClick={() => {
                                     const g = groups.find((x) => x.group_code === editGroup);
-                                    updateStatus(r.queue_id, "edited", editGroup, g?.group_name);
+                                    updateStatus(r.queue_id, "edited", editGroup, g?.group_name, editSubGroup);
                                   }}>
                                   💾
                                 </Btn>
@@ -1866,7 +2007,13 @@ const toggleAll = () =>
                               <div style={{ display: "flex", gap: 5 }}>
                                 {r.status !== "approved" && r.status !== "correct" && (
                                   <Btn size="sm" variant="success" disabled={saving}
-                                    onClick={() => updateStatus(r.queue_id, "approved")}
+                                    onClick={() => updateStatus(
+                                      r.queue_id,
+                                      "approved",
+                                      r.suggested_group_code,
+                                      r.suggested_group_name,
+                                      r.suggested_sub_group
+                                    )}
                                     style={{ padding: "4px 10px" }}>✓</Btn>
                                 )}
                                 {r.status !== "rejected" && (
@@ -1874,7 +2021,7 @@ const toggleAll = () =>
                                     onClick={() => updateStatus(r.queue_id, "rejected")}
                                     style={{ padding: "4px 10px" }}>✗</Btn>
                                 )}
-                                <Btn size="sm" onClick={() => { setEditRow(r.queue_id); setEditGroup(r.suggested_group_code || ""); }}
+                                <Btn size="sm" onClick={() => { setEditRow(r.queue_id); setEditGroup(r.suggested_group_code || ""); setEditSubGroup(r.suggested_sub_group || ""); }}
                                   style={{ padding: "4px 10px" }}>✏</Btn>
                               </div>
                             )}

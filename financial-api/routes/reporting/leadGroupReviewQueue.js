@@ -7,6 +7,40 @@ const { apiOk, apiErr, n } = require('../../shared/types');
 // ใช้ promise wrapper ของ mysql2
 const pool = db.promise();
 
+function splitMappingKeywords(value) {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return [...new Set(value.map((item) => String(item || '').trim()).filter(Boolean))];
+  }
+  return [...new Set(
+    String(value)
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  )];
+}
+
+function getGroupHierarchyMeta(groupCode) {
+  const code = String(groupCode || '').trim();
+  const segments = code.split('.').filter(Boolean);
+  const parentGroupCode = segments.length > 1
+    ? segments.slice(0, -1).join('.')
+    : null;
+
+  return {
+    parent_group_code: parentGroupCode,
+    root_group_code: segments[0] || null,
+    depth: Math.max(segments.length - 1, 0),
+    is_sub_group: segments.length > 1,
+  };
+}
+
+function normalizeOptionalString(value) {
+  if (value === null || value === undefined) return null;
+  const trimmed = String(value).trim();
+  return trimmed || null;
+}
+
 /* =========================================================
  * GET: Review Queue List
  * ======================================================= */
@@ -41,7 +75,9 @@ router.get('/', async (req, res) => {
     );
     const offset = (page - 1) * limit;
 
-    let fromSql = 'FROM lead_group_review_queue q';
+    let fromSql =
+      'FROM lead_group_review_queue q' +
+      ' LEFT JOIN excel_rows er ON er.id = q.excel_row_id';
     const conditions = [];
     const params = [];
 
@@ -88,7 +124,11 @@ router.get('/', async (req, res) => {
     // fetch rows
     const [rows] = await pool.query(
       `
-      SELECT q.*
+      SELECT
+        q.*,
+        JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$."Sub Group"')) AS suggested_sub_group,
+        JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$."Group"')) AS current_row_group_code,
+        JSON_UNQUOTE(JSON_EXTRACT(er.row_data, '$."Group Name"')) AS current_row_group_name
       ${fromSql}
       ${whereSql}
       ORDER BY q.updated_at DESC
@@ -146,16 +186,23 @@ router.get('/groups', async (req, res) => {
 
     return apiOk(res, {
       total: rows.length,
-      rows: rows.map(r => ({
-        id: r.id,
-        group_code: r.group_code,
-        group_name: r.group_name,
-        category: r.category,
-        sequence_type: r.sequence_type,
-        mapping_keywords: r.mapping_keywords,
-        label: `${r.group_code} - ${r.group_name}`,
-        value: r.id,
-      })),
+      rows: rows.map((r) => {
+        const hierarchy = getGroupHierarchyMeta(r.group_code);
+        const subGroups = splitMappingKeywords(r.mapping_keywords);
+        return {
+          id: r.id,
+          group_code: r.group_code,
+          group_name: r.group_name,
+          category: r.category,
+          sequence_type: r.sequence_type,
+          mapping_keywords: r.mapping_keywords,
+          sub_groups: subGroups,
+          label: `${r.group_code} - ${r.group_name}`,
+          display_label: `${'  '.repeat(hierarchy.depth)}${r.group_code} - ${r.group_name}`,
+          value: r.id,
+          ...hierarchy,
+        };
+      }),
     });
   } catch (err) {
     console.error('GET /lead-group-review-queue/groups error:', err);
@@ -177,6 +224,7 @@ router.put('/:queueId/edit', async (req, res) => {
     suggested_group_id,
     suggested_group_code,
     suggested_group_name,
+    suggested_sub_group,
   } = req.body;
 
   try {
@@ -202,6 +250,33 @@ router.put('/:queueId/edit', async (req, res) => {
       return apiErr(res, 404, 'Not found', 'NOT_FOUND');
     }
 
+    const [queueRows] = await pool.query(
+      'SELECT excel_row_id FROM lead_group_review_queue WHERE queue_id = ? LIMIT 1',
+      [queueId]
+    );
+    const excelRowId = queueRows?.[0]?.excel_row_id || null;
+
+    if (excelRowId) {
+      await pool.query(
+        `
+        UPDATE excel_rows
+        SET row_data = JSON_SET(
+          COALESCE(row_data, JSON_OBJECT()),
+          '$."Group"', ?,
+          '$."Group Name"', ?,
+          '$."Sub Group"', ?
+        )
+        WHERE id = ?
+        `,
+        [
+          suggested_group_code || null,
+          suggested_group_name || null,
+          suggested_sub_group || null,
+          excelRowId,
+        ]
+      );
+    }
+
     return apiOk(res, { queue_id: Number(queueId) }, 'Updated and marked as edited');
   } catch (err) {
     console.error(
@@ -218,7 +293,7 @@ router.put('/:queueId/edit', async (req, res) => {
  */
 router.put('/:queueId/status', async (req, res) => {
   const { queueId } = req.params;
-  const { status, username } = req.body;
+  const { status, username, suggested_sub_group } = req.body;
 
   if (!['approved', 'rejected'].includes(status)) {
     return apiErr(res, 400, 'Invalid status', 'INVALID_PARAM');
@@ -246,6 +321,7 @@ router.put('/:queueId/status', async (req, res) => {
       const finalGroupId = row.suggested_group_id || null;
       const finalGroupCode = row.suggested_group_code || null;
       const finalGroupName = row.suggested_group_name || null;
+      const requestedSubGroup = normalizeOptionalString(suggested_sub_group);
 
       await conn.query(
         `
@@ -284,28 +360,6 @@ router.put('/:queueId/status', async (req, res) => {
             row.suggested_group_code,
             row.suggested_group_name,
             username || row.reviewer || 'system',
-          ]
-        );
-      }
-
-      if (
-        row.excel_row_id &&
-        (finalGroupCode || finalGroupName)
-      ) {
-        await conn.query(
-          `
-          UPDATE excel_rows
-          SET row_data = JSON_SET(
-            row_data,
-            '$."Group"', ?,
-            '$."Group Name"', ?
-          )
-          WHERE id = ?
-          `,
-          [
-            finalGroupCode,
-            finalGroupName,
-            row.excel_row_id,
           ]
         );
       }
@@ -366,6 +420,37 @@ router.put('/:queueId/status', async (req, res) => {
         row.account_name ||
         getValueByAliases(inputRowData, ['Account name', 'Account Name']) ||
         null;
+      const finalSubGroupRaw =
+        requestedSubGroup ||
+        getValueByAliases(inputRowData, ['Sub Group', 'sub group', 'sub_group']) ||
+        null;
+      const finalSubGroup = finalSubGroupRaw
+        ? String(finalSubGroupRaw).trim() || null
+        : null;
+
+      if (
+        resolvedExcelRowId &&
+        (finalGroupCode || finalGroupName)
+      ) {
+        await conn.query(
+          `
+          UPDATE excel_rows
+          SET row_data = JSON_SET(
+            row_data,
+            '$."Group"', ?,
+            '$."Group Name"', ?,
+            '$."Sub Group"', ?
+          )
+          WHERE id = ?
+          `,
+          [
+            finalGroupCode,
+            finalGroupName,
+            finalSubGroup,
+            resolvedExcelRowId,
+          ]
+        );
+      }
 
       const balanceCandidate =
         getValueByAliases(inputRowData, [
@@ -452,11 +537,12 @@ router.put('/:queueId/status', async (req, res) => {
               row_data,
               '$."Group"', ?,
               '$."Group Name"', ?,
+              '$."Sub Group"', ?,
               '$."Account name"', COALESCE(JSON_EXTRACT(row_data, '$."Account name"'), ?)
             )
             WHERE id = ?
             `,
-            [finalGroupCode, finalGroupName, accountName, leadRowId]
+            [finalGroupCode, finalGroupName, finalSubGroup, accountName, leadRowId]
           );
         }
       }
@@ -472,6 +558,7 @@ router.put('/:queueId/status', async (req, res) => {
           'Account name': accountName,
           'Group': finalGroupCode,
           'Group Name': finalGroupName,
+          'Sub Group': finalSubGroup,
           'Balance': currentBalance ?? balanceRawText ?? null,
         };
 

@@ -11,7 +11,8 @@
     "worker:fs-pipeline:once": "node workers/fsPipelineWorker.js --once",
     "backfill:reporting-workspaces": "node scripts/backfillReportingWorkspaces.js",
     "backfill:source-classification": "node scripts/backfillSourceDocumentClassification.js",
-    "backfill:source-normalization": "node scripts/backfillSourceNormalization.js"
+    "backfill:source-normalization": "node scripts/backfillSourceNormalization.js",
+    "import:prior-folder": "node scripts/importPriorSourceFolder.js"
   },
   "keywords": [],
   "author": "",
