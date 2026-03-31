@@ -1,4 +1,4 @@
-﻿/**
+/**
  * AiAnalyzeExcel.js
  * ───────────────────────────────────────────────────────────────
  * ระบบ Office Accounting v2 — ออกแบบใหม่ทั้งหมด
@@ -94,6 +94,47 @@ const fmtDate = (s) => {
     const d = new Date(s);
     return d.toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" });
   } catch { return s; }
+};
+
+const decodeDisplayText = (value) => {
+  if (value == null) return "";
+  if (typeof value !== "string") return String(value);
+
+  let current = value.trim();
+  if (!current) return "";
+
+  for (let i = 0; i < 4; i += 1) {
+    const before = current;
+
+    try {
+      const parsed = JSON.parse(current);
+      if (typeof parsed === "string") {
+        current = parsed.trim();
+        if (!current || current === before) break;
+        continue;
+      }
+    } catch {
+      // ignore invalid JSON strings and continue with manual unescaping
+    }
+
+    current = current
+      .replace(/\\"/g, '"')
+      .replace(/\\\\/g, "\\")
+      .replace(/\\n/g, " ")
+      .replace(/\\t/g, " ")
+      .trim();
+
+    if (
+      (current.startsWith('"') && current.endsWith('"')) ||
+      (current.startsWith("'") && current.endsWith("'"))
+    ) {
+      current = current.slice(1, -1).trim();
+    }
+
+    if (current === before) break;
+  }
+
+  return current;
 };
 
 const API_ROOT = `${process.env.REACT_APP_API_URL || ""}/api`;
@@ -251,47 +292,223 @@ const STATUS_COLORS = {
   rejected: { bg: T.redLight,    text: T.red,    label: "ปฏิเสธ" },
 };
 
+const UI = {
+  primary: "#1e40af",
+  primaryDark: "#1d3ba1",
+  primarySoft: "#dbeafe",
+  primaryGlow: "rgba(30,64,175,0.22)",
+  gray50: "#f8fafc",
+  gray100: "#f3f4f6",
+  gray200: "#e5e7eb",
+  gray300: "#d1d5db",
+  pageBg: "#f0f4f8",
+  pagePadding: "20px",
+  cardRadius: 10,
+  cardShadow: "0 1px 4px rgba(15,23,42,0.08)",
+};
+
+const PAGE_SHELL_STYLE = {
+  padding: UI.pagePadding,
+  flex: 1,
+  overflowY: "auto",
+  background: UI.pageBg,
+  width: "100%",
+  maxWidth: 1240,
+  margin: "0 auto",
+  boxSizing: "border-box",
+};
+
+const FIELD_LABEL_STYLE = {
+  display: "block",
+  fontSize: 13,
+  fontWeight: 500,
+  color: "#374151",
+  marginBottom: 5,
+};
+
+const controlStyle = ({ active = false, background } = {}) => ({
+  width: "100%",
+  border: `1.5px solid ${active ? UI.primary : UI.gray300}`,
+  borderRadius: 7,
+  padding: "8px 11px",
+  fontSize: 13,
+  fontFamily: T.font,
+  outline: "none",
+  boxSizing: "border-box",
+  background: background || "#fff",
+  transition: "all 0.15s ease",
+});
+
 // ─── Shared UI Components ──────────────────────────────────────
-const Card = ({ children, style = {} }) => (
-  <div style={{ background: T.surface, borderRadius: T.rLg, border: `1px solid ${T.border}`, boxShadow: T.shadow, ...style }}>
+const Card = ({ children, style = {}, ...props }) => (
+  <div
+    {...props}
+    style={{
+      background: "#fff",
+      borderRadius: UI.cardRadius,
+      border: `1px solid ${UI.gray200}`,
+      boxShadow: UI.cardShadow,
+      ...style,
+    }}
+  >
     {children}
   </div>
 );
 
 const PageHeader = ({ title, subtitle, badge, actions }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-    <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: T.text, letterSpacing: -0.5 }}>{title}</h1>
-        {badge && <span style={{ fontSize: 11, fontWeight: 700, background: T.blueLight, color: T.blue, padding: "2px 10px", borderRadius: 20 }}>{badge}</span>}
+  <div
+    style={{
+      marginBottom: 16,
+      padding: "22px 24px",
+      background: "#fff",
+      borderRadius: UI.cardRadius,
+      border: `1px solid ${UI.gray200}`,
+      boxShadow: UI.cardShadow,
+    }}
+  >
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: "#374151" }}>{title}</h1>
+          {badge && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                background: UI.primarySoft,
+                color: UI.primary,
+                padding: "3px 10px",
+                borderRadius: 999,
+              }}
+            >
+              {badge}
+            </span>
+          )}
+        </div>
+        {subtitle && <p style={{ margin: "8px 0 0", color: "#6b7280", fontSize: 13, lineHeight: 1.5 }}>{subtitle}</p>}
+        <div style={{ width: "100%", maxWidth: 560, height: 2, borderRadius: 999, background: UI.primarySoft, marginTop: 12 }} />
       </div>
-      <p style={{ margin: "3px 0 0", color: T.textSub, fontSize: 13 }}>{subtitle}</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>{actions}</div>
     </div>
-    <div style={{ display: "flex", gap: 8 }}>{actions}</div>
+  </div>
+);
+
+const SectionCard = ({ icon, title, subtitle, actions, children, style = {} }) => (
+  <Card style={{ padding: "22px 24px", ...style }}>
+    {(title || actions) && (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 14,
+          marginBottom: children ? 16 : 0,
+          flexWrap: "wrap",
+          paddingBottom: 10,
+          borderBottom: `2px solid ${UI.primarySoft}`,
+        }}
+      >
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {icon && (
+              <span
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  background: "transparent",
+                  color: UI.primary,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 16,
+                  flexShrink: 0,
+                }}
+              >
+                {icon}
+              </span>
+            )}
+            {title && <div style={{ fontWeight: 600, fontSize: 15, color: "#374151" }}>{title}</div>}
+          </div>
+          {subtitle && <div style={{ fontSize: 12, color: "#6b7280", marginTop: 6, lineHeight: 1.5 }}>{subtitle}</div>}
+        </div>}
+        {actions && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{actions}</div>}
+      </div>
+    )}
+    {children}
+  </Card>
+);
+
+const UploadZone = ({
+  title,
+  subtitle,
+  hint,
+  icon,
+  filled = false,
+  filledLabel = "",
+  filledMeta = "",
+  onClick,
+  disabled = false,
+}) => (
+  <div
+    onClick={disabled ? undefined : onClick}
+    style={{
+      border: `2px dashed ${filled ? "#22c55e" : UI.gray300}`,
+      borderRadius: 10,
+      padding: "28px 20px",
+      textAlign: "center",
+      cursor: disabled ? "not-allowed" : "pointer",
+      transition: "all 0.15s ease",
+      background: filled ? "#f0fdf4" : "#fff",
+      opacity: disabled ? 0.7 : 1,
+    }}
+  >
+    <div style={{ fontSize: 34, marginBottom: 8 }}>{icon}</div>
+    <div style={{ fontSize: 14, fontWeight: 700, color: T.text, marginBottom: 4 }}>
+      {filled ? filledLabel || title : title}
+    </div>
+    <div style={{ fontSize: 13, color: T.textSub, lineHeight: 1.6 }}>
+      {filled ? filledMeta || "คลิกเพื่อเปลี่ยนไฟล์" : subtitle}
+    </div>
+    {hint && (
+      <div
+        style={{
+          marginTop: 12,
+          fontSize: 12,
+          color: UI.primary,
+          background: "#eff6ff",
+          border: "1px solid #bfdbfe",
+          borderRadius: 8,
+          padding: "9px 12px",
+        }}
+      >
+        {hint}
+      </div>
+    )}
   </div>
 );
 
 const Btn = ({ children, variant = "default", onClick, disabled, size, style: sx = {} }) => {
   const styles = {
-    default: { bg: T.surface, color: T.text, border: `1px solid ${T.border}`, shadow: "none" },
-    primary: { bg: T.blue, color: "#fff", border: "none", shadow: "0 2px 8px rgba(37,99,235,0.3)" },
+    default: { bg: "#fff", color: T.text, border: `1px solid ${UI.gray300}`, shadow: "none" },
+    primary: { bg: UI.primary, color: "#fff", border: "none", shadow: "none" },
     success: { bg: T.green, color: "#fff", border: "none", shadow: "none" },
-    danger:  { bg: T.redLight, color: T.red, border: `1px solid ${T.red}`, shadow: "none" },
-    ghost:   { bg: "transparent", color: T.blue, border: `1px solid ${T.blue}`, shadow: "none" },
+    danger:  { bg: T.redLight, color: T.red, border: `1px solid #fca5a5`, shadow: "none" },
+    ghost:   { bg: "transparent", color: UI.primary, border: `1px solid ${UI.primary}`, shadow: "none" },
   };
   const s = styles[variant] || styles.default;
-  const pad = size === "sm" ? "5px 12px" : "8px 18px";
+  const pad = size === "sm" ? "5px 11px" : "9px 18px";
   const fs  = size === "sm" ? 12 : 13;
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      padding: pad, borderRadius: T.r, fontSize: fs, cursor: disabled ? "not-allowed" : "pointer",
-      border: s.border, fontFamily: T.font, fontWeight: 600,
+      padding: pad, borderRadius: 7, fontSize: fs, cursor: disabled ? "not-allowed" : "pointer",
+      border: s.border, fontFamily: T.font, fontWeight: 500,
       display: "inline-flex", alignItems: "center", gap: 6,
       background: s.bg, color: s.color, opacity: disabled ? 0.6 : 1,
       boxShadow: s.shadow, transition: "all 0.15s", ...sx,
     }}
-      onMouseEnter={(e) => { if (!disabled && variant === "primary") e.currentTarget.style.background = T.blueHover; }}
-      onMouseLeave={(e) => { if (!disabled && variant === "primary") e.currentTarget.style.background = T.blue; }}
+      onMouseEnter={(e) => { if (!disabled && variant === "primary") e.currentTarget.style.background = UI.primaryDark; }}
+      onMouseLeave={(e) => { if (!disabled && variant === "primary") e.currentTarget.style.background = UI.primary; }}
     >{children}</button>
   );
 };
@@ -306,7 +523,7 @@ const StatusBadge = ({ status }) => {
 };
 
 const Th = ({ children, right }) => (
-  <th style={{ padding: "9px 14px", background: T.bg, color: T.textSub, fontWeight: 700, fontSize: 11, textAlign: right ? "right" : "left", borderBottom: `1.5px solid ${T.border}`, whiteSpace: "nowrap" }}>{children}</th>
+  <th style={{ padding: "10px 14px", background: UI.gray100, color: T.textSub, fontWeight: 700, fontSize: 11, textAlign: right ? "right" : "left", borderBottom: `2px solid ${UI.gray300}`, whiteSpace: "nowrap" }}>{children}</th>
 );
 
 const Spinner = ({ size = 24 }) => (
@@ -317,8 +534,8 @@ const Spinner = ({ size = 24 }) => (
 );
 
 const Empty = ({ icon = "📋", title, desc }) => (
-  <div style={{ textAlign: "center", padding: "60px 24px", color: T.textMuted }}>
-    <div style={{ fontSize: 48, marginBottom: 12 }}>{icon}</div>
+  <div style={{ textAlign: "center", padding: "56px 24px", color: T.textMuted }}>
+    <div style={{ fontSize: 42, marginBottom: 14 }}>{icon}</div>
     <div style={{ fontSize: 15, fontWeight: 700, color: T.textSub, marginBottom: 6 }}>{title}</div>
     {desc && <div style={{ fontSize: 13 }}>{desc}</div>}
   </div>
@@ -327,11 +544,131 @@ const Empty = ({ icon = "📋", title, desc }) => (
 const Alert = ({ type = "info", children }) => {
   const c = { info: { bg: T.blueLight, color: T.blue, border: "#bfdbfe" }, success: { bg: T.greenLight, color: T.green, border: "#6ee7b7" }, warning: { bg: T.amberLight, color: T.amber, border: "#fcd34d" }, error: { bg: T.redLight, color: T.red, border: "#fca5a5" } }[type];
   return (
-    <div style={{ padding: "10px 14px", borderRadius: T.r, background: c.bg, color: c.color, border: `1px solid ${c.border}`, fontSize: 13, fontWeight: 600 }}>
+    <div style={{ padding: "11px 14px", borderRadius: 8, background: c.bg, color: c.color, border: `1px solid ${c.border}`, fontSize: 13, fontWeight: 600, lineHeight: 1.5 }}>
       {children}
     </div>
   );
 };
+
+const WORKFLOW_STEPPER = [
+  { key: "companies", label: "ข้อมูลกิจการ", pages: ["dashboard", "companies", "settings"] },
+  { key: "files", label: "อัปโหลดข้อมูล", pages: ["files", "pipeline"] },
+  { key: "queue", label: "AI วิเคราะห์", pages: ["queue"] },
+  { key: "financial", label: "งบการเงิน", pages: ["financial", "notes"] },
+];
+
+const WORKFLOW_STEPPER_V2 = [
+  { key: "companies", label: "อัปโหลดข้อมูล", pages: ["dashboard", "companies", "files", "settings", "pipeline"] },
+  { key: "queue", label: "AI วิเคราะห์", pages: ["queue"] },
+  { key: "financial", label: "ตรวจสอบบัญชี", pages: ["financial"] },
+  { key: "notes", label: "งบการเงิน", pages: ["notes"] },
+];
+
+const WorkflowStepper = ({ page, setPage }) => {
+  const activeIndex = Math.max(0, WORKFLOW_STEPPER_V2.findIndex((step) => step.pages.includes(page)));
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${WORKFLOW_STEPPER_V2.length}, minmax(0, 1fr))`,
+        background: "#fff",
+        borderRadius: 10,
+        overflow: "hidden",
+        boxShadow: UI.cardShadow,
+        border: `1px solid ${UI.gray200}`,
+        marginBottom: 16,
+      }}
+    >
+      {WORKFLOW_STEPPER_V2.map((step, index) => {
+        const active = index === activeIndex;
+        const done = index < activeIndex;
+        return (
+          <button
+            key={step.key}
+            onClick={() => setPage(step.key)}
+            style={{
+              padding: "12px 8px",
+              textAlign: "center",
+              fontSize: 13,
+              color: active ? "#fff" : done ? UI.primary : "#6b7280",
+              background: active ? T.navy : done ? UI.primarySoft : "#fff",
+              borderRight: index < WORKFLOW_STEPPER_V2.length - 1 ? `1px solid ${UI.gray200}` : "none",
+              borderTop: "none",
+              borderLeft: "none",
+              borderBottom: "none",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              fontWeight: active ? 600 : 500,
+              fontFamily: T.font,
+            }}
+          >
+            <span
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: "50%",
+                background: active ? "rgba(255,255,255,0.25)" : done ? UI.primary : "rgba(0,0,0,0.08)",
+                color: active ? "#fff" : done ? "#fff" : "#6b7280",
+                fontSize: 11,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {index + 1}
+            </span>
+            <span>{step.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+const WorkflowHeaderBar = () => (
+  <div
+    style={{
+      background: T.navy,
+      color: "#fff",
+      padding: "16px 24px",
+      boxShadow: "0 2px 8px rgba(0,0,0,0.16)",
+    }}
+  >
+    <div
+      style={{
+        maxWidth: 1200,
+        margin: "0 auto",
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ fontSize: 28, lineHeight: 1 }}>📊</div>
+        <div style={{ fontSize: 17, fontWeight: 700 }}>ระบบออกงบการเงินอัตโนมัติ</div>
+      </div>
+      <div
+        style={{
+          background: "rgba(255,255,255,0.14)",
+          color: "#fff",
+          padding: "4px 12px",
+          borderRadius: 999,
+          fontSize: 12,
+          fontWeight: 600,
+        }}
+      >
+        AI-Powered • TFRS for NPAEs
+      </div>
+    </div>
+  </div>
+);
 
 const ConfidenceDot = ({ val }) => {
   const v = Number(val || 0);
@@ -355,6 +692,29 @@ const MENU = [
   { key: "pipeline",    icon: "🧩", label: "Pipeline Import" },
   { key: "settings",    icon: "⚙",  label: "ตั้งค่า" },
 ];
+
+const WORKSPACE_MENU = [
+  { key: "companies", icon: "🏢", label: "ข้อมูลกิจการ" },
+  { key: "files", icon: "📂", label: "อัปโหลดข้อมูล" },
+  { key: "queue", icon: "🤖", label: "AI วิเคราะห์" },
+  { key: "financial", icon: "📑", label: "งบการเงิน" },
+  { key: "notes", icon: "📝", label: "หมายเหตุประกอบงบ" },
+  { key: "pipeline", icon: "🧩", label: "นำเข้าปีก่อน" },
+];
+
+const UTILITY_MENU = [
+  { key: "settings", icon: "⚙", label: "ตั้งค่า" },
+];
+
+const FLOW_STEPS = [
+  { key: "companies", order: 1, label: "ข้อมูลกิจการ", pages: ["dashboard", "companies", "settings"] },
+  { key: "files", order: 2, label: "อัปโหลดข้อมูล", pages: ["files", "pipeline"] },
+  { key: "queue", order: 3, label: "AI วิเคราะห์", pages: ["queue"] },
+  { key: "financial", order: 4, label: "งบการเงิน", pages: ["financial", "notes"] },
+];
+
+const resolveFlowStepKey = (page) =>
+  FLOW_STEPS.find((step) => step.pages.includes(page))?.key || "companies";
 
 const Sidebar = memo(({ page, setPage, collapsed, setCollapsed }) => (
   <div style={{
@@ -462,7 +822,7 @@ function Dashboard({ setPage }) {
   ];
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader title="แดชบอร์ด" subtitle="Office Accounting v2 — ระบบจัดทำงบการเงินอัจฉริยะ" />
 
       {/* Stat cards */}
@@ -550,9 +910,7 @@ function DashboardPastel({ setPage }) {
   return (
     <div
       style={{
-        padding: "32px 36px",
-        flex: 1,
-        overflowY: "auto",
+        ...PAGE_SHELL_STYLE,
         background: `linear-gradient(180deg, ${T.bgSoft} 0%, #f9fbff 38%, #f5f8ff 100%)`,
       }}
     >
@@ -795,7 +1153,7 @@ function CompaniesPage() {
   const setF = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="บริษัทลูกค้า"
         subtitle="จัดการข้อมูล customers สำหรับออกงบการเงิน"
@@ -803,28 +1161,28 @@ function CompaniesPage() {
         actions={<Btn variant="primary" onClick={openAdd}>＋ เพิ่มบริษัท</Btn>}
       />
 
-      <div style={{ marginBottom: 16 }}>
+      <SectionCard
+        icon="🔎"
+        title="ค้นหาบริษัท"
+        subtitle="ค้นหาจากชื่อบริษัท เลขนิติบุคคล ที่อยู่ ผู้ติดต่อ หรือประเภทธุรกิจ"
+        style={{ marginBottom: 16 }}
+      >
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 ค้นหาชื่อบริษัท เลขนิติบุคคล ที่อยู่ หรือประเภทธุรกิจ..."
-          style={{
-            width: "100%",
-            maxWidth: 520,
-            border: `1.5px solid ${T.border}`,
-            borderRadius: T.r,
-            padding: "9px 14px",
-            fontSize: 13,
-            fontFamily: T.font,
-            outline: "none",
-            boxSizing: "border-box",
-          }}
-          onFocus={(e) => (e.target.style.border = `1.5px solid ${T.blue}`)}
-          onBlur={(e) => (e.target.style.border = `1.5px solid ${T.border}`)}
+          placeholder="ค้นหาชื่อบริษัท เลขนิติบุคคล ที่อยู่ หรือประเภทธุรกิจ..."
+          style={{ ...controlStyle(), maxWidth: 650 }}
+          onFocus={(e) => (e.target.style.border = `1.5px solid ${UI.primary}`)}
+          onBlur={(e) => (e.target.style.border = `1.5px solid ${UI.gray300}`)}
         />
-      </div>
+      </SectionCard>
 
-      <Card style={{ overflowX: "auto" }}>
+      <SectionCard
+        icon="🏢"
+        title="รายการบริษัทลูกค้า"
+        subtitle={filtered.length ? `พบ ${filtered.length} บริษัท` : "ยังไม่มีข้อมูลบริษัทที่ตรงกับคำค้น"}
+        style={{ overflowX: "auto" }}
+      >
         {loading ? (
           <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
             <Spinner size={32} />
@@ -904,7 +1262,7 @@ function CompaniesPage() {
             </tbody>
           </table>
         )}
-      </Card>
+      </SectionCard>
 
       {modal !== null && (
         <div
@@ -976,33 +1334,15 @@ function CompaniesPage() {
                 { label: "รหัสไปรษณีย์", key: "zipcode" },
               ].map((f) => (
                 <div key={f.key} style={{ gridColumn: f.full ? "1 / -1" : "auto" }}>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: T.textSub,
-                      marginBottom: 5,
-                      textTransform: "uppercase",
-                    }}
-                  >
+                  <label style={FIELD_LABEL_STYLE}>
                     {f.label}
                   </label>
                   <input
                     value={form[f.key] || ""}
                     onChange={(e) => setF(f.key, e.target.value)}
-                    style={{
-                      width: "100%",
-                      border: `1.5px solid ${T.border}`,
-                      borderRadius: T.r,
-                      padding: "8px 12px",
-                      fontSize: 13,
-                      fontFamily: T.font,
-                      outline: "none",
-                      boxSizing: "border-box",
-                    }}
-                    onFocus={(e) => (e.target.style.border = `1.5px solid ${T.blue}`)}
-                    onBlur={(e) => (e.target.style.border = `1.5px solid ${T.border}`)}
+                    style={controlStyle()}
+                    onFocus={(e) => (e.target.style.border = `1.5px solid ${UI.primary}`)}
+                    onBlur={(e) => (e.target.style.border = `1.5px solid ${UI.gray300}`)}
                   />
                 </div>
               ))}
@@ -1114,7 +1454,7 @@ function FilesPage({ onSelectFile }) {
   }, [sheetRows]);
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="จัดการไฟล์ Excel"
         subtitle="อัปโหลดไฟล์งบทดลอง (Trial Balance / Lead)"
@@ -1130,8 +1470,12 @@ function FilesPage({ onSelectFile }) {
       />
 
       <div style={{ display: "grid", gridTemplateColumns: "340px 1fr", gap: 20 }}>
-        <Card>
-          <div style={{ padding: "14px 18px", borderBottom: `1px solid ${T.border}`, fontWeight: 700, fontSize: 13, color: T.text }}>รายการไฟล์ ({files.length})</div>
+        <SectionCard
+          icon="📁"
+          title="รายการไฟล์"
+          subtitle={`${files.length} ไฟล์ในระบบ`}
+          style={{ padding: 0, overflow: "hidden" }}
+        >
           {loading ? (
             <div style={{ display: "flex", justifyContent: "center", padding: 32 }}><Spinner /></div>
           ) : files.length === 0 ? (
@@ -1162,13 +1506,12 @@ function FilesPage({ onSelectFile }) {
               })}
             </div>
           )}
-        </Card>
+        </SectionCard>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {selectedFileId ? (
             <>
-              <Card style={{ padding: "14px 18px" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: T.textSub, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.5 }}>Sheets ในไฟล์</div>
+              <SectionCard icon="🧾" title="Sheets ในไฟล์" subtitle="เลือกชีตเพื่อดูตัวอย่างข้อมูล" style={{ padding: "14px 18px" }}>
                 {sheetsLoading ? (
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}><Spinner size={16} /><span style={{ fontSize: 13, color: T.textSub }}>กำลังโหลด...</span></div>
                 ) : (
@@ -1188,10 +1531,15 @@ function FilesPage({ onSelectFile }) {
                     ))}
                   </div>
                 )}
-              </Card>
+              </SectionCard>
 
               {viewSheet && (
-                <Card style={{ overflow: "hidden" }}>
+                <SectionCard
+                  icon="📊"
+                  title={`Sheet: ${viewSheet.sheet_name}`}
+                  subtitle={`แสดง ${sheetRows.length} แถวแรก`}
+                  style={{ overflow: "hidden", padding: 0 }}
+                >
                   <div style={{ padding: "12px 18px", borderBottom: `1px solid ${T.border}`, fontWeight: 700, fontSize: 13, color: T.text, display: "flex", justifyContent: "space-between" }}>
                     Sheet: {viewSheet.sheet_name}
                     <span style={{ fontSize: 11, color: T.textMuted, fontWeight: 400 }}>แสดง {sheetRows.length} แถวแรก</span>
@@ -1229,13 +1577,13 @@ function FilesPage({ onSelectFile }) {
                       </table>
                     </div>
                   )}
-                </Card>
+                </SectionCard>
               )}
             </>
           ) : (
-            <Card>
+            <SectionCard icon="👈" title="เลือกไฟล์" subtitle="คลิกที่ชื่อไฟล์ทางซ้ายเพื่อดูชีตและข้อมูลตัวอย่าง">
               <Empty icon="👈" title="เลือกไฟล์เพื่อดูรายละเอียด" desc="คลิกที่ชื่อไฟล์ทางซ้ายเพื่อดู sheets" />
-            </Card>
+            </SectionCard>
           )}
         </div>
       </div>
@@ -1383,6 +1731,11 @@ function QueuePage() {
     [groups]
   );
 
+  const selectedFile = useMemo(
+    () => files.find((file) => String(file.id) === String(selectedFileId)) || null,
+    [files, selectedFileId]
+  );
+
   const inferSubGroupForRow = useCallback((row) => {
     const existingSubGroup = String(row?.suggested_sub_group || "").trim();
     if (existingSubGroup) {
@@ -1392,7 +1745,7 @@ function QueuePage() {
     const groupCode = String(row?.suggested_group_code || "").trim();
     const groupMeta = groupsByCode.get(groupCode);
     const subGroups = Array.isArray(groupMeta?.sub_groups) ? groupMeta.sub_groups : [];
-    const inferredSubGroup = inferSubGroupValue(row?.account_name, subGroups);
+    const inferredSubGroup = inferSubGroupValue(decodeDisplayText(row?.account_name), subGroups);
 
     return {
       value: inferredSubGroup,
@@ -1704,6 +2057,37 @@ const statCounts = useMemo(() => {
   return c;
 }, [safeRows]);
 
+const reviewSummary = useMemo(() => {
+  if (!selectedFileId) {
+    return {
+      type: "info",
+      text: `เลือกไฟล์งบทดลองแล้วกด "วิเคราะห์บัญชีใหม่" เพื่อให้ระบบสร้างรายการตรวจสอบ`,
+    };
+  }
+
+  if (aiStats) {
+    return {
+      type: "success",
+      text: `AI วิเคราะห์สำเร็จ — ${aiStats.total} รายการบัญชี จำแนกแล้ว ${Math.max(
+        aiStats.total - aiStats.needReview,
+        0
+      )} รายการ`,
+    };
+  }
+
+  if (total > 0) {
+    return {
+      type: "info",
+      text: `พร้อมตรวจสอบผลการจำแนกบัญชี ${total} รายการ สำหรับไฟล์ ${selectedFile?.original_name || "-"}`,
+    };
+  }
+
+  return {
+    type: "warning",
+    text: `ยังไม่มีรายการตรวจสอบสำหรับไฟล์ ${selectedFile?.original_name || "-"} ลองกด "วิเคราะห์บัญชีใหม่" อีกครั้ง`,
+  };
+}, [aiStats, selectedFile, selectedFileId, total]);
+
 const toggleAll = () =>
   setSelected((s) =>
     s.size === safeRows.length
@@ -1714,11 +2098,11 @@ const toggleAll = () =>
   const logColor = { info: T.blue, success: T.green, warning: T.amber, error: T.red };
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
-        title="AI จัดกลุ่มบัญชี"
-        subtitle="ระบบ AI จัดกลุ่มอัตโนมัติ — Auto-approve รายการที่ confidence สูง"
-        badge={`${total} รายการ`}
+        title="ตรวจสอบบัญชี"
+        subtitle="ตรวจทานผลการจำแนกบัญชี ปรับกลุ่มที่ไม่ถูกต้อง และยืนยันก่อนจัดทำงบการเงิน"
+        badge={selectedFileId ? `${total} รายการ` : ""}
         actions={
           <div style={{ display: "flex", gap: 8 }}>
             {selected.size > 0 && (
@@ -1739,23 +2123,28 @@ const toggleAll = () =>
             >
               {(aiPhase === "sending" || aiPhase === "processing")
                 ? <><Spinner size={14} /> AI กำลังทำงาน...</>
-                : "🤖 AI จัดกลุ่มอัตโนมัติ"}
+                : "🤖 วิเคราะห์บัญชีใหม่"}
             </Btn>
           </div>
         }
       />
 
       {/* File selector */}
-      <Card style={{ padding: "16px 20px", marginBottom: 20 }}>
+      <SectionCard
+        icon="🤖"
+        title="ไฟล์ที่กำลังตรวจสอบ"
+        subtitle="เลือกไฟล์งบทดลองเพื่อให้ระบบวิเคราะห์และสร้างรายการตรวจสอบบัญชี"
+        style={{ padding: "16px 20px", marginBottom: 20 }}
+      >
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 260 }}>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>เลือกไฟล์ Excel</label>
+            <label style={FIELD_LABEL_STYLE}>เลือกไฟล์งบทดลอง</label>
             <select
               value={selectedFileId}
               onChange={(e) => { setSelectedFileId(e.target.value); setPage(1); setSelected(new Set()); setAiPhase("idle"); setAiLog([]); setAiStats(null); }}
-              style={{ width: "100%", border: `1.5px solid ${selectedFileId ? T.blue : T.border}`, borderRadius: T.r, padding: "9px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: selectedFileId ? T.blueLight : "#fff" }}
+              style={controlStyle({ active: Boolean(selectedFileId) })}
             >
-              <option value="">— เลือกไฟล์ที่ต้องการวิเคราะห์ —</option>
+              <option value="">— เลือกไฟล์ที่ต้องการตรวจสอบ —</option>
               {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}</option>)}
             </select>
           </div>
@@ -1782,7 +2171,11 @@ const toggleAll = () =>
             </div>
           )}
         </div>
-      </Card>
+      </SectionCard>
+
+      <div style={{ marginBottom: 20 }}>
+        <Alert type={reviewSummary.type}>{reviewSummary.text}</Alert>
+      </div>
 
       {/* AI Stats summary card */}
       {aiStats && (
@@ -1792,7 +2185,7 @@ const toggleAll = () =>
             { label: "Auto-approved แล้ว", val: `${aiStats.autoApproved} (${aiStats.highConfPct}%)`, icon: "✅", color: T.greenLight, textColor: T.green },
             { label: "ต้องตรวจสอบเพิ่มเติม", val: aiStats.needReview, icon: "⚠", color: T.amberLight, textColor: T.amber },
           ].map((s) => (
-            <Card key={s.label} style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 14 }}>
+            <Card key={s.label} style={{ padding: "16px 20px", display: "flex", alignItems: "center", gap: 14, borderColor: "transparent", background: "#fff" }}>
               <div style={{ width: 42, height: 42, background: s.color, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{s.icon}</div>
               <div>
                 <div style={{ fontSize: 22, fontWeight: 900, color: s.textColor, lineHeight: 1 }}>{s.val}</div>
@@ -1805,9 +2198,9 @@ const toggleAll = () =>
 
       {/* AI Activity Log */}
       {aiLog.length > 0 && (
-        <Card style={{ marginBottom: 20, overflow: "hidden" }}>
+        <SectionCard icon="🧠" title="บันทึกการวิเคราะห์" subtitle="สถานะล่าสุดของการประมวลผลและการอนุมัติอัตโนมัติ" style={{ marginBottom: 20, overflow: "hidden", padding: 0 }}>
           <div style={{ padding: "10px 16px", borderBottom: `1px solid ${T.border}`, fontWeight: 700, fontSize: 12, color: T.textSub, textTransform: "uppercase", letterSpacing: 0.5, display: "flex", justifyContent: "space-between" }}>
-            <span>🤖 AI Activity Log</span>
+            <span>🤖 บันทึกการวิเคราะห์</span>
             {aiPhase === "done" && <span style={{ color: T.green, fontWeight: 700 }}>✅ เสร็จสิ้น</span>}
             {(aiPhase === "sending" || aiPhase === "processing") && <span style={{ color: T.blue, display: "flex", alignItems: "center", gap: 6 }}><Spinner size={12} /> กำลังทำงาน...</span>}
           </div>
@@ -1819,17 +2212,17 @@ const toggleAll = () =>
               </div>
             ))}
           </div>
-        </Card>
+        </SectionCard>
       )}
 
       {/* Queue hint when no file */}
       {!selectedFileId ? (
-        <Card>
+        <SectionCard icon="✅" title="ยังไม่ได้เริ่มตรวจสอบบัญชี" subtitle={`กดปุ่ม "วิเคราะห์บัญชีใหม่" เพื่อให้ระบบสร้างรายการตรวจสอบและอนุมัติรายการที่ confidence ≥ ${AUTO_APPROVE_THRESHOLD * 100}%`}>
           <Empty icon="🤖" title="เลือกไฟล์เพื่อเริ่มต้น"
-            desc={`กดปุ่ม "AI จัดกลุ่มอัตโนมัติ" เพื่อให้ AI วิเคราะห์และ Approve รายการที่ confidence ≥ ${AUTO_APPROVE_THRESHOLD * 100}% อัตโนมัติ`} />
-        </Card>
+            desc={`กดปุ่ม "วิเคราะห์บัญชีใหม่" เพื่อให้ระบบสร้างรายการตรวจสอบและอนุมัติรายการที่ confidence ≥ ${AUTO_APPROVE_THRESHOLD * 100}% อัตโนมัติ`} />
+        </SectionCard>
       ) : (
-        <Card>
+        <SectionCard icon="🔎" title="ตรวจสอบและแก้ไขการจำแนกบัญชี" subtitle="ยืนยันหรือปรับกลุ่มบัญชีก่อนส่งต่อไปยังงบการเงิน" style={{ padding: 0 }}>
           {/* Bulk action bar */}
           {safeRows.length > 0 && (
             <div style={{ padding: "10px 16px", borderBottom: `1px solid ${T.border}`, background: T.bg, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
@@ -1850,9 +2243,11 @@ const toggleAll = () =>
                 <Btn size="sm" onClick={load} disabled={loading}>{loading ? <Spinner size={12} /> : "🔄"} รีเฟรช</Btn>
                 <span style={{ fontSize: 11, color: T.textMuted }}>
                   {[
-                    { k: "pending", icon: "🟡" }, { k: "approved", icon: "🟢" },
-                    { k: "rejected", icon: "🔴" }, { k: "edited", icon: "🔵" },
-                  ].map(({ k, icon }) => statCounts[k] ? `${icon} ${k}: ${statCounts[k]}` : null).filter(Boolean).join("  ")}
+                    { k: "pending", icon: "🟡", label: "รอตรวจ" },
+                    { k: "approved", icon: "🟢", label: "อนุมัติแล้ว" },
+                    { k: "rejected", icon: "🔴", label: "ปฏิเสธ" },
+                    { k: "edited", icon: "🔵", label: "แก้ไขแล้ว" },
+                  ].map(({ k, icon, label }) => statCounts[k] ? `${icon} ${label}: ${statCounts[k]}` : null).filter(Boolean).join("  ")}
                 </span>
               </div>
             </div>
@@ -1874,9 +2269,9 @@ const toggleAll = () =>
                       <th style={{ padding: "9px 14px", background: T.bg, borderBottom: `1.5px solid ${T.border}`, width: 40 }}></th>
                       <Th>รหัสบัญชี</Th>
                       <Th>ชื่อบัญชี</Th>
-                      <Th>AI แนะนำกลุ่ม</Th>
-                      <Th right>Confidence</Th>
-                      <Th>เหตุผล AI</Th>
+                      <Th>จำแนกเป็น</Th>
+                      <Th right>ความมั่นใจ</Th>
+                      <Th>หมายเหตุระบบ</Th>
                       <Th>สถานะ</Th>
                       <Th>จัดการ</Th>
                     </tr>
@@ -1908,7 +2303,7 @@ const toggleAll = () =>
                           </td>
                           {/* account name */}
                           <td style={{ padding: "10px 14px", fontSize: 13, color: T.text, borderBottom: `1px solid ${T.border}`, maxWidth: 200 }}>
-                            {r.account_name}
+                            {decodeDisplayText(r.account_name)}
                           </td>
                           {/* AI group suggestion */}
                           <td style={{ padding: "10px 14px", borderBottom: `1px solid ${T.border}`, minWidth: 200 }}>
@@ -2025,7 +2420,7 @@ const toggleAll = () =>
               </div>
             </>
           )}
-        </Card>
+        </SectionCard>
       )}
     </div>
   );
@@ -2352,6 +2747,7 @@ function FinancialPage() {
       const previousAmount = Number(item?.previous_amount || 0);
       return {
         ...item,
+        account_name: decodeDisplayText(item?.account_name),
         currentDebit: currentAmount >= 0 ? currentAmount : 0,
         currentCredit: currentAmount < 0 ? Math.abs(currentAmount) : 0,
         previousDebit: previousAmount >= 0 ? previousAmount : 0,
@@ -2536,7 +2932,7 @@ function FinancialPage() {
   );
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="งบการเงิน"
         subtitle="แสดงงบฐานะการเงิน งบกำไรขาดทุน และงบเปลี่ยนแปลงส่วนของผู้ถือหุ้น จาก Sum Lead"
@@ -2569,7 +2965,7 @@ function FinancialPage() {
                 background: fileId ? T.blueLight : "#fff" }}>
               <option value="">— เลือกไฟล์งบทดลอง —</option>
               {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}</option>)}
-            </select>
+            </select> 
           </div>
           {coverData && (
             <div style={{ fontSize: 13, color: T.textSub, paddingBottom: 2 }}>
@@ -2638,64 +3034,6 @@ function FinancialPage() {
               </div>
 
               <div style={docStyles.unit}>หน่วย: บาท</div>
-
-              {fileId && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", marginBottom: 22 }}>
-                  <div style={{ minWidth: 240, maxWidth: "100%", flex: "1 1 320px" }}>
-                    <div style={{ fontSize: 12, color: T.textSub, fontWeight: 700, marginBottom: 6 }}>ไฟล์งบทดลอง</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>{selectedFile?.original_name || "ยังไม่เลือกไฟล์"}</div>
-                    {coverData?.financial_year && (
-                      <div style={{ marginTop: 6, fontSize: 12, color: T.textSub }}>ปีงบประมาณ {coverData.financial_year}</div>
-                    )}
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                    <Btn variant="primary" onClick={prepareExport} disabled={preparingExport}>
-                      {preparingExport ? <><Spinner size={14} /> เตรียม export...</> : "🪄 เตรียม export"}
-                    </Btn>
-                    {exportContext?.word_url && (
-                      <Btn variant="default" onClick={downloadWordExport} disabled={downloadingWord}>
-                        {downloadingWord ? <Spinner size={14} /> : "📝 Word"}
-                      </Btn>
-                    )}
-                    {exportContext?.notes_summary_url && (
-                      <Btn variant="ghost" onClick={() => openExportPath(exportContext.notes_summary_url)}>
-                        📝 Notes
-                      </Btn>
-                    )}
-                    {exportContext?.pdf_payload_url && (
-                      <Btn variant="ghost" onClick={() => openExportPath(exportContext.pdf_payload_url)}>
-                        📄 Payload
-                      </Btn>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {(exportStatusText || workspaceInfo || exportContext) && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 22 }}>
-                  {exportStatusText && (
-                    <div style={{ gridColumn: "1 / -1" }}>
-                      <Alert type="success">{exportStatusText}</Alert>
-                    </div>
-                  )}
-                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Workspace</div>
-                    <div style={{ marginTop: 4, fontWeight: 800, color: T.text }}>{workspaceInfo?.workspace_code || workspaceInfo?.id || "—"}</div>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Word Export</div>
-                    <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.word_url ? T.green : T.textMuted }}>
-                      {exportContext?.word_url ? "พร้อมดาวน์โหลด" : "ยังไม่พร้อม"}
-                    </div>
-                  </div>
-                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Notes Draft</div>
-                    <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.notes_summary_url ? T.green : T.textMuted }}>
-                      {exportContext?.notes_summary_url ? "ซิงก์แล้ว" : "ยังไม่พร้อม"}
-                    </div>
-                  </div>
-                </div>
-              )}
 
               {tab === "bs" && summary.assets && (
                 <div style={{ overflowX: "auto" }}>
@@ -2912,7 +3250,7 @@ function FinancialPage() {
                         {accountDetailRows.map((row, i) => (
                           <tr key={`${row.account_code || row.account_name}-${i}`} style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}>
                             <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, fontFamily: T.mono, color: T.blue, fontWeight: 700 }}>{row.account_code || "—"}</td>
-                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, color: T.text }}>{row.account_name || "—"}</td>
+                            <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, color: T.text }}>{decodeDisplayText(row.account_name) || "—"}</td>
                             <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{row.currentDebit ? fmt(row.currentDebit) : "–"}</td>
                             <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{row.currentCredit ? fmt(row.currentCredit) : "–"}</td>
                             <td style={{ padding: "11px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono, color: T.textSub }}>{row.previousDebit ? fmt(row.previousDebit) : "–"}</td>
@@ -3051,7 +3389,7 @@ const loadNotes = useCallback(async (id) => {
   const toggleExpand = (id) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="หมายเหตุประกอบงบการเงิน"
         subtitle="Notes to Financial Statements — สร้างด้วย AI หรือเพิ่มเอง"
@@ -3348,17 +3686,17 @@ function NotesExplorerPage() {
   const mergedAccounts = useMemo(() => {
     const map = new Map();
     (detail?.accounts || []).forEach((item) => {
-      const key = item.account_code || item.account_name;
+      const key = item.account_code || decodeDisplayText(item.account_name);
       map.set(key, {
         account_code: item.account_code,
-        account_name: item.account_name,
+        account_name: decodeDisplayText(item.account_name),
         current_amount: Number(item.current_amount || 0),
         compare_amount: Number(item.previous_amount || 0),
       });
     });
     (compareDetail?.accounts || []).forEach((item) => {
-      const key = item.account_code || item.account_name;
-      const next = map.get(key) || { account_code: item.account_code, account_name: item.account_name, current_amount: 0, compare_amount: 0 };
+      const key = item.account_code || decodeDisplayText(item.account_name);
+      const next = map.get(key) || { account_code: item.account_code, account_name: decodeDisplayText(item.account_name), current_amount: 0, compare_amount: 0 };
       next.compare_amount = Number(item.current_amount || item.previous_amount || 0);
       map.set(key, next);
     });
@@ -3455,18 +3793,23 @@ function NotesExplorerPage() {
   const setF = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="หมายเหตุประกอบงบการเงิน"
         subtitle={`Notes to Financial Statements${selectedFile ? ` — ปีบัญชี ${currentFinancialYearLabel}` : ""}`}
         actions={<div style={{ display: "flex", gap: 8 }}>{fileId && <Btn onClick={openAdd}>＋ เพิ่มหมายเหตุ</Btn>}<Btn variant="primary" onClick={generateAI} disabled={generating || !fileId} style={{ background: `linear-gradient(135deg,${T.blue},${T.purple})`, border: "none" }}>{generating ? <><Spinner size={14} /> กำลังสร้าง...</> : "✨ สร้างด้วย AI"}</Btn></div>}
       />
 
-      <Card style={{ padding: "16px 20px", marginBottom: 20 }}>
+      <SectionCard
+        icon="📝"
+        title="เลือกไฟล์งบและปีเปรียบเทียบ"
+        subtitle="ระบบจะใช้ไฟล์ปัจจุบันและไฟล์ปีก่อนเพื่อสร้างและซิงก์ร่างหมายเหตุ"
+        style={{ padding: "16px 20px", marginBottom: 20 }}
+      >
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
           <div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปัจจุบัน</label>
-            <select value={fileId} onChange={(e) => setFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: fileId ? T.blueLight : "#fff" }}>
+            <label style={FIELD_LABEL_STYLE}>ปัจจุบัน</label>
+            <select value={fileId} onChange={(e) => setFileId(e.target.value)} style={controlStyle({ active: Boolean(fileId) })}>
               <option value="">— เลือกไฟล์ —</option>
               {files.map((f) => {
                 const optionYear = f.financial_year || deriveYearFromFileName(f.original_name) || "";
@@ -3475,8 +3818,8 @@ function NotesExplorerPage() {
             </select>
           </div>
           <div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>ปีเปรียบเทียบ</label>
-            <select value={compareFileId} onChange={(e) => setCompareFileId(e.target.value)} style={{ width: "100%", border: `1.5px solid ${compareFileId ? T.amber : T.border}`, borderRadius: T.r, padding: "8px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: compareFileId ? "#fff7ed" : "#fff" }}>
+            <label style={FIELD_LABEL_STYLE}>ปีเปรียบเทียบ</label>
+            <select value={compareFileId} onChange={(e) => setCompareFileId(e.target.value)} style={controlStyle({ active: Boolean(compareFileId), background: compareFileId ? "#fff7ed" : "#fff" })}>
               <option value="">— ไม่บังคับ —</option>
               {files.filter((f) => String(f.id) !== String(fileId)).map((f) => {
                 const optionYear = f.financial_year || deriveYearFromFileName(f.original_name) || "";
@@ -3496,7 +3839,7 @@ function NotesExplorerPage() {
             {syncingWorkspaceNotes ? <><Spinner size={14} /> กำลังซิงก์...</> : "ซิงก์หมายเหตุ"}
           </Btn>
         </div>
-      </Card>
+      </SectionCard>
 
       {aiResult && (
         <div style={{ marginBottom: 16 }}>
@@ -3560,7 +3903,7 @@ function NotesExplorerPage() {
                       <tbody>
                         {mergedAccounts.map((row, i) => (
                           <tr key={`${row.account_code}-${i}`} style={{ background: i % 2 === 0 ? "#fff" : "#fafbfc" }}>
-                            <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}><div style={{ fontWeight: 700 }}>{row.account_name}</div>{row.account_code && <div style={{ fontFamily: T.mono, fontSize: 11, color: T.textSub }}>{row.account_code}</div>}</td>
+                            <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}` }}><div style={{ fontWeight: 700 }}>{decodeDisplayText(row.account_name)}</div>{row.account_code && <div style={{ fontFamily: T.mono, fontSize: 11, color: T.textSub }}>{row.account_code}</div>}</td>
                             <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono }}>{fmt(row.current_amount)}</td>
                             <td style={{ padding: "9px 14px", borderBottom: `1px solid ${T.border}`, textAlign: "right", fontFamily: T.mono, color: T.textSub }}>{fmt(row.compare_amount)}</td>
                           </tr>
@@ -4305,7 +4648,7 @@ function PipelinePage() {
   };
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader
         title="นำเข้างบปีก่อน"
         subtitle="อัปโหลดไฟล์งบปีก่อน ให้ระบบอ่านไฟล์ สร้างข้อมูลงบ และส่งรายการที่ต้องตรวจให้ทีมงาน"
@@ -4327,24 +4670,19 @@ function PipelinePage() {
         </div>
       )}
 
-      <Card style={{ padding: 18, marginBottom: 18, border: `1.5px solid ${T.blue}`, background: T.blueLight }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 14 }}>
-          <div>
-            <div style={{ fontWeight: 900, fontSize: 18, color: T.text }}>นำเข้าแบบง่าย</div>
-            <div style={{ fontSize: 13, color: T.textSub, marginTop: 4 }}>
-              เลือกไฟล์งานปัจจุบัน แล้วอัปโหลดไฟล์ปีก่อน ระบบจะพยายามหา workspace, ปี และประเภทไฟล์ให้อัตโนมัติ
-            </div>
-          </div>
-          <div style={{ fontSize: 12, color: T.textSub }}>
-            เหมาะกับ PDF งบปีก่อน, Excel งบปีก่อน และ TB ปีก่อน
-          </div>
-        </div>
+      <SectionCard
+        icon="🧩"
+        title="นำเข้าแบบง่าย"
+        subtitle="เลือกไฟล์งานปัจจุบัน แล้วอัปโหลดไฟล์ปีก่อน ระบบจะพยายามหา workspace ปี และประเภทไฟล์ให้อัตโนมัติ"
+        actions={<div style={{ fontSize: 12, color: T.textSub }}>เหมาะกับ PDF งบปีก่อน, Excel งบปีก่อน และ TB ปีก่อน</div>}
+        style={{ marginBottom: 18, border: `1.5px solid ${T.blue}`, background: T.blueLight }}
+      >
 
         <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr auto", gap: 10, alignItems: "center" }}>
           <select
             value={quickCurrentFileId}
             onChange={(e) => setQuickCurrentFileId(e.target.value)}
-            style={{ width: "100%", border: `1px solid ${T.border}`, borderRadius: T.r, padding: "10px 12px", fontFamily: T.font }}
+            style={controlStyle()}
           >
             <option value="">เลือกไฟล์งานปัจจุบันในระบบ</option>
             {legacyExcelFiles.map((file) => (
@@ -4386,15 +4724,14 @@ function PipelinePage() {
             </div>
           </div>
         </div>
-      </Card>
+      </SectionCard>
 
-      <Card style={{ padding: 18, marginBottom: 18, background: "#f8fbff" }}>
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>วิธีใช้หน้านี้</div>
+      <SectionCard icon="ℹ️" title="วิธีใช้หน้านี้" subtitle="ลำดับการทำงานสำหรับนำเข้าข้อมูลงบปีก่อน" style={{ marginBottom: 18, background: "#f8fbff" }}>
         <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>1. อัปโหลดไฟล์งบปีก่อนของบริษัทลูกค้าเข้าไปก่อน</div>
         <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>2. ติ๊กเลือกไฟล์ในตาราง แล้วกดสร้างงานนำเข้า</div>
         <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>3. กดปุ่มประมวลผล 1 งาน เพื่อให้ระบบอ่านไฟล์และสร้างข้อมูลงบ</div>
         <div style={{ fontSize: 13, color: T.text, lineHeight: 1.8 }}>4. ถ้าระบบไม่มั่นใจ จะไปอยู่ในรายการที่ต้องตรวจ ถ้าถูกต้องแล้วค่อยอนุมัติ snapshot</div>
-      </Card>
+      </SectionCard>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 12, marginBottom: 18 }}>
         {summaryCards.map((card) => (
@@ -5114,31 +5451,31 @@ function SettingsPage() {
 
   const FieldRow = ({ label, k, type = "text", options, readOnly }) => (
     <div style={{ marginBottom: 16 }}>
-      <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>{label}</label>
+      <label style={FIELD_LABEL_STYLE}>{label}</label>
       {options ? (
         <select value={cover[k] || ""} onChange={(e) => setC(k, e.target.value)} disabled={readOnly}
-          style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontSize: 13, fontFamily: T.font, outline: "none" }}>
+          style={controlStyle()}>
           <option value="">— เลือก —</option>
           {options.map((o) => <option key={o.value || o} value={o.value || o}>{o.label || o}</option>)}
         </select>
       ) : (
         <input value={cover[k] || ""} onChange={(e) => setC(k, e.target.value)} type={type} readOnly={readOnly}
-          style={{ width: "100%", border: `1.5px solid ${T.border}`, borderRadius: T.r, padding: "9px 12px", fontSize: 13, fontFamily: T.font, outline: "none", boxSizing: "border-box", background: readOnly ? T.bg : "#fff" }}
-          onFocus={(e) => { if (!readOnly) e.target.style.border = `1.5px solid ${T.blue}`; }}
-          onBlur={(e) => e.target.style.border = `1.5px solid ${T.border}`}
+          style={controlStyle({ background: readOnly ? T.bg : "#fff" })}
+          onFocus={(e) => { if (!readOnly) e.target.style.border = `1.5px solid ${UI.primary}`; }}
+          onBlur={(e) => e.target.style.border = `1.5px solid ${UI.gray300}`}
         />
       )}
     </div>
   );
 
   return (
-    <div style={{ padding: "32px 36px", flex: 1, overflowY: "auto" }}>
+    <div style={PAGE_SHELL_STYLE}>
       <PageHeader title="ตั้งค่าหน้าปก" subtitle="Document Cover — ข้อมูลบริษัทและผู้สอบบัญชีสำหรับออกงบ" />
 
       <div style={{ marginBottom: 20 }}>
-        <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: T.textSub, marginBottom: 5, textTransform: "uppercase" }}>เลือกไฟล์</label>
+        <label style={FIELD_LABEL_STYLE}>เลือกไฟล์</label>
         <select value={fileId} onChange={(e) => setFileId(e.target.value)}
-          style={{ width: "100%", maxWidth: 400, border: `1.5px solid ${fileId ? T.blue : T.border}`, borderRadius: T.r, padding: "9px 12px", fontSize: 13, fontFamily: T.font, outline: "none", background: fileId ? T.blueLight : "#fff" }}>
+          style={{ ...controlStyle({ active: Boolean(fileId) }), maxWidth: 400 }}>
           <option value="">— เลือกไฟล์ —</option>
           {files.map((f) => <option key={f.id} value={f.id}>{f.original_name}</option>)}
         </select>
@@ -5148,20 +5485,18 @@ function SettingsPage() {
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}><Spinner size={32} /></div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-          <Card style={{ padding: "22px 26px" }}>
-            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 18, display: "flex", alignItems: "center", gap: 8 }}>🏢 ข้อมูลบริษัทลูกค้า</div>
+          <SectionCard icon="🏢" title="ข้อมูลบริษัทลูกค้า" style={{ padding: "22px 26px" }}>
             <FieldRow label="บริษัทลูกค้า" k="sme_company_id" options={companies.map((c) => ({ value: c.id, label: `${c.company_name || "-"}${c.tax_id ? ` — ${c.tax_id}` : ""}`, }))}/>
             <FieldRow label="ปีบัญชี (เช่น 2567)" k="financial_year" />
             <FieldRow label="วันที่รับรองงบ" k="report_date" type="date" />
-          </Card>
+          </SectionCard>
 
-          <Card style={{ padding: "22px 26px" }}>
-            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 18, display: "flex", alignItems: "center", gap: 8 }}>🔍 ข้อมูลผู้สอบบัญชี</div>
+          <SectionCard icon="🔍" title="ข้อมูลผู้สอบบัญชี" style={{ padding: "22px 26px" }}>
             <FieldRow label="ชื่อผู้สอบบัญชีรับอนุญาต" k="auditor_name" />
             <FieldRow label="เลขทะเบียน CPA" k="auditor_license" />
             <FieldRow label="สำนักงานสอบบัญชี" k="auditor_company_name" />
             <FieldRow label="ที่อยู่สำนักงาน" k="auditor_address" />
-          </Card>
+          </SectionCard>
         </div>
       )}
 
@@ -5183,6 +5518,409 @@ function SettingsPage() {
 // ══════════════════════════════════════════════════════════════
 // AI CHAT PANEL
 // ══════════════════════════════════════════════════════════════
+const WORKFLOW_COVER_DRAFT_KEY = "workflow_cover_draft";
+const WORKFLOW_EMPTY_COVER = {
+  sme_company_id: "",
+  financial_year: "",
+  auditor_name: "",
+  auditor_license: "",
+  auditor_company_name: "",
+  auditor_address: "",
+  report_date: "",
+};
+
+function WorkflowCompanyStepPage({ embedded = false, externalFileId = "", onFileChange } = {}) {
+  const [files, setFiles] = useState([]);
+  const [fileId, setFileId] = useState(() => externalFileId || localStorage.getItem("excel_selected_file_id") || "");
+  const [companies, setCompanies] = useState([]);
+  const [cover, setCover] = useState(() => {
+    try {
+      return {
+        ...WORKFLOW_EMPTY_COVER,
+        ...JSON.parse(localStorage.getItem(WORKFLOW_COVER_DRAFT_KEY) || "{}"),
+      };
+    } catch {
+      return WORKFLOW_EMPTY_COVER;
+    }
+  });
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const loadBootstrap = useCallback(async () => {
+    try {
+      const [filesRes, companiesRes] = await Promise.allSettled([
+        API.get("/files"),
+        API.get("/document-cover/1/company-list"),
+      ]);
+
+      const fileRows = Array.isArray(filesRes.value?.data)
+        ? filesRes.value?.data
+        : filesRes.value?.data?.data || [];
+      setFiles(fileRows);
+
+      const companyRows = Array.isArray(companiesRes.value?.data)
+        ? companiesRes.value?.data
+        : companiesRes.value?.data?.data || [];
+      setCompanies(companyRows);
+
+      if (!fileId) {
+        const savedFileId = localStorage.getItem("excel_selected_file_id") || "";
+        if (savedFileId && fileRows.some((row) => String(row.id) === String(savedFileId))) {
+          setFileId(savedFileId);
+        }
+      }
+    } catch {
+      setFiles([]);
+      setCompanies([]);
+    }
+  }, [fileId]);
+
+  const loadCover = useCallback(async (id) => {
+    if (!id) return;
+    setLoading(true);
+    try {
+      const { data } = await API.get(`/document-cover/${id}`);
+      const payload = data?.data || {};
+      const nextCover = {
+        ...WORKFLOW_EMPTY_COVER,
+        sme_company_id: payload?.sme_company_id || "",
+        financial_year: payload?.financial_year || "",
+        auditor_name: payload?.auditor_name || "",
+        auditor_license: payload?.auditor_license || "",
+        auditor_company_name: payload?.auditor_company_name || "",
+        auditor_address: payload?.auditor_address || "",
+        report_date: payload?.report_date ? String(payload.report_date).split("T")[0] : "",
+      };
+
+      if (Object.values(nextCover).some(Boolean)) setCover(nextCover);
+    } catch {
+      // keep draft when no cover exists yet
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBootstrap();
+  }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (fileId) {
+      localStorage.setItem("excel_selected_file_id", String(fileId));
+      loadCover(fileId);
+    }
+  }, [fileId, loadCover]);
+
+  useEffect(() => {
+    if (externalFileId !== undefined && String(externalFileId || "") !== String(fileId || "")) {
+      setFileId(externalFileId || "");
+    }
+  }, [externalFileId, fileId]);
+
+  useEffect(() => {
+    localStorage.setItem(WORKFLOW_COVER_DRAFT_KEY, JSON.stringify(cover));
+  }, [cover]);
+
+  const selectedFile = useMemo(
+    () => files.find((f) => String(f.id) === String(fileId)) || null,
+    [files, fileId]
+  );
+  const selectedCompany = useMemo(
+    () => companies.find((c) => String(c.id) === String(cover.sme_company_id)) || null,
+    [companies, cover.sme_company_id]
+  );
+
+  const setC = (k, v) => setCover((prev) => ({ ...prev, [k]: v }));
+
+  const saveCover = async () => {
+    if (!fileId) return alert("กรุณาเลือกไฟล์งบทดลองก่อนบันทึกข้อมูลกิจการ");
+    setSaving(true);
+    try {
+      await API.post(`/document-cover/${fileId}`, cover);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (e) {
+      alert("บันทึกไม่สำเร็จ: " + (e.response?.data?.error || e.message));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const WorkflowField = ({ label, children }) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <label style={{ fontSize: 13, fontWeight: 600, color: T.text }}>{label}</label>
+      {children}
+    </div>
+  );
+
+  return (
+    <div style={embedded ? { display: "grid", gap: 18 } : PAGE_SHELL_STYLE}>
+      <Card style={{ padding: "24px 28px" }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
+          <span>🏢</span>
+          <span>ข้อมูลกิจการ</span>
+        </div>
+
+        {!embedded && !selectedFile && (
+          <Alert type="warning">
+            ยังไม่ได้เลือกไฟล์งบทดลองหลักใน workflow คุณกรอกข้อมูลไว้ก่อนได้ และบันทึกหลังจากอัปโหลดไฟล์ในขั้นถัดไป
+          </Alert>
+        )}
+
+        {!embedded && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, marginBottom: 18 }}>
+          <WorkflowField label="ไฟล์ที่ใช้งานใน workflow">
+            <select value={fileId} onChange={(e) => setFileId(e.target.value)} style={controlStyle({ active: Boolean(fileId) })}>
+              <option value="">เลือกไฟล์งบทดลอง</option>
+              {files.map((f) => (
+                <option key={f.id} value={f.id}>{f.original_name}</option>
+              ))}
+            </select>
+          </WorkflowField>
+          <WorkflowField label="สถานะไฟล์ที่เลือก">
+            <input readOnly value={selectedFile?.original_name || "ยังไม่ได้เลือกไฟล์"} style={controlStyle({ background: "#f8fafc" })} />
+          </WorkflowField>
+        </div>}
+
+        {loading ? (
+          <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>
+            <Spinner size={28} />
+          </div>
+        ) : (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <WorkflowField label="ชื่อบริษัท">
+                <select value={cover.sme_company_id || ""} onChange={(e) => setC("sme_company_id", e.target.value)} style={controlStyle({ active: Boolean(cover.sme_company_id) })}>
+                  <option value="">เลือกบริษัท</option>
+                  {companies.map((company) => (
+                    <option key={company.id} value={company.id}>{company.company_name || "-"}</option>
+                  ))}
+                </select>
+              </WorkflowField>
+              <WorkflowField label="เลขทะเบียนนิติบุคคล">
+                <input readOnly value={selectedCompany?.tax_id || ""} style={controlStyle({ background: "#f8fafc" })} />
+              </WorkflowField>
+              <WorkflowField label="ปีบัญชี (พ.ศ.)">
+                <input value={cover.financial_year || ""} onChange={(e) => setC("financial_year", e.target.value)} style={controlStyle({ active: Boolean(cover.financial_year) })} />
+              </WorkflowField>
+              <WorkflowField label="วันที่สิ้นสุดรอบบัญชี">
+                <input type="date" value={cover.report_date || ""} onChange={(e) => setC("report_date", e.target.value)} style={controlStyle({ active: Boolean(cover.report_date) })} />
+              </WorkflowField>
+              <WorkflowField label="ชื่อผู้ติดต่อ">
+                <input readOnly value={selectedCompany?.contact_name || ""} style={controlStyle({ background: "#f8fafc" })} />
+              </WorkflowField>
+              <WorkflowField label="ประเภทธุรกิจ">
+                <input readOnly value={selectedCompany?.business_type || ""} style={controlStyle({ background: "#f8fafc" })} />
+              </WorkflowField>
+            </div>
+
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${UI.gray200}` }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: T.text, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                <span>📁</span>
+                <span>ข้อมูลผู้สอบบัญชี</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <WorkflowField label="ชื่อผู้สอบบัญชี">
+                  <input value={cover.auditor_name || ""} onChange={(e) => setC("auditor_name", e.target.value)} style={controlStyle({ active: Boolean(cover.auditor_name) })} />
+                </WorkflowField>
+                <WorkflowField label="เลขทะเบียน">
+                  <input value={cover.auditor_license || ""} onChange={(e) => setC("auditor_license", e.target.value)} style={controlStyle({ active: Boolean(cover.auditor_license) })} />
+                </WorkflowField>
+                <WorkflowField label="ชื่อสำนักงานสอบบัญชี">
+                  <input value={cover.auditor_company_name || ""} onChange={(e) => setC("auditor_company_name", e.target.value)} style={controlStyle({ active: Boolean(cover.auditor_company_name) })} />
+                </WorkflowField>
+                <WorkflowField label="ที่อยู่สำนักงานสอบบัญชี">
+                  <input value={cover.auditor_address || ""} onChange={(e) => setC("auditor_address", e.target.value)} style={controlStyle({ active: Boolean(cover.auditor_address) })} />
+                </WorkflowField>
+              </div>
+            </div>
+          </>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10, marginTop: 18, flexWrap: "wrap" }}>
+          {saved && <span style={{ fontSize: 12, color: T.green, fontWeight: 700 }}>บันทึกข้อมูลกิจการแล้ว</span>}
+          <Btn variant="primary" onClick={saveCover} disabled={saving || !fileId}>
+            {saving ? "กำลังบันทึก..." : "บันทึกข้อมูลกิจการ"}
+          </Btn>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function WorkflowUploadStepPage({ onSelectFile, onNext, embedded = false, selectedFileId: externalSelectedFileId = "", onCurrentFileChange } = {}) {
+  const [files, setFiles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [uploadingKind, setUploadingKind] = useState("");
+  const [selectedFileId, setSelectedFileId] = useState(() => externalSelectedFileId || localStorage.getItem("excel_selected_file_id") || "");
+  const [priorFileId, setPriorFileId] = useState(() => localStorage.getItem("excel_compare_file_id") || "");
+  const currentFileRef = useRef(null);
+  const priorFileRef = useRef(null);
+
+  const loadFiles = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await API.get("/files");
+      const rows = Array.isArray(data) ? data : data.data || data.files || [];
+      setFiles(rows);
+      return rows;
+    } catch {
+      setFiles([]);
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFiles();
+  }, [loadFiles]);
+
+  useEffect(() => {
+    if (selectedFileId) {
+      localStorage.setItem("excel_selected_file_id", String(selectedFileId));
+      onSelectFile && onSelectFile(selectedFileId);
+      onCurrentFileChange && onCurrentFileChange(selectedFileId);
+    }
+  }, [selectedFileId, onSelectFile, onCurrentFileChange]);
+
+  useEffect(() => {
+    if (externalSelectedFileId !== undefined && String(externalSelectedFileId || "") !== String(selectedFileId || "")) {
+      setSelectedFileId(externalSelectedFileId || "");
+    }
+  }, [externalSelectedFileId, selectedFileId]);
+
+  useEffect(() => {
+    if (priorFileId) localStorage.setItem("excel_compare_file_id", String(priorFileId));
+    else localStorage.removeItem("excel_compare_file_id");
+  }, [priorFileId]);
+
+  const currentFile = useMemo(
+    () => files.find((f) => String(f.id) === String(selectedFileId)) || null,
+    [files, selectedFileId]
+  );
+  const priorFile = useMemo(
+    () => files.find((f) => String(f.id) === String(priorFileId)) || null,
+    [files, priorFileId]
+  );
+
+  const uploadFor = useCallback(async (kind, rawFile) => {
+    if (!rawFile) return;
+    setUploadingKind(kind);
+    const formData = new FormData();
+    formData.append("file", rawFile);
+
+    try {
+      const { data } = await API.post("/files", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const uploaded = data?.data || data || {};
+      const refreshed = await loadFiles();
+      const matched =
+        refreshed.find((row) => String(row.id) === String(uploaded.id))
+        || refreshed.find((row) => row.original_name === rawFile.name)
+        || null;
+
+      if (kind === "current") setSelectedFileId(String(matched?.id || uploaded.id || ""));
+      else setPriorFileId(String(matched?.id || uploaded.id || ""));
+    } catch (err) {
+      alert("อัปโหลดไม่สำเร็จ: " + (err.response?.data?.error || err.message));
+    } finally {
+      setUploadingKind("");
+    }
+  }, [loadFiles]);
+
+  const currentPick = (e) => {
+    uploadFor("current", e.target.files?.[0]);
+    e.target.value = "";
+  };
+
+  const priorPick = (e) => {
+    uploadFor("prior", e.target.files?.[0]);
+    e.target.value = "";
+  };
+
+  return (
+    <div style={embedded ? { display: "grid", gap: 18 } : PAGE_SHELL_STYLE}>
+      <Card style={{ padding: "24px 28px" }}>
+        <div style={{ display: "grid", gap: 20 }}>
+          <Card style={{ padding: "22px 24px", boxShadow: "none" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: T.text }}>งบทดลองปีปัจจุบัน</div>
+              <span style={{ fontSize: 12, fontWeight: 700, color: T.red }}>* จำเป็น</span>
+            </div>
+            <Alert type="info">รองรับไฟล์ Excel (.xlsx, .xls, .xlsm) สำหรับงบทดลองปีปัจจุบัน</Alert>
+            <input ref={currentFileRef} type="file" accept=".xlsx,.xls,.xlsm" onChange={currentPick} style={{ display: "none" }} />
+            <UploadZone
+              icon={currentFile ? "✅" : "📊"}
+              title="คลิกหรือเลือกไฟล์มาวางที่นี่"
+              subtitle="งบทดลองปีปัจจุบันของกิจการ"
+              filled={Boolean(currentFile)}
+              filledLabel={currentFile?.original_name}
+              filledMeta={currentFile ? "อัปโหลดแล้ว • ใช้เป็นไฟล์หลักของ workflow" : ""}
+              disabled={uploadingKind === "prior"}
+              onClick={() => currentFileRef.current?.click()}
+            />
+          </Card>
+
+          <Card style={{ padding: "22px 24px", boxShadow: "none" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: T.text }}>งบทดลองปีก่อน</div>
+              <span style={{ fontSize: 12, color: T.textMuted }}>(ไม่บังคับ)</span>
+            </div>
+            <input ref={priorFileRef} type="file" accept=".xlsx,.xls,.xlsm" onChange={priorPick} style={{ display: "none" }} />
+            <UploadZone
+              icon={priorFile ? "✅" : "🗂️"}
+              title="คลิกหรือเลือกไฟล์มาวางที่นี่"
+              subtitle="ใช้สำหรับเปรียบเทียบตัวเลขและช่วย AI วิเคราะห์บัญชี"
+              filled={Boolean(priorFile)}
+              filledLabel={priorFile?.original_name}
+              filledMeta={priorFile ? "อัปโหลดแล้ว • พร้อมใช้เป็นข้อมูลเปรียบเทียบ" : ""}
+              disabled={uploadingKind === "current"}
+              onClick={() => priorFileRef.current?.click()}
+            />
+          </Card>
+        </div>
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginTop: 18, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 12, color: T.textMuted }}>
+            {loading
+              ? "กำลังโหลดรายการไฟล์..."
+              : `${files.length} ไฟล์ในระบบ • ${currentFile ? "มีไฟล์ปัจจุบันพร้อมใช้งาน" : "ยังไม่ได้เลือกไฟล์ปัจจุบัน"}`}
+          </div>
+          <Btn
+            variant="primary"
+            disabled={!selectedFileId || Boolean(uploadingKind)}
+            onClick={() => onNext && onNext()}
+            style={{ background: T.navy, minWidth: 240, justifyContent: "center" }}
+          >
+            ถัดไป: ให้ AI วิเคราะห์บัญชี →
+          </Btn>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function WorkflowIntakePage({ onSelectFile, onNext }) {
+  const [workflowFileId, setWorkflowFileId] = useState(() => localStorage.getItem("excel_selected_file_id") || "");
+
+  return (
+    <div style={PAGE_SHELL_STYLE}>
+      <div style={{ display: "grid", gap: 18 }}>
+        <WorkflowCompanyStepPage embedded externalFileId={workflowFileId} onFileChange={setWorkflowFileId} />
+        <WorkflowUploadStepPage
+          embedded
+          selectedFileId={workflowFileId}
+          onCurrentFileChange={setWorkflowFileId}
+          onSelectFile={onSelectFile}
+          onNext={onNext}
+        />
+      </div>
+    </div>
+  );
+}
+
 const AI_CHAT_WELCOME_MESSAGE =
   "สวัสดีครับ! ผมคือ OA Assistant พร้อมช่วยวิเคราะห์งบการเงิน ตอบคำถาม TFRS/GAAP และให้คำแนะนำด้านบัญชีไทยครับ 😊";
 
@@ -5411,27 +6149,344 @@ function AIChatPanel({ open, setOpen }) {
 // ══════════════════════════════════════════════════════════════
 // APP ROOT
 // ══════════════════════════════════════════════════════════════
+const SidebarButton = ({ item, active, onClick }) => (
+  <button
+    onClick={onClick}
+    title={item.label}
+    style={{
+      width: "100%",
+      padding: "11px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      cursor: "pointer",
+      background: active ? "rgba(255,255,255,0.11)" : "transparent",
+      border: "none",
+      color: active ? "#fff" : "#9fb0c5",
+      fontWeight: active ? 700 : 600,
+      fontSize: 13,
+      fontFamily: T.font,
+      justifyContent: "flex-start",
+      transition: "all 0.15s",
+      boxShadow: "none",
+      margin: "0 10px 8px",
+      borderRadius: 14,
+    }}
+    onMouseEnter={(e) => {
+      if (!active) {
+        e.currentTarget.style.color = "#fff";
+        e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+      }
+    }}
+    onMouseLeave={(e) => {
+      if (!active) {
+        e.currentTarget.style.color = "#9fb0c5";
+        e.currentTarget.style.background = "transparent";
+      }
+    }}
+  >
+    <span style={{ fontSize: 18, flexShrink: 0 }}>{item.icon}</span>
+    <span style={{ whiteSpace: "nowrap" }}>{item.label}</span>
+  </button>
+);
+
+const SidebarV2 = memo(({ page, setPage, collapsed, setCollapsed }) => (
+  <div
+    style={{
+      width: 196,
+      minWidth: 196,
+      background: T.navy,
+      display: "flex",
+      flexDirection: "column",
+      height: "100vh",
+      position: "sticky",
+      top: 0,
+      overflow: "hidden",
+      borderRight: `1px solid ${T.navyBorder}`,
+    }}
+  >
+    <div
+      style={{
+        padding: "18px 14px 14px",
+        borderBottom: `1px solid ${T.navyBorder}`,
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+        <div
+          style={{
+            width: 38,
+            height: 38,
+            background: "linear-gradient(135deg, #ffcc68 0%, #f0a52b 100%)",
+            borderRadius: 12,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: 900,
+            color: "#132033",
+            fontSize: 16,
+            flexShrink: 0,
+          }}
+        >
+          OA
+        </div>
+        {!collapsed && (
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>ระบบงบการเงิน</div>
+          </div>
+        )}
+      </div>
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        style={{
+          display: "none",
+          width: 30,
+          height: 30,
+          borderRadius: 10,
+          border: "none",
+          background: "rgba(255,255,255,0.08)",
+          color: "#cbd5e1",
+          cursor: "pointer",
+          flexShrink: 0,
+        }}
+      >
+        {collapsed ? "›" : "‹"}
+      </button>
+    </div>
+
+    <nav style={{ flex: 1, paddingTop: 14, paddingBottom: 10 }}>
+      {WORKSPACE_MENU.map((item) => (
+        <SidebarButton
+          key={item.key}
+          item={item}
+          active={page === item.key}
+          collapsed={collapsed}
+          onClick={() => setPage(item.key)}
+        />
+      ))}
+    </nav>
+
+    <div style={{ padding: collapsed ? "0 10px 14px" : "0 12px 14px", borderTop: `1px solid ${T.navyBorder}` }}>
+      {UTILITY_MENU.map((item) => (
+        <SidebarButton
+          key={item.key}
+          item={item}
+          active={page === item.key}
+          collapsed={collapsed}
+          onClick={() => setPage(item.key)}
+        />
+      ))}
+    </div>
+  </div>
+));
+
+const SidebarMinimal = memo(({ page, setPage }) => (
+  <div
+    style={{
+      width: 196,
+      minWidth: 196,
+      background: T.navy,
+      display: "flex",
+      flexDirection: "column",
+      height: "100vh",
+      position: "sticky",
+      top: 0,
+      overflow: "hidden",
+      borderRight: `1px solid ${T.navyBorder}`,
+    }}
+  >
+    <div
+      style={{
+        padding: "18px 14px 14px",
+        borderBottom: `1px solid ${T.navyBorder}`,
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <div
+        style={{
+          width: 38,
+          height: 38,
+          background: "linear-gradient(135deg, #ffcc68 0%, #f0a52b 100%)",
+          borderRadius: 12,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontWeight: 900,
+          color: "#132033",
+          fontSize: 16,
+          flexShrink: 0,
+        }}
+      >
+        OA
+      </div>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap" }}>ระบบงบการเงิน</div>
+      </div>
+    </div>
+
+    <nav style={{ flex: 1, paddingTop: 14, paddingBottom: 10 }}>
+      {WORKSPACE_MENU.map((item) => (
+        <SidebarButton key={item.key} item={item} active={page === item.key} onClick={() => setPage(item.key)} />
+      ))}
+    </nav>
+
+    <div style={{ padding: "0 12px 14px", borderTop: `1px solid ${T.navyBorder}` }}>
+      {UTILITY_MENU.map((item) => (
+        <SidebarButton key={item.key} item={item} active={page === item.key} onClick={() => setPage(item.key)} />
+      ))}
+    </div>
+  </div>
+));
+
+const SystemTopShell = ({ page, setPage }) => {
+  const activeStepKey = resolveFlowStepKey(page);
+
+  return (
+    <div
+      style={{
+        padding: "18px 24px 0",
+        background: "linear-gradient(180deg, rgba(241,245,249,0.92) 0%, rgba(248,250,252,0.45) 100%)",
+        borderBottom: `1px solid ${UI.gray200}`,
+      }}
+    >
+      <div style={{ maxWidth: 1240, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          style={{
+            background: "linear-gradient(135deg, #2945b6 0%, #2858d6 55%, #3871eb 100%)",
+            borderRadius: 20,
+            boxShadow: "0 18px 40px rgba(37,78,198,0.16)",
+            color: "#fff",
+            padding: "16px 20px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 16,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 12,
+                background: "linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(226,232,240,0.96) 100%)",
+                color: "#2847b8",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 22,
+                flexShrink: 0,
+              }}
+            >
+              📊
+            </div>
+            <div>
+              <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: -0.4 }}>
+                ระบบออกงบการเงินอัตโนมัติ
+              </div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,0.82)", marginTop: 4 }}>
+                กรอกข้อมูลกิจการ อัปโหลด วิเคราะห์ และออกงบใน flow เดียว
+              </div>
+            </div>
+          </div>
+          <div
+            style={{
+              background: "rgba(255,255,255,0.16)",
+              border: "1px solid rgba(255,255,255,0.14)",
+              borderRadius: 999,
+              padding: "8px 14px",
+              fontSize: 13,
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+            }}
+          >
+            AI-Powered • TFRS for NPAEs
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: "#fff",
+            border: `1px solid ${UI.gray200}`,
+            borderRadius: 18,
+            boxShadow: UI.cardShadow,
+            display: "grid",
+            gridTemplateColumns: `repeat(${FLOW_STEPS.length}, minmax(0, 1fr))`,
+            overflow: "hidden",
+          }}
+        >
+          {FLOW_STEPS.map((step, index) => {
+            const active = step.key === activeStepKey;
+            return (
+              <button
+                key={step.key}
+                onClick={() => setPage(step.key)}
+                style={{
+                  border: "none",
+                  borderRight: index < FLOW_STEPS.length - 1 ? `1px solid ${UI.gray200}` : "none",
+                  background: active ? "linear-gradient(135deg, #2f49b6 0%, #2d57d9 100%)" : "#fff",
+                  color: active ? "#fff" : T.textSub,
+                  padding: "18px 20px",
+                  textAlign: "left",
+                  cursor: "pointer",
+                  transition: "all 0.18s ease",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 999,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: 13,
+                      fontWeight: 800,
+                      background: active ? "rgba(255,255,255,0.2)" : "#e2e8f0",
+                      color: active ? "#fff" : T.textSub,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {step.order}
+                  </span>
+                  <div style={{ fontSize: 14, fontWeight: active ? 800 : 700 }}>{step.label}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export default function App() {
-  const [page, setPage] = useState("dashboard");
-  const [collapsed, setCollapsed] = useState(false);
+  const [page, setPage] = useState("companies");
   const [chatOpen, setChatOpen] = useState(false);
   const [, setSelectedFileId] = useState(null);
 
   return (
-    <div style={{ display: "flex", height: "100vh", fontFamily: T.font, background: T.bg, overflow: "hidden" }}>
+    <div style={{ height: "100vh", fontFamily: T.font, background: UI.pageBg, overflow: "hidden" }}>
       <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-      <Sidebar page={page} setPage={setPage} collapsed={collapsed} setCollapsed={setCollapsed} />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-        <div style={{ flex: 1, overflowY: "auto" }}>
-          {page === "dashboard"  && <DashboardPastel setPage={setPage} />}
-          {page === "companies"  && <CompaniesPage />}
-          {page === "files"      && <FilesPage onSelectFile={setSelectedFileId} />}
-          {page === "queue"      && <QueuePage />}
-          {page === "financial"  && <FinancialPage />}
-          {page === "notes"      && <NotesPage />}
-          {page === "pipeline"   && <PipelinePage />}
-          {page === "settings"   && <SettingsPage />}
+      <div style={{ height: "100%", overflowY: "auto", background: UI.pageBg }}>
+        <WorkflowHeaderBar />
+        <div style={{ maxWidth: 1240, margin: "0 auto", padding: "18px 20px 0", boxSizing: "border-box" }}>
+          <WorkflowStepper page={page} setPage={setPage} />
         </div>
+        {page === "dashboard"  && <DashboardPastel setPage={setPage} />}
+        {page === "companies"  && <WorkflowIntakePage onSelectFile={setSelectedFileId} onNext={() => setPage("queue")} />}
+        {page === "files"      && <WorkflowIntakePage onSelectFile={setSelectedFileId} onNext={() => setPage("queue")} />}
+        {page === "queue"      && <QueuePage />}
+        {page === "financial"  && <FinancialPage />}
+        {page === "notes"      && <NotesPage />}
+        {page === "pipeline"   && <PipelinePage />}
+        {page === "settings"   && <SettingsPage />}
       </div>
       <AIChatPanel open={chatOpen} setOpen={setChatOpen} />
     </div>
