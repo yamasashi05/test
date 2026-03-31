@@ -106,6 +106,16 @@ services:
       mysql:
         condition: service_started
 
+  n8n-backend-local-proxy:
+    image: alpine/socat
+    container_name: project-aiagent-n8n-backend-local-proxy
+    command:
+      - tcp-listen:3000,fork,reuseaddr,bind=127.0.0.1
+      - tcp-connect:host.docker.internal:3000
+    network_mode: "service:n8n"
+    depends_on:
+      - n8n
+
 volumes:
   mysql_data:
   n8n_data:

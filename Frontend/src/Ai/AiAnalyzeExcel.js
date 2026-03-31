@@ -1,4 +1,4 @@
-/**
+﻿/**
  * AiAnalyzeExcel.js
  * ───────────────────────────────────────────────────────────────
  * ระบบ Office Accounting v2 — ออกแบบใหม่ทั้งหมด
@@ -87,21 +87,6 @@ const fmt = (n) =>
   n == null || n === 0 ? "–"
   : Number(n).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const pctBadge = (cur, prev) => {
-  if (!prev || prev === 0) return null;
-  const v = ((cur - prev) / Math.abs(prev)) * 100;
-  const up = v >= 0;
-  return (
-    <span style={{
-      display: "inline-flex", alignItems: "center", gap: 2, fontSize: 11, fontWeight: 700,
-      padding: "2px 7px", borderRadius: 20,
-      color: up ? T.green : T.red,
-      background: up ? T.greenLight : T.redLight,
-    }}>
-      {up ? "↑" : "↓"} {Math.abs(v).toFixed(1)}%
-    </span>
-  );
-};
 
 const fmtDate = (s) => {
   if (!s) return "–";
@@ -1508,49 +1493,9 @@ function QueuePage() {
       setTotal(normalized.total);
       return;
     }
-
-    const sheetsRes = await API.get(`/files/${selectedFileId}/sheets`);
-    const sheetsPayload = sheetsRes?.data?.data ?? sheetsRes?.data;
-    const sheets = Array.isArray(sheetsPayload) ? sheetsPayload : [];
-    const leadSheet = sheets.find((s) => String(s.sheet_name || "").trim().toLowerCase() === "lead");
-
-    if (!leadSheet?.id) {
-      setDisplayMode("queue");
-      setRows([]);
-      setTotal(0);
-      return;
-    }
-
-    const leadRowsRes = await API.get(`/sheets/${leadSheet.id}/rows?page=${page}&limit=${LIMIT}`);
-    const leadRowsPayload = leadRowsRes?.data || {};
-    const rawRows = Array.isArray(leadRowsPayload.rows) ? leadRowsPayload.rows : [];
-
-    const mappedRows = rawRows
-      .map((r) => {
-        const rowData = parseRowData(r.row_data);
-        const suggestedGroupCode = String(rowData["Group"] ?? "").trim();
-        const suggestedGroupName = String(rowData["Group Name"] ?? "").trim();
-        const mappedStatus = suggestedGroupCode ? "approved" : "pending";
-
-        return {
-          queue_id: `lead-${leadSheet.id}-${r.row_index}`,
-          source_type: "lead",
-          account_code: rowData["Account code"] ?? "",
-          account_name: rowData["Account name"] ?? "",
-          suggested_group_code: suggestedGroupCode,
-          suggested_group_name: suggestedGroupName,
-          suggested_sub_group: String(rowData["Sub Group"] ?? "").trim(),
-          confidence: suggestedGroupCode ? 1 : 0,
-          reason: suggestedGroupCode ? "แสดงผลจากชีท Lead" : "ยังไม่พบการจัดกลุ่มในชีท Lead",
-          status: mappedStatus,
-        };
-      })
-      .map(enrichQueueRow)
-      .filter((r) => !filterStatus || r.status === filterStatus);
-
-    setDisplayMode("lead");
-    setRows(mappedRows);
-    setTotal(filterStatus ? mappedRows.length : Number(leadRowsPayload.total || mappedRows.length));
+    setDisplayMode("queue");
+    setRows([]);
+    setTotal(0);
   } catch (err) {
     console.error("โหลด queue ไม่สำเร็จ:", err?.response?.data || err.message);
     setRows([]);
@@ -1571,23 +1516,12 @@ function QueuePage() {
     setAiStats(null);
     setSelected(new Set());
 
-    addLog("🚀 กำลังสร้าง Lead จาก Input และส่งไปยัง AI...", "info");
+    addLog("🚀 กำลังส่งไฟล์ไปยัง AI...", "info");
 
     try {
-      // 1) สร้าง Lead จาก Input ก่อนทุกครั้ง เพื่อให้ downstream ใช้ format เดียวกัน
-      const buildLeadRes = await API.post(`/adj/files/${selectedFileId}/build-lead-from-input`, {
-        mode: "replace",
-      });
-      const leadInserted =
-        buildLeadRes?.data?.inserted ??
-        buildLeadRes?.data?.data?.inserted ??
-        0;
-      addLog(`✅ สร้าง Lead จาก Input สำเร็จ: ${leadInserted} รายการ`, "success");
-
-      // 2) ส่ง n8n process-sheet โดยใช้ Lead
+      // ส่งเข้า n8n ตรงเหมือน flow เดิม ให้ backend resolve sheet ที่เหมาะสมเอง
       await API.post("/n8n/process-sheet", {
         excel_file_id: selectedFileId,
-        sheet_name: "Lead",
       });
       addLog("✅ AI ประมวลผลสำเร็จ — กำลังดึงผลลัพธ์...", "success");
       setAiPhase("processing");
@@ -1638,59 +1572,8 @@ function QueuePage() {
 
       autoApproved += await autoApproveRows(highConfPending);
       addLog(`✅ Auto-approved ${autoApproved} รายการ`, "success");
-
-      if (needReviewRows.length > 0) {
-        const queueIdsForPriorAssist = needReviewRows
-          .filter((row) => row?.queue_id && !String(row.queue_id).startsWith("lead-"))
-          .map((row) => row.queue_id);
-
-        if (queueIdsForPriorAssist.length > 0) {
-          addLog("🤖 AI กำลังอ่านงบปีก่อนเพื่อช่วยแมป Group / Sub Group...", "info");
-          try {
-            const assistResponse = await API.post("/lead-group-review-queue/llm-assist", {
-              excel_file_id: selectedFileId,
-              queue_ids: queueIdsForPriorAssist,
-              max_rows: Math.min(queueIdsForPriorAssist.length, 25),
-              reset_status_to_pending: true,
-            });
-
-            const assistPayload = assistResponse?.data?.data || assistResponse?.data || {};
-            const assistedCount = Number(assistPayload?.totals?.applied || 0);
-            const priorSourceType = String(assistPayload?.prior_reference?.source_type || "").trim();
-
-            addLog(
-              assistedCount > 0
-                ? `✅ AI อ่านงบปีก่อนแล้วช่วยแมปได้ ${assistedCount} รายการ${priorSourceType ? ` (${priorSourceType})` : ""}`
-                : "ℹ AI อ่านงบปีก่อนแล้ว แต่ยังไม่พบรายการที่กล้าแมปเพิ่ม",
-              assistedCount > 0 ? "success" : "warning"
-            );
-
-            workingRows = await fetchQueueRowsForAi();
-            ({ highConfPending, needReviewRows } = summarizeQueueRows(workingRows));
-
-            const llmHighConfPending = highConfPending.filter(
-              (row) => queueIdsForPriorAssist.includes(row.queue_id)
-            );
-
-            if (llmHighConfPending.length > 0) {
-              addLog(
-                `🎯 Auto-approve เพิ่มจาก AI งบปีก่อน: ${llmHighConfPending.length} รายการ`,
-                "info"
-              );
-              const approvedFromPrior = await autoApproveRows(llmHighConfPending);
-              autoApproved += approvedFromPrior;
-              addLog(`✅ Auto-approved เพิ่ม ${approvedFromPrior} รายการจาก AI งบปีก่อน`, "success");
-              workingRows = await fetchQueueRowsForAi();
-              ({ highConfPending, needReviewRows } = summarizeQueueRows(workingRows));
-            }
-          } catch (assistError) {
-            addLog(
-              `⚠ AI อ่านงบปีก่อนไม่สำเร็จ: ${assistError?.response?.data?.error || assistError.message}`,
-              "warning"
-            );
-          }
-        }
-      }
+      workingRows = await fetchQueueRowsForAi();
+      ({ highConfPending, needReviewRows } = summarizeQueueRows(workingRows));
 
       addLog(
         `⚠ ต้องตรวจสอบเพิ่มเติม: ${needReviewRows.length} รายการ (confidence ต่ำ หรือ status อื่น)`,
@@ -1937,14 +1820,6 @@ const toggleAll = () =>
             ))}
           </div>
         </Card>
-      )}
-
-      {selectedFileId && displayMode === "lead" && (
-        <div style={{ marginBottom: 20 }}>
-          <Alert type="info">
-            แสดงผล fallback จากชีท Lead เนื่องจากยังไม่มีรายการใน review queue สำหรับไฟล์นี้
-          </Alert>
-        </div>
       )}
 
       {/* Queue hint when no file */}
@@ -2435,6 +2310,40 @@ function FinancialPage() {
 
   const currentYearLabel = deriveYearFromFileName(selectedFile?.original_name) || summary?.financial_year || selectedFile?.financial_year || "ปีปัจจุบัน";
   const previousYearLabel = prevSummary?.financial_year || (Number(currentYearLabel) ? Number(currentYearLabel) - 1 : "ปีก่อน");
+  const reportDateLabel = useMemo(() => {
+    const rawDate = coverData?.period_end_date || coverData?.period_end || coverData?.period_end_text || coverData?.date;
+    if (rawDate) {
+      const parsed = new Date(rawDate);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `ณ วันที่ ${parsed.toLocaleDateString("th-TH", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })}`;
+      }
+      return String(rawDate);
+    }
+    return `ณ วันที่ 31 ธันวาคม ${currentYearLabel}`;
+  }, [coverData, currentYearLabel]);
+  const profitLossDateLabel = useMemo(() => {
+    return `สำหรับปีสิ้นสุดวันที่ 31 ธันวาคม ${currentYearLabel}`;
+  }, [currentYearLabel]);
+  const companyDisplayName =
+    coverData?.company?.name ||
+    summary?.company_name ||
+    selectedFile?.company_name ||
+    selectedFile?.customer_name ||
+    "บริษัท";
+  const totalExpensesCurr =
+    Number(profitLossSections.cogs.total?.curr || 0) +
+    Number(profitLossSections.operatingExpenses.total?.curr || 0);
+  const totalExpensesPrev =
+    Number(comparedData.cogsTotal.prev || 0) +
+    Number(comparedData.operatingExpenseTotal.prev || 0);
+  const liabilitiesAndEquityPrev =
+    Number(comparedData.liabilitiesCurrentTotal.prev || 0) +
+    Number(comparedData.liabilitiesNonCurrentTotal.prev || 0) +
+    Number(comparedData.equityTotal.prev || 0);
 
   const accountDetailRows = useMemo(() => {
     const accounts = accountDetailModal?.detail?.accounts || [];
@@ -2451,101 +2360,179 @@ function FinancialPage() {
     });
   }, [accountDetailModal]);
 
-  // ── KPI Cards ──────────────────────────────────────────────
-  const kpiCards = useMemo(() => {
-    if (!summary) return [];
-    const tA = summary.assets?.total?.curr || 0;
-    const rev = summary.income?.total?.curr || 0;
-    const gp = rev - (profitLossSections.cogs.total?.curr || 0);
-    const net = summary.profit_loss?.net_profit_loss?.curr || 0;
-    return [
-      { label: "รายได้รวม", value: rev, icon: "💰", color: T.blue, bg: T.blueLight },
-      { label: "กำไรขั้นต้น", value: gp, icon: "📈", color: T.green, bg: T.greenLight },
-      { label: "กำไรสุทธิ", value: net, icon: "💎", color: net >= 0 ? T.green : T.red, bg: net >= 0 ? T.greenLight : T.redLight },
-      { label: "สินทรัพย์รวม", value: tA, icon: "🏦", color: T.amber, bg: T.amberLight },
-    ];
-  }, [profitLossSections, summary]);
+  const docStyles = {
+    outer: {
+      background: "#edf2f7",
+      border: `1px solid ${T.border}`,
+      borderRadius: 24,
+      padding: 18,
+    },
+    paper: {
+      maxWidth: 980,
+      margin: "0 auto",
+      background: "#fff",
+      borderRadius: 22,
+      boxShadow: "0 14px 34px rgba(15,23,42,0.08)",
+      border: "1px solid #e5e7eb",
+      padding: "42px 56px 48px",
+    },
+    titleWrap: {
+      textAlign: "center",
+      marginBottom: 24,
+      color: "#0f172a",
+    },
+    company: {
+      fontSize: 18,
+      fontWeight: 800,
+      marginBottom: 4,
+    },
+    statement: {
+      fontSize: 15,
+      fontWeight: 800,
+      marginBottom: 4,
+    },
+    period: {
+      fontSize: 13,
+      color: "#475569",
+    },
+    unit: {
+      textAlign: "right",
+      fontSize: 12,
+      color: "#64748b",
+      marginBottom: 8,
+    },
+    table: {
+      width: "100%",
+      borderCollapse: "collapse",
+      fontSize: 14,
+      color: "#0f172a",
+    },
+    headerCell: {
+      padding: "8px 8px 10px",
+      fontWeight: 700,
+      color: "#334155",
+      borderBottom: "1.5px solid #0f172a",
+      textAlign: "right",
+      whiteSpace: "nowrap",
+    },
+    rowLabel: {
+      padding: "6px 8px",
+      verticalAlign: "top",
+    },
+    rowLabelIndented: {
+      padding: "6px 8px 6px 22px",
+      verticalAlign: "top",
+    },
+    rowLabelIndentedDeep: {
+      padding: "6px 8px 6px 38px",
+      verticalAlign: "top",
+    },
+    amount: {
+      padding: "6px 8px",
+      textAlign: "right",
+      fontFamily: T.mono,
+      whiteSpace: "nowrap",
+      verticalAlign: "top",
+    },
+    sectionHeading: {
+      fontWeight: 800,
+      fontSize: 16,
+      padding: "18px 8px 8px",
+    },
+    subHeading: {
+      fontWeight: 700,
+      padding: "8px 8px 4px",
+    },
+    totalLabel: {
+      padding: "7px 8px",
+      fontWeight: 700,
+      borderTop: "1px solid #cbd5e1",
+    },
+    totalAmount: {
+      padding: "7px 8px",
+      textAlign: "right",
+      fontFamily: T.mono,
+      whiteSpace: "nowrap",
+      fontWeight: 700,
+      borderTop: "1px solid #cbd5e1",
+    },
+    grandLabel: {
+      padding: "9px 8px",
+      fontWeight: 800,
+      borderTop: "3px solid #0f172a",
+      borderBottom: "3px double #0f172a",
+    },
+    grandAmount: {
+      padding: "9px 8px",
+      textAlign: "right",
+      fontFamily: T.mono,
+      whiteSpace: "nowrap",
+      fontWeight: 800,
+      borderTop: "3px solid #0f172a",
+      borderBottom: "3px double #0f172a",
+    },
+    spacer: {
+      height: 10,
+    },
+  };
 
-  // ── Section renderer ───────────────────────────────────────
-  const renderSection = (title, color, items, total) => (
-    <div style={{ marginBottom: 4 }}>
-      {title && (
-        <div style={{ padding: "8px 14px 6px", fontWeight: 800, color, fontSize: 12,
-          background: color + "10", letterSpacing: 0.5, textTransform: "uppercase" }}>
+  const renderDocHeaderRow = () => (
+    <tr>
+      <td style={{ width: "58%" }} />
+      <td style={docStyles.headerCell}>{currentYearLabel}</td>
+      {showPrev && <td style={docStyles.headerCell}>{previousYearLabel}</td>}
+    </tr>
+  );
+
+  const renderDocItemRow = (item, { deep = false } = {}) => (
+    <tr key={`${item.code || item.label}-${deep ? "deep" : "base"}`}>
+      <td style={deep ? docStyles.rowLabelIndentedDeep : docStyles.rowLabelIndented}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>{item.label || item.code}</span>
+          {item.code && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                openAccountDetail(item.code, item.label || item.code, item.sectionLabel || "");
+              }}
+              style={{
+                border: "1px solid #c7d2fe",
+                background: "#eef2ff",
+                color: T.blue,
+                fontSize: 11,
+                fontWeight: 700,
+                borderRadius: 999,
+                padding: "3px 10px",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              ดูรายละเอียด
+            </button>
+          )}
+        </div>
+      </td>
+      <td style={docStyles.amount}>{fmt(item.curr)}</td>
+      {showPrev && <td style={docStyles.amount}>{fmt(item.prev)}</td>}
+    </tr>
+  );
+
+  const renderDocSection = (title, items, total, { top = false } = {}) => (
+    <>
+      <tr>
+        <td colSpan={showPrev ? 3 : 2} style={{ ...docStyles.subHeading, paddingTop: top ? 6 : 16 }}>
           {title}
-        </div>
-      )}
-      {(items || []).map((item, i) => (
-        <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 14px 7px 28px",
-          fontSize: 13, borderBottom: `1px solid ${T.border}`, background: i % 2 === 0 ? "#fff" : "#fafbfc",
-          transition: "background 0.1s" }}
-          onMouseEnter={e => e.currentTarget.style.background = T.blueLight}
-          onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? "#fff" : "#fafbfc"}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-            <span style={{ color: T.text }}>{item.label || item.code}</span>
-            {item.code && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openAccountDetail(item.code, item.label || item.code, title);
-                }}
-                style={{
-                  border: "none",
-                  background: "#eef2ff",
-                  color: T.blue,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  borderRadius: 999,
-                  padding: "4px 10px",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                ดูรายละเอียด
-              </button>
-            )}
-          </div>
-          <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-            <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.text, fontWeight: 600 }}>{fmt(item.curr)}</span>
-            {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub }}>{fmt(item.prev)}</span>}
-            {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(item.curr, item.prev)}</span>}
-          </div>
-        </div>
-      ))}
+        </td>
+      </tr>
+      {(items || []).map((item) => renderDocItemRow({ ...item, sectionLabel: title }))}
       {total && (
-        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 14px 9px 28px",
-          background: color + "12", borderTop: `1.5px solid ${color}40` }}>
-          <span style={{ fontWeight: 700, color, fontSize: 13 }}>รวม{title}</span>
-          <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-            <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 800, color }}>{fmt(total.curr)}</span>
-            {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 700, color: T.textSub }}>{fmt(total.prev)}</span>}
-            {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(total.curr, total.prev)}</span>}
-          </div>
-        </div>
+        <tr>
+          <td style={docStyles.totalLabel}>รวม{title}</td>
+          <td style={docStyles.totalAmount}>{fmt(total.curr)}</td>
+          {showPrev && <td style={docStyles.totalAmount}>{fmt(total.prev)}</td>}
+        </tr>
       )}
-    </div>
-  );
-
-  const GrandTotal = ({ label, curr, prev, color }) => (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 14px",
-      background: color + "18", borderTop: `2px solid ${color}`, fontWeight: 900, fontSize: 14, color }}>
-      <span>{label}</span>
-      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-        <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right" }}>{fmt(curr)}</span>
-        {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontWeight: 700, fontSize: 13 }}>{fmt(prev)}</span>}
-        {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(curr, prev)}</span>}
-      </div>
-    </div>
-  );
-
-  const colHeader = (
-    <div style={{ display: "flex", justifyContent: "flex-end", padding: "10px 14px",
-      borderBottom: `1.5px solid ${T.border}`, gap: 16 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: T.textSub, minWidth: 120, textAlign: "right" }}>ปีปัจจุบัน (บาท)</span>
-      {showPrev && <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, minWidth: 120, textAlign: "right" }}>ปีเปรียบเทียบ (บาท)</span>}
-      {showPrev && <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, minWidth: 70, textAlign: "right" }}>เปลี่ยนแปลง</span>}
-    </div>
+    </>
   );
 
   return (
@@ -2554,7 +2541,7 @@ function FinancialPage() {
         title="งบการเงิน"
         subtitle="แสดงงบฐานะการเงิน งบกำไรขาดทุน และงบเปลี่ยนแปลงส่วนของผู้ถือหุ้น จาก Sum Lead"
         actions={
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {fileId && (
               <Btn onClick={recompute} disabled={recomputing}>
                 {recomputing ? <Spinner size={14} /> : "🔄"} คำนวณใหม่
@@ -2565,7 +2552,6 @@ function FinancialPage() {
                 {savingSnapshot ? <Spinner size={14} /> : "💾"} บันทึกงบปีนี้
               </Btn>
             )}
-            <Btn variant="default">📄 ส่งออก PDF</Btn>
           </div>
         }
       />
@@ -2603,53 +2589,6 @@ function FinancialPage() {
         </div>
       </Card>
 
-      {fileId && (
-        <Card style={{ padding: "16px 20px", marginBottom: 20 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <Btn variant="primary" onClick={prepareExport} disabled={preparingExport}>
-              {preparingExport ? <><Spinner size={14} /> เตรียม Export...</> : "🪄 เตรียม Export"}
-            </Btn>
-            {exportContext?.word_url && (
-              <Btn variant="default" onClick={downloadWordExport} disabled={downloadingWord}>
-                {downloadingWord ? <Spinner size={14} /> : "📝"} Word
-              </Btn>
-            )}
-            {exportContext?.pdf_payload_url && (
-              <Btn variant="default" onClick={() => openExportPath(exportContext.pdf_payload_url)}>
-                📄 PDF Payload
-              </Btn>
-            )}
-            {exportContext?.notes_summary_url && (
-              <Btn variant="default" onClick={() => openExportPath(exportContext.notes_summary_url)}>
-                📝 Notes
-              </Btn>
-            )}
-          </div>
-          {(exportStatusText || workspaceInfo || exportContext) && (
-            <div style={{ marginTop: 14 }}>
-              {exportStatusText && <div style={{ marginBottom: 12 }}><Alert type="success">{exportStatusText}</Alert></div>}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
-                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Workspace</div>
-                  <div style={{ marginTop: 4, fontWeight: 800, color: T.text }}>{workspaceInfo?.workspace_code || workspaceInfo?.id || "—"}</div>
-                </div>
-                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Word Export</div>
-                  <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.word_url ? T.green : T.textMuted }}>
-                    {exportContext?.word_url ? "พร้อมดาวน์โหลด" : "ยังไม่พร้อม"}
-                  </div>
-                </div>
-                <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
-                  <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Notes Draft</div>
-                  <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.notes_summary_url ? T.green : T.textMuted }}>
-                    {exportContext?.notes_summary_url ? "ซิงก์แล้ว" : "ยังไม่พร้อม"}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </Card>
-      )}
 
       {!fileId ? (
         <Card><Empty icon="⚖" title="เลือกไฟล์เพื่อดูงบการเงิน" desc="ต้องมีชีท 'Sum Lead' ในไฟล์" /></Card>
@@ -2668,160 +2607,214 @@ function FinancialPage() {
             </div>
           )}
 
-          {/* KPI Cards */}
-          {kpiCards.length > 0 && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 24 }}>
-              {kpiCards.map((k) => (
-                <Card key={k.label} style={{ padding: "18px 20px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                    <div style={{ width: 44, height: 44, background: k.bg, borderRadius: 12,
-                      display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>
-                      {k.icon}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: k.color, fontFamily: T.mono, lineHeight: 1 }}>
-                        {k.value === 0 ? "–" : (Math.abs(k.value) >= 1e6
-                          ? `${(k.value / 1e6).toFixed(1)} ล้าน`
-                          : fmt(k.value))}
-                      </div>
-                      <div style={{ fontSize: 11, color: T.textSub, marginTop: 3, fontWeight: 600 }}>{k.label}</div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-
-          {/* Tab bar */}
-          <div style={{ display: "flex", gap: 4, borderBottom: `2px solid ${T.border}`, marginBottom: 16 }}>
-            {[["bs", "⚖ งบฐานะการเงิน"], ["pl", "💲 งบกำไรขาดทุน"], ["equity", "◈ ส่วนของผู้ถือหุ้น"]].map(([k, label]) => (
+          <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${T.border}`, marginBottom: 18 }}>
+            {[["bs", "งบฐานะการเงิน"], ["pl", "งบกำไรขาดทุน"], ["equity", "งบแสดงการเปลี่ยนแปลงส่วนของผู้ถือหุ้น"]].map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)} style={{
-                padding: "9px 20px", fontSize: 13, fontWeight: tab === k ? 700 : 600, cursor: "pointer",
-                background: "none", border: "none", borderBottom: tab === k ? `2px solid ${T.blue}` : "2px solid transparent",
-                color: tab === k ? T.blue : T.textSub, fontFamily: T.font, marginBottom: -2, transition: "all 0.15s",
+                padding: "11px 20px", fontSize: 13, fontWeight: tab === k ? 800 : 600, cursor: "pointer",
+                background: tab === k ? "#fff" : "transparent",
+                border: "none",
+                borderBottom: tab === k ? "2px solid #0f172a" : "2px solid transparent",
+                color: tab === k ? "#0f172a" : T.textSub,
+                fontFamily: T.font,
+                transition: "all 0.15s",
               }}>{label}</button>
             ))}
           </div>
 
-          {/* Balance Sheet — 2-column layout */}
-          {tab === "bs" && summary.assets && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
-              {/* Assets */}
-              <Card>
-                <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}`,
-                  display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 18 }}>🏦</span>
-                  <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>สินทรัพย์</span>
-                  <span style={{ marginLeft: "auto", fontFamily: T.mono, fontWeight: 800, fontSize: 14, color: T.blue }}>
-                    {fmt(summary.assets.total?.curr)}
-                  </span>
+          <div style={docStyles.outer}>
+            <div style={docStyles.paper}>
+              <div style={docStyles.titleWrap}>
+                <div style={docStyles.company}>{companyDisplayName}</div>
+                <div style={docStyles.statement}>
+                  {tab === "bs"
+                    ? "งบฐานะการเงิน"
+                    : tab === "pl"
+                      ? "งบกำไรขาดทุน"
+                      : "งบแสดงการเปลี่ยนแปลงส่วนของผู้ถือหุ้น"}
                 </div>
-                {colHeader}
-                {renderSection("สินทรัพย์หมุนเวียน", T.blue, comparedData.assetsCurrentItems, comparedData.assetsCurrentTotal)}
-                {renderSection("สินทรัพย์ไม่หมุนเวียน", "#0284c7", comparedData.assetsNonCurrentItems, comparedData.assetsNonCurrentTotal)}
-                <GrandTotal label="รวมสินทรัพย์" curr={summary.assets.total?.curr} prev={(comparedData.assetsCurrentTotal.prev || 0) + (comparedData.assetsNonCurrentTotal.prev || 0)} color={T.blue} />
-              </Card>
-
-              {/* Liabilities + Equity */}
-              <Card>
-                <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}`,
-                  display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 18 }}>⚖</span>
-                  <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>หนี้สินและส่วนของผู้ถือหุ้น</span>
-                  <span style={{ marginLeft: "auto", fontFamily: T.mono, fontWeight: 800, fontSize: 14, color: T.red }}>
-                    {fmt((summary.liabilities?.total?.curr || 0) + (summary.equity?.total?.curr || 0))}
-                  </span>
+                <div style={docStyles.period}>
+                  {tab === "pl" ? profitLossDateLabel : reportDateLabel}
                 </div>
-                {colHeader}
-                {renderSection("หนี้สินหมุนเวียน", T.red, comparedData.liabilitiesCurrentItems, comparedData.liabilitiesCurrentTotal)}
-                {renderSection("หนี้สินไม่หมุนเวียน", "#be123c", comparedData.liabilitiesNonCurrentItems, comparedData.liabilitiesNonCurrentTotal)}
-                <GrandTotal label="รวมหนี้สิน" curr={summary.liabilities?.total?.curr} prev={(comparedData.liabilitiesCurrentTotal.prev || 0) + (comparedData.liabilitiesNonCurrentTotal.prev || 0)} color={T.red} />
-                <div style={{ height: 6 }} />
-                {renderSection("ส่วนของผู้ถือหุ้น", T.green, comparedData.equityItems, null)}
-                <GrandTotal label="รวมส่วนของผู้ถือหุ้น" curr={summary.equity?.total?.curr} prev={comparedData.equityTotal.prev} color={T.green} />
-                <GrandTotal
-                  label="รวมหนี้สินและส่วนของผู้ถือหุ้น"
-                  curr={(summary.liabilities?.total?.curr || 0) + (summary.equity?.total?.curr || 0)}
-                  prev={(comparedData.liabilitiesCurrentTotal.prev || 0) + (comparedData.liabilitiesNonCurrentTotal.prev || 0) + (comparedData.equityTotal.prev || 0)}
-                  color={T.green}
-                />
-              </Card>
-            </div>
-          )}
+              </div>
 
-          {/* Income Statement */}
-          {tab === "pl" && (
-            <Card>
-              {colHeader}
-              {renderSection("รายได้", T.green, comparedData.incomeItems, comparedData.incomeTotal)}
-              {renderSection("ต้นทุนขาย", T.red, comparedData.cogsItems, comparedData.cogsTotal)}
+              <div style={docStyles.unit}>หน่วย: บาท</div>
 
-              {/* Gross Profit row */}
-              {summary.income?.total && (() => {
-                const gp = (summary.income.total.curr || 0) - (profitLossSections.cogs.total?.curr || 0);
-                const gpPrev = (comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0);
-                return (
-                  <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 14px",
-                    background: T.greenLight, borderTop: `1.5px solid ${T.green}`, borderBottom: `1px solid ${T.border}` }}>
-                    <span style={{ fontWeight: 800, color: T.green, fontSize: 13 }}>กำไรขั้นต้น</span>
-                    <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                      <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", fontWeight: 800, color: T.green }}>{fmt(gp)}</span>
-                      {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontWeight: 700 }}>{fmt(gpPrev)}</span>}
-                      {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(gp, gpPrev)}</span>}
+              {fileId && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", marginBottom: 22 }}>
+                  <div style={{ minWidth: 240, maxWidth: "100%", flex: "1 1 320px" }}>
+                    <div style={{ fontSize: 12, color: T.textSub, fontWeight: 700, marginBottom: 6 }}>ไฟล์งบทดลอง</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>{selectedFile?.original_name || "ยังไม่เลือกไฟล์"}</div>
+                    {coverData?.financial_year && (
+                      <div style={{ marginTop: 6, fontSize: 12, color: T.textSub }}>ปีงบประมาณ {coverData.financial_year}</div>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                    <Btn variant="primary" onClick={prepareExport} disabled={preparingExport}>
+                      {preparingExport ? <><Spinner size={14} /> เตรียม export...</> : "🪄 เตรียม export"}
+                    </Btn>
+                    {exportContext?.word_url && (
+                      <Btn variant="default" onClick={downloadWordExport} disabled={downloadingWord}>
+                        {downloadingWord ? <Spinner size={14} /> : "📝 Word"}
+                      </Btn>
+                    )}
+                    {exportContext?.notes_summary_url && (
+                      <Btn variant="ghost" onClick={() => openExportPath(exportContext.notes_summary_url)}>
+                        📝 Notes
+                      </Btn>
+                    )}
+                    {exportContext?.pdf_payload_url && (
+                      <Btn variant="ghost" onClick={() => openExportPath(exportContext.pdf_payload_url)}>
+                        📄 Payload
+                      </Btn>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {(exportStatusText || workspaceInfo || exportContext) && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginBottom: 22 }}>
+                  {exportStatusText && (
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <Alert type="success">{exportStatusText}</Alert>
+                    </div>
+                  )}
+                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Workspace</div>
+                    <div style={{ marginTop: 4, fontWeight: 800, color: T.text }}>{workspaceInfo?.workspace_code || workspaceInfo?.id || "—"}</div>
+                  </div>
+                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Word Export</div>
+                    <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.word_url ? T.green : T.textMuted }}>
+                      {exportContext?.word_url ? "พร้อมดาวน์โหลด" : "ยังไม่พร้อม"}
                     </div>
                   </div>
-                );
-              })()}
-
-              {renderSection("ค่าใช้จ่ายในการดำเนินงาน", T.amber, comparedData.operatingExpenseItems, comparedData.operatingExpenseTotal)}
-
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "14px",
-                background: "#dbeafe", borderTop: `2px solid ${T.blue}`, fontWeight: 900, fontSize: 14, color: T.blue }}>
-                <span>กำไร(ขาดทุน)สุทธิ</span>
-                <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-                  <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right" }}>{fmt(summary.profit_loss?.net_profit_loss?.curr)}</span>
-                  {showPrev && <span style={{ fontFamily: T.mono, minWidth: 120, textAlign: "right", color: T.textSub, fontSize: 13 }}>{fmt((comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0) - (comparedData.operatingExpenseTotal.prev || 0))}</span>}
-                  {showPrev && <span style={{ minWidth: 70, textAlign: "right" }}>{pctBadge(summary.profit_loss?.net_profit_loss?.curr, (comparedData.incomeTotal.prev || 0) - (comparedData.cogsTotal.prev || 0) - (comparedData.operatingExpenseTotal.prev || 0))}</span>}
+                  <div style={{ padding: "12px 14px", borderRadius: T.r, background: T.bg, border: `1px solid ${T.border}` }}>
+                    <div style={{ fontSize: 11, color: T.textSub, fontWeight: 700 }}>Notes Draft</div>
+                    <div style={{ marginTop: 4, fontWeight: 800, color: exportContext?.notes_summary_url ? T.green : T.textMuted }}>
+                      {exportContext?.notes_summary_url ? "ซิงก์แล้ว" : "ยังไม่พร้อม"}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          )}
+              )}
 
-          {/* Equity Changes */}
-          {tab === "equity" && (
-            <Card>
-              <div style={{ padding: "13px 18px", borderBottom: `1px solid ${T.border}` }}>
-                <span style={{ fontWeight: 800, fontSize: 14, color: T.text }}>◈ งบแสดงการเปลี่ยนแปลงส่วนของผู้ถือหุ้น</span>
-              </div>
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead>
-                    <tr>
-                      {["รายการ", "ทุนที่ออกและชำระแล้ว", "กำไร(ขาดทุน)สะสม", "รวมส่วนของผู้ถือหุ้น"].map((h) => (
-                        <th key={h} style={{ padding: "9px 14px", background: T.bg, fontWeight: 700, color: T.textSub,
-                          fontSize: 11, textAlign: h === "รายการ" ? "left" : "right",
-                          borderBottom: `1.5px solid ${T.border}`, whiteSpace: "nowrap" }}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(summary.equity?.items || []).map((item, i) => {
-                      const isClose = item.label?.includes("ปิด") || item.label?.includes("สิ้น");
-                      const isOpen  = item.label?.includes("เปิด") || item.label?.includes("ต้น");
-                      return (
-                        <tr key={i} style={{ background: isClose ? T.navy : isOpen ? T.bg : "#fff" }}>
-                          <td style={{ padding: "11px 14px", color: isClose ? "#fff" : T.text, fontWeight: isClose || isOpen ? 700 : 400, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{item.label}</td>
-                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.textSub, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>–</td>
-                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.text, fontWeight: isClose || isOpen ? 700 : 400, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{fmt(item.curr)}</td>
-                          <td style={{ padding: "11px 14px", textAlign: "right", fontFamily: T.mono, color: isClose ? "#fff" : T.text, fontWeight: 800, borderBottom: `1px solid ${isClose ? "rgba(255,255,255,0.1)" : T.border}`, borderTop: isClose ? `2px solid ${T.blue}` : "none" }}>{fmt(item.curr)}</td>
+              {tab === "bs" && summary.assets && (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={docStyles.table}>
+                    <thead>{renderDocHeaderRow()}</thead>
+                    <tbody>
+                      <tr>
+                        <td colSpan={showPrev ? 3 : 2} style={docStyles.sectionHeading}>สินทรัพย์</td>
+                      </tr>
+                      {renderDocSection("สินทรัพย์หมุนเวียน", comparedData.assetsCurrentItems, comparedData.assetsCurrentTotal, { top: true })}
+                      {renderDocSection("สินทรัพย์ไม่หมุนเวียน", comparedData.assetsNonCurrentItems, comparedData.assetsNonCurrentTotal)}
+                      <tr>
+                        <td style={docStyles.grandLabel}>รวมสินทรัพย์</td>
+                        <td style={docStyles.grandAmount}>{fmt(summary.assets.total?.curr)}</td>
+                        {showPrev && (
+                          <td style={docStyles.grandAmount}>
+                            {fmt((comparedData.assetsCurrentTotal.prev || 0) + (comparedData.assetsNonCurrentTotal.prev || 0))}
+                          </td>
+                        )}
+                      </tr>
+                      <tr><td colSpan={showPrev ? 3 : 2} style={docStyles.spacer} /></tr>
+                      <tr>
+                        <td colSpan={showPrev ? 3 : 2} style={docStyles.sectionHeading}>หนี้สินและส่วนของผู้ถือหุ้น</td>
+                      </tr>
+                      {renderDocSection("หนี้สินหมุนเวียน", comparedData.liabilitiesCurrentItems, comparedData.liabilitiesCurrentTotal, { top: true })}
+                      {renderDocSection("หนี้สินไม่หมุนเวียน", comparedData.liabilitiesNonCurrentItems, comparedData.liabilitiesNonCurrentTotal)}
+                      <tr>
+                        <td style={docStyles.totalLabel}>รวมหนี้สิน</td>
+                        <td style={docStyles.totalAmount}>{fmt(summary.liabilities?.total?.curr)}</td>
+                        {showPrev && (
+                          <td style={docStyles.totalAmount}>
+                            {fmt((comparedData.liabilitiesCurrentTotal.prev || 0) + (comparedData.liabilitiesNonCurrentTotal.prev || 0))}
+                          </td>
+                        )}
+                      </tr>
+                      <tr><td colSpan={showPrev ? 3 : 2} style={docStyles.spacer} /></tr>
+                      {renderDocSection("ส่วนของผู้ถือหุ้น", comparedData.equityItems, null, { top: true })}
+                      <tr>
+                        <td style={docStyles.totalLabel}>รวมส่วนของผู้ถือหุ้น</td>
+                        <td style={docStyles.totalAmount}>{fmt(summary.equity?.total?.curr)}</td>
+                        {showPrev && <td style={docStyles.totalAmount}>{fmt(comparedData.equityTotal.prev)}</td>}
+                      </tr>
+                      <tr>
+                        <td style={docStyles.grandLabel}>รวมหนี้สินและส่วนของผู้ถือหุ้น</td>
+                        <td style={docStyles.grandAmount}>
+                          {fmt((summary.liabilities?.total?.curr || 0) + (summary.equity?.total?.curr || 0))}
+                        </td>
+                        {showPrev && <td style={docStyles.grandAmount}>{fmt(liabilitiesAndEquityPrev)}</td>}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {tab === "pl" && (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={docStyles.table}>
+                    <thead>{renderDocHeaderRow()}</thead>
+                    <tbody>
+                      <tr>
+                        <td colSpan={showPrev ? 3 : 2} style={docStyles.sectionHeading}>รายได้</td>
+                      </tr>
+                      {(comparedData.incomeItems || []).map((item) => renderDocItemRow({ ...item, sectionLabel: "รายได้" }))}
+                      <tr>
+                        <td style={docStyles.totalLabel}>รวมรายได้</td>
+                        <td style={docStyles.totalAmount}>{fmt(comparedData.incomeTotal.curr)}</td>
+                        {showPrev && <td style={docStyles.totalAmount}>{fmt(comparedData.incomeTotal.prev)}</td>}
+                      </tr>
+                      <tr><td colSpan={showPrev ? 3 : 2} style={docStyles.spacer} /></tr>
+                      <tr>
+                        <td colSpan={showPrev ? 3 : 2} style={docStyles.sectionHeading}>ค่าใช้จ่าย</td>
+                      </tr>
+                      {renderDocSection("ต้นทุนขาย", comparedData.cogsItems, comparedData.cogsTotal, { top: true })}
+                      {renderDocSection("ค่าใช้จ่ายในการดำเนินงาน", comparedData.operatingExpenseItems, comparedData.operatingExpenseTotal)}
+                      <tr>
+                        <td style={docStyles.totalLabel}>รวมค่าใช้จ่าย</td>
+                        <td style={docStyles.totalAmount}>{fmt(totalExpensesCurr)}</td>
+                        {showPrev && <td style={docStyles.totalAmount}>{fmt(totalExpensesPrev)}</td>}
+                      </tr>
+                      <tr>
+                        <td style={docStyles.grandLabel}>กำไร (ขาดทุน) สุทธิ</td>
+                        <td style={docStyles.grandAmount}>{fmt(summary.profit_loss?.net_profit_loss?.curr)}</td>
+                        {showPrev && (
+                          <td style={docStyles.grandAmount}>
+                            {fmt((comparedData.incomeTotal.prev || 0) - totalExpensesPrev)}
+                          </td>
+                        )}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {tab === "equity" && (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={docStyles.table}>
+                    <thead>{renderDocHeaderRow()}</thead>
+                    <tbody>
+                      <tr>
+                        <td colSpan={showPrev ? 3 : 2} style={docStyles.sectionHeading}>ส่วนของผู้ถือหุ้น</td>
+                      </tr>
+                      {(comparedData.equityItems || []).map((item) => (
+                        <tr key={item.code || item.label}>
+                          <td style={docStyles.rowLabelIndented}>{item.label || item.code}</td>
+                          <td style={docStyles.amount}>{fmt(item.curr)}</td>
+                          {showPrev && <td style={docStyles.amount}>{fmt(item.prev)}</td>}
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+                      ))}
+                      <tr>
+                        <td style={docStyles.grandLabel}>รวมส่วนของผู้ถือหุ้น</td>
+                        <td style={docStyles.grandAmount}>{fmt(summary.equity?.total?.curr)}</td>
+                        {showPrev && <td style={docStyles.grandAmount}>{fmt(comparedData.equityTotal.prev)}</td>}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
 
           {accountDetailModal && (
             <div
@@ -5401,7 +5394,7 @@ function AIChatPanel({ open, setOpen }) {
                     </div>
                   ))
                 )}
-              </div>
+              </div> 
             </div>
           )}
         </div>

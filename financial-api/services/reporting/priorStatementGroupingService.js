@@ -49,6 +49,43 @@ function buildModelName() {
   return `gemini:${process.env.GEMINI_MODEL || "gemini-2.5-flash"}`;
 }
 
+function buildAssistModelName({ usedLlm = false, usedFallback = false } = {}) {
+  if (usedLlm && usedFallback) {
+    try {
+      return `hybrid:${buildModelName()}+local:prior_statement_heuristic_v1`;
+    } catch {
+      return "hybrid:llm+local:prior_statement_heuristic_v1";
+    }
+  }
+
+  if (usedLlm) {
+    try {
+      return buildModelName();
+    } catch {
+      return "llm:unknown";
+    }
+  }
+
+  return "local:prior_statement_heuristic_v1";
+}
+
+function isAiProviderFailure(err) {
+  const code = String(err?.code || "").trim().toLowerCase();
+  const status = Number(err?.status || 0) || 0;
+
+  return (
+    status === 401 ||
+    status === 403 ||
+    status === 429 ||
+    code === "invalid_api_key" ||
+    code === "insufficient_quota" ||
+    code === "rate_limit_exceeded" ||
+    code === "ai_missing_key" ||
+    code === "openai_missing_key" ||
+    code === "gemini_missing_key"
+  );
+}
+
 function rootHintsFromAccountCode(accountCode = "") {
   const code = String(accountCode || "").trim();
   if (!code) return [];
@@ -377,6 +414,139 @@ function buildCandidateGroupsForRow(row, groupCatalog = [], priorMatches = []) {
   return ranked.sort((a, b) => b.score - a.score).slice(0, 10);
 }
 
+function scoreTextOverlap(sourceValue, targetValue) {
+  const sourceTokens = new Set(tokenizeText(sourceValue));
+  const targetTokens = new Set(tokenizeText(targetValue));
+  if (!sourceTokens.size || !targetTokens.size) return 0;
+
+  let score = 0;
+  for (const token of sourceTokens) {
+    if (targetTokens.has(token)) score += 1;
+  }
+  return score;
+}
+
+function chooseSubGroupHeuristic(subGroups = [], accountName = "", aliases = []) {
+  const normalizedAccount = normalizeText(accountName);
+  if (!normalizedAccount) return null;
+
+  let bestCandidate = null;
+  let bestScore = 0;
+
+  for (const subGroup of subGroups) {
+    const candidate = String(subGroup || "").trim();
+    if (!candidate) continue;
+
+    const score = Math.max(
+      scoreTextOverlap(candidate, normalizedAccount),
+      ...aliases.map((alias) => scoreTextOverlap(candidate, alias))
+    );
+
+    if (score > bestScore) {
+      bestCandidate = candidate;
+      bestScore = score;
+    }
+  }
+
+  return bestScore > 0 ? bestCandidate : null;
+}
+
+function buildHeuristicSuggestionForRow(row) {
+  const accountName = String(row?.account_name || "").trim();
+  const normalizedAccount = normalizeText(accountName);
+  const compactAccount = compactText(accountName);
+  const candidateGroups = Array.isArray(row?.candidate_groups) ? row.candidate_groups : [];
+  const candidateGroupMap = new Map(
+    candidateGroups.map((group) => [String(group.group_code || "").trim(), group])
+  );
+  const priorMatches = Array.isArray(row?.prior_matches) ? row.prior_matches : [];
+
+  let bestMatch = null;
+  let bestTier = -1;
+  let bestScore = -1;
+
+  for (const match of priorMatches) {
+    const hintedGroupCode = String(match?.group_code_hint || "").trim();
+    if (!candidateGroupMap.has(hintedGroupCode)) continue;
+
+    const aliases = Array.isArray(match?.aliases) ? match.aliases : [];
+    const compactAliases = aliases.map((alias) => compactText(alias)).filter(Boolean);
+
+    if (compactAccount && compactAliases.includes(compactAccount)) {
+      if (3 > bestTier) {
+        bestMatch = match;
+        bestTier = 3;
+        bestScore = 999;
+      }
+      continue;
+    }
+
+    const containsScore = Math.max(
+      0,
+      ...aliases.map((alias) => {
+        const compactAlias = compactText(alias);
+        if (!compactAlias || !compactAccount) return 0;
+        if (compactAccount.includes(compactAlias) || compactAlias.includes(compactAccount)) {
+          return Math.max(compactAlias.length, compactAccount.length);
+        }
+        return 0;
+      })
+    );
+
+    if (containsScore > 0) {
+      if (2 > bestTier || (2 === bestTier && containsScore > bestScore)) {
+        bestMatch = match;
+        bestTier = 2;
+        bestScore = containsScore;
+      }
+      continue;
+    }
+
+    const overlapScore = Math.max(
+      0,
+      ...aliases.map((alias) => scoreTextOverlap(alias, normalizedAccount))
+    );
+
+    if (overlapScore > 0) {
+      if (1 > bestTier || (1 === bestTier && overlapScore > bestScore)) {
+        bestMatch = match;
+        bestTier = 1;
+        bestScore = overlapScore;
+      }
+    }
+  }
+
+  if (!bestMatch) return null;
+
+  const groupCode = String(bestMatch.group_code_hint || "").trim();
+  const group = candidateGroupMap.get(groupCode);
+  if (!group) return null;
+
+  const aliases = Array.isArray(bestMatch.aliases) ? bestMatch.aliases : [];
+  const suggestedSubGroup = chooseSubGroupHeuristic(group.sub_groups, accountName, aliases);
+
+  let confidence = 0.74;
+  if (bestTier >= 3) confidence = 0.92;
+  else if (bestTier === 2) confidence = 0.87;
+  else if (bestTier === 1 && bestScore >= 2) confidence = 0.83;
+  else if (bestTier === 1) confidence = 0.78;
+
+  return {
+    queue_id: row.queue_id,
+    group_code: groupCode,
+    sub_group: suggestedSubGroup,
+    confidence,
+    matched_prior_line_label: bestMatch.line_label || null,
+    reason: "Prior-year heuristic match from existing statement reference",
+  };
+}
+
+function buildHeuristicSuggestions(rows = []) {
+  return (rows || [])
+    .map((row) => buildHeuristicSuggestionForRow(row))
+    .filter(Boolean);
+}
+
 function chunkItems(items = [], chunkSize = 10) {
   const result = [];
   for (let index = 0; index < items.length; index += chunkSize) {
@@ -692,25 +862,44 @@ async function assistQueueGroupingWithPriorStatement({
 
   const batches = chunkItems(preparedRows, 10);
   const allSuggestions = [];
+  let usedLlm = false;
+  let usedFallback = false;
+  let providerWarning = null;
+  let canUseLlm = true;
 
   for (const batch of batches) {
-    const prompt = buildPrompt({
-      companyName: context?.companyName,
-      financialYear: context?.financialYear,
-      previousFinancialYear: Number(context?.financialYear || 0) > 0 ? Number(context.financialYear) - 1 : null,
-      priorReference,
-      rows: batch,
-    });
+    if (canUseLlm) {
+      const prompt = buildPrompt({
+        companyName: context?.companyName,
+        financialYear: context?.financialYear,
+        previousFinancialYear: Number(context?.financialYear || 0) > 0 ? Number(context.financialYear) - 1 : null,
+        priorReference,
+        rows: batch,
+      });
 
-    const payload = await generateJson(prompt, {
-      system:
-        "Return JSON only. Use accounting meaning plus prior-year references to choose the best group_code. Never invent group codes.",
-      temperature: 0.1,
-      maxOutputTokens: 4000,
-    });
+      try {
+        const payload = await generateJson(prompt, {
+          system:
+            "Return JSON only. Use accounting meaning plus prior-year references to choose the best group_code. Never invent group codes.",
+          temperature: 0.1,
+          maxOutputTokens: 4000,
+        });
 
-    const suggestions = Array.isArray(payload?.suggestions) ? payload.suggestions : [];
-    allSuggestions.push(...suggestions);
+        const suggestions = Array.isArray(payload?.suggestions) ? payload.suggestions : [];
+        allSuggestions.push(...suggestions);
+        usedLlm = true;
+        continue;
+      } catch (err) {
+        if (!isAiProviderFailure(err)) {
+          throw err;
+        }
+        canUseLlm = false;
+        usedFallback = true;
+        providerWarning = providerWarning || String(err?.message || err?.code || "AI provider unavailable");
+      }
+    }
+
+    allSuggestions.push(...buildHeuristicSuggestions(batch));
   }
 
   const suggestionMap = new Map();
@@ -720,7 +909,7 @@ async function assistQueueGroupingWithPriorStatement({
     suggestionMap.set(queueId, suggestion);
   }
 
-  const modelName = buildModelName();
+  const modelName = buildAssistModelName({ usedLlm, usedFallback });
   const applied = [];
   const skipped = [];
 
@@ -748,6 +937,8 @@ async function assistQueueGroupingWithPriorStatement({
   }
 
   return {
+    assist_mode: usedLlm ? (usedFallback ? "mixed" : "llm") : "heuristic_fallback",
+    provider_warning: providerWarning,
     workspace_id: context?.workspace?.id || null,
     company_id: context?.companyId || null,
     financial_year: context?.financialYear || null,
