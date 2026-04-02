@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>OA Financial Automation IT Documentation</title>
+  <style>
+    @page { size: A4; margin: 1in; }
+    body {
+      font-family: "TH Sarabun New", "Sarabun", Tahoma, sans-serif;
+      font-size: 12pt;
+      color: #0f172a;
+      line-height: 1.55;
+    }
+    h1 {
+      font-size: 22pt;
+      margin: 0 0 14pt 0;
+      color: #0f172a;
+      border-bottom: 2px solid #cbd5e1;
+      padding-bottom: 6pt;
+    }
+    h2 {
+      font-size: 17pt;
+      margin: 18pt 0 8pt 0;
+      color: #1e3a8a;
+    }
+    h3 {
+      font-size: 14pt;
+      margin: 12pt 0 6pt 0;
+      color: #1e293b;
+    }
+    p { margin: 0 0 8pt 0; }
+    ul, ol { margin: 0 0 8pt 22pt; }
+    li { margin: 0 0 4pt 0; }
+    pre {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10pt;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 10pt;
+      white-space: pre-wrap;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      background: #f1f5f9;
+      padding: 1pt 4pt;
+      border-radius: 4px;
+    }
+    .spacer { margin: 0 0 4pt 0; }
+  </style>
+</head>
+<body>
+<h1>OA Financial Automation IT Documentation</h1>
+<p class="spacer"></p>
+<p>เอกสารฉบับนี้เป็นเอกสาร handoff สำหรับส่งต่อระบบ <strong>AI ออกงบการเงินอัตโนมัติ</strong> ใน repo นี้ให้ทีมพัฒนาคนถัดไป โดยอิงจากโค้ดและโครงสร้างที่ใช้งานจริงใน branch ปัจจุบัน</p>
+<p class="spacer"></p>
+<h2>1. Document Control</h2>
+<p class="spacer"></p>
+<ul>
+<li>ชื่อเอกสาร: <code>OA Financial Automation IT Documentation</code></li>
+<li>วันที่จัดทำ: <code>31 มีนาคม 2026</code></li>
+<li>Repository: <code>WebsiteCompany</code></li>
+<li>Branch สำหรับส่งต่อ: <code>yam_TestAiagent</code></li>
+<li>จุดประสงค์: ใช้เป็นเอกสาร handoff เพื่อให้ทีมสามารถรับช่วงพัฒนา แก้ปัญหา และต่อยอดระบบได้โดยไม่ต้องเริ่มอ่านจากศูนย์</li>
+<li>รูปแบบไฟล์ต้นฉบับ: Markdown</li>
+<li>รูปแบบไฟล์ส่งมอบ: Word-compatible <code>.doc</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>2. Executive Summary</h2>
+<p class="spacer"></p>
+<p>ระบบใน repo นี้ไม่ใช่มีแค่งานงบการเงิน แต่มีทั้งงานบัญชี รายงานพนักงาน OCR เอกสารการเงิน LINE integration และงานภายในบริษัท อย่างไรก็ตาม เอกสารฉบับนี้จะโฟกัสที่ <strong>Financial Automation Flow</strong> ซึ่งครอบคลุมงานต่อไปนี้</p>
+<p class="spacer"></p>
+<ul>
+<li>เก็บข้อมูลกิจการและข้อมูลผู้สอบบัญชี</li>
+<li>รับไฟล์งบทดลองปีปัจจุบันและปีก่อน</li>
+<li>ใช้ AI/N8N ช่วยจำแนกบัญชี</li>
+<li>ให้ผู้ใช้ตรวจสอบและแก้ไขรายการที่ AI ไม่มั่นใจ</li>
+<li>สร้างงบการเงิน</li>
+<li>สร้างหมายเหตุประกอบงบ</li>
+<li>เตรียม export และเอกสารประกอบ</li>
+</ul>
+<p class="spacer"></p>
+<p>สถานะล่าสุดของสถาปัตยกรรมคือระบบกำลังอยู่ในช่วง <strong>migration จาก legacy flow ไปสู่ workspace-based reporting flow</strong> โดยยังคง route และตารางเก่าบางส่วนไว้เพื่อ compatibility</p>
+<p class="spacer"></p>
+<h2>3. Branch And Delivery Status</h2>
+<p class="spacer"></p>
+<ul>
+<li>Branch ปัจจุบันที่ใช้ทำงาน: <code>yam_TestAiagent</code></li>
+<li>สถานะ ณ วันที่จัดทำเอกสาร: พร้อมส่งต่อทีม</li>
+<li>แนวทาง branch ที่แนะนำต่อจากนี้:</li>
+</ul>
+<p>  - <code>main</code> ใช้สำหรับ release ที่พร้อมใช้งาน</p>
+<p>  - <code>dev</code> ใช้สำหรับ integration</p>
+<p>  - branch นี้ใช้เป็น handoff branch สำหรับงาน reporting/UI refactor ระยะล่าสุด</p>
+<ul>
+<li>สิ่งสำคัญ: ก่อน merge ให้ทีมตรวจ <code>git diff</code> เทียบกับ <code>dev</code> และทดสอบ flow หลัก 4 step ของระบบงบการเงินอีกครั้ง</li>
+</ul>
+<p class="spacer"></p>
+<h2>4. Repository Map</h2>
+<p class="spacer"></p>
+<p>โฟลเดอร์หลักที่เกี่ยวข้องมีดังนี้</p>
+<p class="spacer"></p>
+<ul>
+<li><code>financial-api</code></li>
+</ul>
+<p>  - Backend API หลักของระบบ</p>
+<p>  - มี route ทั่วทั้งองค์กรและ route เฉพาะ reporting</p>
+<ul>
+<li><code>Frontend</code></li>
+</ul>
+<p>  - React admin app</p>
+<p>  - หน้า <code>AiAnalyzeExcel.js</code> คือหน้าใหญ่ของระบบงบการเงินอัตโนมัติ</p>
+<ul>
+<li><code>mysql</code></li>
+</ul>
+<p>  - migration ของ schema ใหม่</p>
+<ul>
+<li><code>docs</code></li>
+</ul>
+<p>  - เอกสารเดิมของระบบ</p>
+<ul>
+<li><code>officedatabase.sql</code></li>
+</ul>
+<p>  - dump schema legacy ขนาดใหญ่ของระบบเดิม</p>
+<ul>
+<li><code>docker-compose.yml</code></li>
+</ul>
+<p>  - compose สำหรับ MySQL, backend, frontend, n8n และ phpMyAdmin</p>
+<p class="spacer"></p>
+<p>โมดูลอื่นใน repo เช่น <code>FrontendCustomer</code>, <code>FrontendThaiTax-Law</code>, <code>Intern</code>, <code>OCR</code>, <code>Tracking</code> ยังคงอยู่และใช้งานในองค์กร แต่ไม่ใช่แกนหลักของเอกสาร handoff ฉบับนี้</p>
+<p class="spacer"></p>
+<h2>5. System Scope For This Handoff</h2>
+<p class="spacer"></p>
+<h3>5.1 In Scope</h3>
+<p class="spacer"></p>
+<ul>
+<li>ระบบงบการเงินอัตโนมัติใน <code>Frontend/src/Ai/AiAnalyzeExcel.js</code></li>
+<li>Reporting backend ใน <code>financial-api/routes/reporting/*</code></li>
+<li>Reporting services ใน <code>financial-api/services/reporting/*</code></li>
+<li>Legacy table และ workspace table ที่เกี่ยวกับ flow ออกงบ</li>
+<li>N8N workflow ที่เชื่อมกับการจัดกลุ่มบัญชีและ notes</li>
+</ul>
+<p class="spacer"></p>
+<h3>5.2 Out Of Scope</h3>
+<p class="spacer"></p>
+<ul>
+<li>ระบบใบเสนอราคา/ใบแจ้งหนี้/ใบเสร็จ</li>
+<li>Dashboard พนักงานและ Timesheet</li>
+<li>OCR flow อื่นที่ไม่เกี่ยวกับ reporting โดยตรง</li>
+<li>Frontend อื่นนอกเหนือจากเมนูงานงบ</li>
+</ul>
+<p class="spacer"></p>
+<h2>6. Architecture Overview</h2>
+<p class="spacer"></p>
+<h3>6.1 Frontend</h3>
+<p class="spacer"></p>
+<p>Frontend หลักของระบบงบอยู่ในไฟล์เดียวขนาดใหญ่</p>
+<p class="spacer"></p>
+<ul>
+<li>ไฟล์หลัก: <code>Frontend/src/Ai/AiAnalyzeExcel.js</code></li>
+<li>หน้าที่:</li>
+</ul>
+<p>  - แสดง top workflow UI</p>
+<p>  - ฟอร์มข้อมูลกิจการ</p>
+<p>  - upload current/prior files</p>
+<p>  - เรียก AI วิเคราะห์</p>
+<p>  - review queue</p>
+<p>  - แสดงงบการเงิน</p>
+<p>  - แสดงหมายเหตุประกอบงบ</p>
+<p>  - pipeline import</p>
+<p>  - settings</p>
+<p class="spacer"></p>
+<p>หน้า active ที่ render จริงใน <code>App()</code> มีดังนี้</p>
+<p class="spacer"></p>
+<ul>
+<li><code>WorkflowIntakePage</code></li>
+<li><code>QueuePage</code></li>
+<li><code>FinancialPage</code></li>
+<li><code>NotesExplorerPage</code></li>
+<li><code>PipelinePage</code></li>
+<li><code>SettingsPage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>ข้อควรระวัง:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>AiAnalyzeExcel.js</code> เป็น monolith file</li>
+<li>มีโค้ด legacy UI ค้างอยู่บางส่วน แม้บาง component จะไม่ได้ถูก render แล้ว</li>
+<li>การ refactor ต่อควรแยก page/module ออกเป็นไฟล์ย่อย ไม่ควรขยาย logic เพิ่มในไฟล์เดียวต่อไปเรื่อย ๆ</li>
+</ul>
+<p class="spacer"></p>
+<h3>6.2 Backend</h3>
+<p class="spacer"></p>
+<p>Backend หลักใช้ Express</p>
+<p class="spacer"></p>
+<ul>
+<li>entrypoint: <code>financial-api/index.js</code></li>
+<li>database connection: <code>financial-api/db.js</code></li>
+<li>auth middleware:</li>
+</ul>
+<p>  - <code>financial-api/verifyToken.js</code></p>
+<p>  - <code>financial-api/middleware/authenticateToken.js</code></p>
+<p class="spacer"></p>
+<p>ใน <code>index.js</code> มีการ mount route หลักของ reporting ดังนี้</p>
+<p class="spacer"></p>
+<ul>
+<li><code>/api/reporting</code> -&gt; <code>reportingWorkspaces.js</code></li>
+<li><code>/api/lead-group-review-queue</code> -&gt; <code>leadGroupReviewQueue.js</code></li>
+<li><code>/api/financial</code> -&gt; <code>generateFinancialStatement.js</code></li>
+<li><code>/api/document-cover</code> -&gt; <code>document-cover.js</code></li>
+<li><code>/api/fs-pipeline</code> -&gt; <code>fsPipeline.js</code></li>
+<li><code>/api/n8n</code> -&gt; <code>n8nProxy.js</code></li>
+<li><code>/api</code> และ <code>/api/sheets</code> -&gt; <code>sheetsExcel.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>6.3 Database</h3>
+<p class="spacer"></p>
+<p>ฐานข้อมูลปัจจุบันเป็น hybrid ระหว่าง legacy schema และ workspace schema ใหม่</p>
+<p class="spacer"></p>
+<ul>
+<li>Legacy schema source: <code>officedatabase.sql</code></li>
+<li>Workspace migration source: <code>mysql/migrations/20260327_reporting_workspace_phase1.sql</code></li>
+</ul>
+<p class="spacer"></p>
+<p>หลักคิดที่ใช้งานจริง:</p>
+<p class="spacer"></p>
+<ul>
+<li>legacy tables ยังต้องอยู่เพื่อ compatibility</li>
+<li>canonical/source-of-truth ใหม่อยู่ใน workspace tables</li>
+</ul>
+<p class="spacer"></p>
+<h3>6.4 N8N</h3>
+<p class="spacer"></p>
+<p>ใช้สำหรับงาน AI suggestion เป็นหลัก ไม่ควรเป็นเจ้าของ metadata หลักของระบบ</p>
+<p class="spacer"></p>
+<p>workflow ที่เกี่ยวข้อง:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>Aiagent3Logic</code></li>
+<li><code>NoteFlow_v2_fixed</code></li>
+<li><code>YP1Do</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สถานะทางสถาปัตยกรรม:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>Aiagent3Logic</code> ยังใช้ได้สำหรับ grouping suggestion</li>
+<li><code>NoteFlow_v2_fixed</code> ใช้ได้สำหรับ notes drafting</li>
+<li><code>YP1Do</code> ควรถูกย้ายออกจาก n8n ไป backend service ในระยะถัดไป</li>
+</ul>
+<p class="spacer"></p>
+<h3>6.5 Docker And Local Runtime</h3>
+<p class="spacer"></p>
+<p><code>docker-compose.yml</code> ปัจจุบันประกอบด้วย:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>mysql</code></li>
+<li><code>phpmyadmin</code></li>
+<li><code>backend</code></li>
+<li><code>frontend</code></li>
+<li><code>userfrontend</code></li>
+<li><code>ttlfrontend</code></li>
+<li><code>intern</code></li>
+<li><code>n8n</code></li>
+<li><code>n8n-backend-local-proxy</code></li>
+</ul>
+<p class="spacer"></p>
+<p>หมายเหตุ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ตอนนี้มีการใช้ <code>n8n-backend-local-proxy</code> เพื่อให้ n8n ใน container เรียก backend ที่รันบน host ได้ผ่าน <code>localhost:3000</code> จากฝั่ง n8n</li>
+</ul>
+<p class="spacer"></p>
+<h2>7. Financial Automation End-To-End Flow</h2>
+<p class="spacer"></p>
+<h3>7.1 Step 1: ข้อมูลกิจการ + อัปโหลดข้อมูล</h3>
+<p class="spacer"></p>
+<p>หน้า active:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>WorkflowIntakePage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>เก็บชื่อบริษัท เลขทะเบียน ปีบัญชี วันสิ้นสุดรอบบัญชี</li>
+<li>เก็บข้อมูลกรรมการ</li>
+<li>เก็บข้อมูลผู้สอบบัญชี</li>
+<li>รับไฟล์งบทดลองปีปัจจุบัน</li>
+<li>รับไฟล์งบทดลองปีก่อน</li>
+</ul>
+<p class="spacer"></p>
+<p>backend ที่เกี่ยว:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>document-cover.js</code></li>
+<li><code>filesExcel.js</code></li>
+<li><code>sheetsExcel.js</code></li>
+<li><code>reportingWorkspaces.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>7.2 Step 2: AI วิเคราะห์</h3>
+<p class="spacer"></p>
+<p>หน้า active:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>QueuePage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>เลือกไฟล์งบทดลอง</li>
+<li>ส่งงานไป <code>POST /api/n8n/process-sheet</code></li>
+<li>ดึง review queue</li>
+<li>auto-approve รายการที่ confidence สูง</li>
+<li>เปิดให้ผู้ใช้ตรวจรายการที่เหลือ</li>
+</ul>
+<p class="spacer"></p>
+<p>backend ที่เกี่ยว:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>n8nProxy.js</code></li>
+<li><code>leadGroupReviewQueue.js</code></li>
+<li><code>financialStatementAdj.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>7.3 Step 3: ตรวจสอบบัญชี</h3>
+<p class="spacer"></p>
+<p>ปัจจุบัน step 3 รวมอยู่ใน <code>QueuePage</code> เช่นกัน</p>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ตรวจสอบการจัดกลุ่มบัญชี</li>
+<li>อนุมัติ ปฏิเสธ หรือแก้ไข group/sub-group</li>
+<li>apply ลง sheet/lead</li>
+<li>recompute data สำหรับส่งต่อไปหน้า financial</li>
+</ul>
+<p class="spacer"></p>
+<p>หมายเหตุ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ด้าน UI ได้เริ่มปรับภาษาและ section ให้กลายเป็น flow <code>ตรวจสอบบัญชี</code> แทนคำเดิมแบบ <code>AI จัดกลุ่มบัญชี</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>7.4 Step 4: งบการเงิน</h3>
+<p class="spacer"></p>
+<p>หน้า active:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>FinancialPage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ดึง summary ของงบจาก <code>/api/financial/summary/:fileId</code></li>
+<li>บันทึก snapshot ของงบ</li>
+<li>แสดง comparative current vs prior</li>
+<li>เปิดดูรายละเอียดรายบรรทัดบัญชี</li>
+</ul>
+<p class="spacer"></p>
+<p>backend ที่เกี่ยว:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>generateFinancialStatement.js</code></li>
+<li><code>currentContextResolver.js</code></li>
+<li><code>snapshotResolver.js</code></li>
+<li><code>statementGenerationService.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>7.5 Notes</h3>
+<p class="spacer"></p>
+<p>หน้า active:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>NotesExplorerPage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>อ่าน context ของ notes</li>
+<li>ดึง summary/detail ราย group</li>
+<li>sync notes draft</li>
+<li>แสดง notes จาก current/prior context</li>
+</ul>
+<p class="spacer"></p>
+<p>backend ที่เกี่ยว:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>excelNote.js</code></li>
+<li><code>notesDraftService.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>7.6 Pipeline Import</h3>
+<p class="spacer"></p>
+<p>หน้า active:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>PipelinePage</code></li>
+</ul>
+<p class="spacer"></p>
+<p>สิ่งที่ทำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>import ไฟล์ปีก่อน</li>
+<li>classify source</li>
+<li>สร้าง import jobs</li>
+<li>review queue สำหรับ snapshot/review issues</li>
+<li>monitor parser health</li>
+</ul>
+<p class="spacer"></p>
+<p>backend ที่เกี่ยว:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>fsPipeline.js</code></li>
+<li><code>fsPipelineService.js</code></li>
+<li><code>reportingWorkspaceService.js</code></li>
+<li><code>sourceDocumentClassifier.js</code></li>
+<li><code>sourceNormalizationService.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>8. Source Of Truth And Data Ownership</h2>
+<p class="spacer"></p>
+<p>อ้างอิงจาก <code>docs/reporting-refactor-cutover.md</code> และโค้ดปัจจุบัน</p>
+<p class="spacer"></p>
+<ul>
+<li>company identity</li>
+</ul>
+<p>  - canonical: <code>sme_company.id</code></p>
+<p>  - legacy compatibility: <code>customers.id</code>, <code>document_cover.sme_company_id</code> บางเคสยังสะท้อน legacy meaning</p>
+<ul>
+<li>financial year</li>
+</ul>
+<p>  - canonical: <code>reporting_workspaces.financial_year</code></p>
+<ul>
+<li>current working dataset</li>
+</ul>
+<p>  - canonical: <code>reporting_workspaces</code> + <code>source_documents</code></p>
+<ul>
+<li>approved current output</li>
+</ul>
+<p>  - canonical: <code>statement_snapshots</code> where current snapshot is approved</p>
+<ul>
+<li>approved prior output</li>
+</ul>
+<p>  - canonical: <code>statement_snapshots</code> where prior snapshot is approved</p>
+<p class="spacer"></p>
+<p>กฎใช้งานจริงใน phase ปัจจุบัน</p>
+<p class="spacer"></p>
+<ul>
+<li>ใช้ workspace เป็น context root</li>
+<li>ใช้ canonical/source documents/snapshots เป็นแกนใหม่</li>
+<li>legacy tables ยัง read-support อยู่</li>
+</ul>
+<p class="spacer"></p>
+<h2>9. Active vs Legacy Components</h2>
+<p class="spacer"></p>
+<h3>9.1 Active Path</h3>
+<p class="spacer"></p>
+<ul>
+<li>Frontend:</li>
+</ul>
+<p>  - <code>AiAnalyzeExcel.js</code></p>
+<p>  - <code>FinancialStatementPreview.js</code></p>
+<ul>
+<li>Backend routes:</li>
+</ul>
+<p>  - <code>reportingWorkspaces.js</code></p>
+<p>  - <code>generateFinancialStatement.js</code></p>
+<p>  - <code>document-cover.js</code></p>
+<p>  - <code>excelNote.js</code></p>
+<p>  - <code>fsPipeline.js</code></p>
+<p>  - <code>leadGroupReviewQueue.js</code></p>
+<p>  - <code>n8nProxy.js</code></p>
+<ul>
+<li>Backend services:</li>
+</ul>
+<p>  - <code>currentContextResolver.js</code></p>
+<p>  - <code>snapshotResolver.js</code></p>
+<p>  - <code>reportingWorkspaceService.js</code></p>
+<p>  - <code>sourceNormalizationService.js</code></p>
+<p>  - <code>statementGenerationService.js</code></p>
+<p>  - <code>notesDraftService.js</code></p>
+<p>  - <code>fsPipelineService.js</code></p>
+<p>  - <code>sourceDocumentClassifier.js</code></p>
+<p class="spacer"></p>
+<h3>9.2 Legacy But Still Used</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>excel_files</code></li>
+<li><code>excel_sheets</code></li>
+<li><code>excel_rows</code></li>
+<li><code>lead_group_review_queue</code></li>
+<li><code>document_cover</code></li>
+<li><code>fs_source_files</code></li>
+<li><code>tb_snapshots</code></li>
+<li><code>fs_snapshots</code></li>
+<li><code>financial_statement_snapshots</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>9.3 Safe To Deprecate Later</h3>
+<p class="spacer"></p>
+<ul>
+<li>filename-based year inference เป็นตัวตัดสิน final context</li>
+<li>direct dependence on sheet name <code>Input</code> หรือ <code>Lead</code> เป็น source of truth หลัก</li>
+<li>fallback chain ที่กระจายอยู่ใน frontend หลายชั้น</li>
+<li>snapshot logic เก่าที่แยกเก็บหลายตารางซ้ำกัน</li>
+</ul>
+<p class="spacer"></p>
+<h2>10. Backend Documentation</h2>
+<p class="spacer"></p>
+<h3>10.1 Key Routes In Reporting</h3>
+<p class="spacer"></p>
+<p>#### <code>filesExcel.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>upload ไฟล์ Excel</li>
+<li>list files</li>
+<li>list sheets ของไฟล์</li>
+<li>export/delete/import lead</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>POST /api/files</code></li>
+<li><code>GET /api/files</code></li>
+<li><code>GET /api/files/:fileId/sheets</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>sheetsExcel.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>read/write columns</li>
+<li>read/write rows</li>
+<li>preview/export sheet</li>
+<li>recompute sum lead</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>financialStatementAdj.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>อ่าน input accounts</li>
+<li>build lead from input</li>
+<li>recompute lead</li>
+<li>manage adjustment rows</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>POST /api/adj/files/:fileId/build-lead-from-input</code></li>
+<li><code>POST /api/adj/files/:fileId/recompute-lead</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>leadGroupReviewQueue.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>list review queue</li>
+<li>list groups</li>
+<li>edit/approve/reject queue rows</li>
+<li>apply result back to sheet</li>
+<li>approve-all/apply-and-recompute</li>
+<li>optional LLM assist</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>GET /api/lead-group-review-queue</code></li>
+<li><code>GET /api/lead-group-review-queue/groups</code></li>
+<li><code>PUT /api/lead-group-review-queue/:queueId/status</code></li>
+<li><code>PUT /api/lead-group-review-queue/:queueId/edit</code></li>
+<li><code>POST /api/lead-group-review-queue/apply-and-recompute</code></li>
+<li><code>POST /api/lead-group-review-queue/llm-assist</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>generateFinancialStatement.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>summary ของงบ</li>
+<li>save snapshot</li>
+<li>PDF/Word payload generation</li>
+<li>comparative current/prior</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>GET /api/financial/summary/:fileId</code></li>
+<li><code>POST /api/financial/snapshot/:fileId</code></li>
+<li><code>POST /api/financial/pdf/:fileId</code></li>
+<li><code>POST /api/financial/word/:fileId</code></li>
+<li><code>GET /api/financial/:fileId/pdf-payload</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>document-cover.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>read/write cover data</li>
+<li>company list</li>
+<li>bridge legacy cover กับ workspace context</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>GET /api/document-cover/:fileId</code></li>
+<li><code>POST /api/document-cover/:fileId</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>excelNote.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>notes context</li>
+<li>notes summary</li>
+<li>detail per group code</li>
+<li>create/update/delete notes</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>GET /api/fin-notes/:fileId/context</code></li>
+<li><code>GET /api/fin-notes/:fileId/summary</code></li>
+<li><code>GET /api/fin-notes/:fileId/detail/:groupCode</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>fsPipeline.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>import source files/templates</li>
+<li>import jobs</li>
+<li>worker trigger</li>
+<li>review queue</li>
+<li>snapshots</li>
+<li>parser health</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>POST /api/fs-pipeline/source-files</code></li>
+<li><code>GET /api/fs-pipeline/source-files</code></li>
+<li><code>POST /api/fs-pipeline/import-jobs</code></li>
+<li><code>POST /api/fs-pipeline/workers/run-once</code></li>
+<li><code>GET /api/fs-pipeline/review-queue</code></li>
+<li><code>GET /api/fs-pipeline/snapshots</code></li>
+<li><code>GET /api/fs-pipeline/health</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>reportingWorkspaces.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>classify source</li>
+<li>create/list workspaces</li>
+<li>bootstrap workspace from legacy excel</li>
+<li>normalize current/prior</li>
+<li>attach sources</li>
+<li>generate statements</li>
+<li>prepare export</li>
+<li>notes draft generation</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>GET /api/reporting/workspaces</code></li>
+<li><code>POST /api/reporting/workspaces</code></li>
+<li><code>POST /api/reporting/bootstrap/current-excel/:fileId</code></li>
+<li><code>POST /api/reporting/workspaces/:id/normalize</code></li>
+<li><code>POST /api/reporting/workspaces/:id/generate-statements</code></li>
+<li><code>POST /api/reporting/workspaces/:id/prepare-export</code></li>
+<li><code>GET /api/reporting/workspaces/:id/export-context</code></li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>n8nProxy.js</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>bridge frontend/backend to n8n</li>
+<li>process-sheet</li>
+<li>note-balancesheet</li>
+<li>import-lead</li>
+</ul>
+<p class="spacer"></p>
+<p>route สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>POST /api/n8n/process-sheet</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>10.2 Key Services In Reporting</h3>
+<p class="spacer"></p>
+<p>#### <code>currentContextResolver.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>resolve legacy file -&gt; customer/company -&gt; year -&gt; workspace</li>
+<li>canonicalize mixed company IDs</li>
+<li>repair workspace company mapping บางกรณี</li>
+<li>suggest compare file แบบ deterministic ขึ้น</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>snapshotResolver.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ensure current statement exists for context</li>
+<li>resolve prior snapshot for current context</li>
+<li>แยก current-year generation ออกจาก prior-year resolution</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>reportingWorkspaceService.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>create/list/get workspace</li>
+<li>bootstrap workspace จาก legacy excel</li>
+<li>register/reclassify source documents</li>
+<li>attach sources</li>
+<li>auto attach prior source</li>
+<li>import prior source folder</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>sourceNormalizationService.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>normalize legacy excel/TB/FS/PDF/docx</li>
+<li>build canonical TB snapshot</li>
+<li>build statement snapshot</li>
+<li>create/update review tasks</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>statementGenerationService.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>aggregate canonical TB lines</li>
+<li>build summary/buckets</li>
+<li>create statement snapshot lines</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>fsPipelineService.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>register source file/template</li>
+<li>create and process import jobs</li>
+<li>create legacy snapshots</li>
+<li>parser review queue</li>
+<li>snapshot approval/rebuild</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>notesDraftService.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>generate workspace notes draft</li>
+<li>save notes draft</li>
+<li>compose notes sections จาก statement snapshot และ canonical TB</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>sourceDocumentClassifier.js</code></p>
+<p class="spacer"></p>
+<p>ใช้สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>detect source kind</li>
+<li>infer workbook/pdf/docx role</li>
+<li>classify source as current TB, prior TB, prior FS, templates, etc.</li>
+</ul>
+<p class="spacer"></p>
+<h2>11. Frontend Documentation</h2>
+<p class="spacer"></p>
+<h3>11.1 Primary File</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>Frontend/src/Ai/AiAnalyzeExcel.js</code></li>
+</ul>
+<p class="spacer"></p>
+<p>บทบาท:</p>
+<p class="spacer"></p>
+<ul>
+<li>เป็น top-level workflow UI ของระบบงบทั้งชุด</li>
+<li>มี axios client ในตัว</li>
+<li>รวบรวม page components หลายตัวไว้ในไฟล์เดียว</li>
+</ul>
+<p class="spacer"></p>
+<h3>11.2 Active Pages</h3>
+<p class="spacer"></p>
+<p>#### <code>WorkflowIntakePage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>รวม <code>ข้อมูลกิจการ</code> และ <code>อัปโหลดข้อมูล</code></li>
+<li>เป็น step 1 ของ workflow</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>QueuePage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>step 2 และ step 3</li>
+<li>trigger AI analysis</li>
+<li>review/approve/edit rows</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>FinancialPage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>step 4 financial statements</li>
+<li>show summary and detail modal</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>NotesExplorerPage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>notes context</li>
+<li>compare/current files</li>
+<li>note detail summaries</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>PipelinePage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>prior-year source import</li>
+<li>worker trigger</li>
+<li>parser health/review</li>
+</ul>
+<p class="spacer"></p>
+<p>#### <code>SettingsPage</code></p>
+<p class="spacer"></p>
+<p>หน้าที่:</p>
+<p class="spacer"></p>
+<ul>
+<li>ค่า default ของงานเอกสารและข้อมูลที่เกี่ยวข้องกับการออกงบ</li>
+</ul>
+<p class="spacer"></p>
+<h3>11.3 Frontend Technical Debt</h3>
+<p class="spacer"></p>
+<ul>
+<li>component monolith สูงมาก</li>
+<li>hooks และ state จำนวนมากในไฟล์เดียว</li>
+<li>UI legacy กับ UI ใหม่ยังปนกัน</li>
+<li>warnings จำนวนมากใน build output</li>
+</ul>
+<p class="spacer"></p>
+<p>คำแนะนำ:</p>
+<p class="spacer"></p>
+<ul>
+<li>แยกไฟล์ต่อไปเป็น</li>
+</ul>
+<p>  - <code>WorkflowIntakePage.jsx</code></p>
+<p>  - <code>QueuePage.jsx</code></p>
+<p>  - <code>FinancialPage.jsx</code></p>
+<p>  - <code>NotesExplorerPage.jsx</code></p>
+<p>  - <code>PipelinePage.jsx</code></p>
+<p>  - <code>SettingsPage.jsx</code></p>
+<p>  - <code>shared/ui.js</code></p>
+<p class="spacer"></p>
+<h2>12. Database Documentation</h2>
+<p class="spacer"></p>
+<h3>12.1 Legacy Tables That Still Matter</h3>
+<p class="spacer"></p>
+<p>จาก <code>officedatabase.sql</code></p>
+<p class="spacer"></p>
+<ul>
+<li><code>customers</code></li>
+</ul>
+<p>  - ลูกค้า/บริษัทแบบ legacy</p>
+<ul>
+<li><code>sme_company</code></li>
+</ul>
+<p>  - company master ฝั่ง canonical ใหม่</p>
+<ul>
+<li><code>excel_files</code></li>
+</ul>
+<p>  - ไฟล์ Excel ที่อัปโหลดเข้า legacy flow</p>
+<ul>
+<li><code>excel_sheets</code></li>
+</ul>
+<p>  - ชีทของไฟล์</p>
+<ul>
+<li><code>excel_rows</code></li>
+</ul>
+<p>  - แถวข้อมูลของชีท</p>
+<ul>
+<li><code>lead_group_review_queue</code></li>
+</ul>
+<p>  - review queue ของ AI grouping</p>
+<ul>
+<li><code>document_cover</code></li>
+</ul>
+<p>  - ข้อมูลหน้าปก/บริษัท/ผู้สอบบัญชี</p>
+<p class="spacer"></p>
+<p>หมายเหตุ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ใน dump ที่ค้นได้ชัดเจนมี <code>customers</code>, <code>excel_files</code>, <code>excel_rows</code>, <code>excel_sheets</code>, <code>lead_group_review_queue</code>, <code>sme_company</code></li>
+<li>ตาราง legacy บางตัวเช่น <code>fs_source_files</code>, <code>tb_snapshots</code>, <code>fs_snapshots</code>, <code>financial_statement_snapshots</code> ถูกใช้งานจริงจากโค้ด แม้จะไม่ได้ค้นชื่อ create table จากคำสั่งสรุปเดียวกันรอบนี้</li>
+</ul>
+<p class="spacer"></p>
+<h3>12.2 Workspace Schema New Tables</h3>
+<p class="spacer"></p>
+<p>จาก migration <code>20260327_reporting_workspace_phase1.sql</code></p>
+<p class="spacer"></p>
+<ul>
+<li><code>reporting_workspaces</code></li>
+<li><code>source_documents</code></li>
+<li><code>canonical_tb_snapshots</code></li>
+<li><code>canonical_tb_lines</code></li>
+<li><code>statement_snapshots</code></li>
+<li><code>statement_snapshot_lines</code></li>
+<li><code>review_tasks_v2</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>12.3 Canonical Relationships</h3>
+<p class="spacer"></p>
+<ul>
+<li>1 workspace = 1 company + 1 financial year</li>
+<li>workspace ผูกกับ current/prior source ผ่าน <code>source_documents</code></li>
+<li>source ที่ normalize แล้วสร้าง <code>canonical_tb_snapshots</code></li>
+<li>statement outputs อยู่ใน <code>statement_snapshots</code></li>
+<li>lines ของ statement อยู่ใน <code>statement_snapshot_lines</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>13. N8N Documentation</h2>
+<p class="spacer"></p>
+<p>อ้างอิงจาก <code>docs/n8n-workflow-map.md</code></p>
+<p class="spacer"></p>
+<h3>13.1 Recommended Ownership</h3>
+<p class="spacer"></p>
+<p>ใช้ n8n สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>grouping suggestion</li>
+<li>notes drafting</li>
+<li>anomaly explanation แบบ optional</li>
+</ul>
+<p class="spacer"></p>
+<p>ไม่ควรใช้ n8n สำหรับ:</p>
+<p class="spacer"></p>
+<ul>
+<li>source classification</li>
+<li>company/year ownership</li>
+<li>deterministic import/normalization</li>
+<li>final statement snapshot ownership</li>
+</ul>
+<p class="spacer"></p>
+<h3>13.2 Operational Note</h3>
+<p class="spacer"></p>
+<p>ตอนนี้มี proxy <code>n8n-backend-local-proxy</code> ใน compose เพื่อให้ node ใน n8n ที่ยิง <code>localhost:3000</code> วิ่งเข้า backend บน host ได้</p>
+<p class="spacer"></p>
+<h2>14. Environment Configuration</h2>
+<p class="spacer"></p>
+<h3>14.1 Backend</h3>
+<p class="spacer"></p>
+<p>ไฟล์สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>financial-api/.env</code></li>
+<li><code>financial-api/.env.example</code></li>
+</ul>
+<p class="spacer"></p>
+<p>ค่าที่ต้องมีอย่างน้อย:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>DB_HOST</code></li>
+<li><code>DB_USER</code></li>
+<li><code>DB_PASSWORD</code></li>
+<li><code>DB_NAME</code></li>
+<li><code>PORT</code></li>
+<li><code>JWT_SECRET</code></li>
+<li><code>CLIENT_URL</code></li>
+<li><code>OPENAI_API_KEY</code> หรือ <code>GEMINI_API_KEY</code> ถ้าจะใช้ LLM</li>
+</ul>
+<p class="spacer"></p>
+<h3>14.2 Frontend</h3>
+<p class="spacer"></p>
+<p>ไฟล์สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>Frontend/.env</code></li>
+</ul>
+<p class="spacer"></p>
+<p>ค่าหลัก:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>REACT_APP_API_URL</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>14.3 Compose Runtime</h3>
+<p class="spacer"></p>
+<p>ไฟล์หลัก:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>docker-compose.yml</code></li>
+</ul>
+<p class="spacer"></p>
+<p>port สำคัญ:</p>
+<p class="spacer"></p>
+<ul>
+<li>backend <code>3000</code></li>
+<li>frontend <code>3001</code></li>
+<li>customer <code>3002</code></li>
+<li>ttl <code>3003</code></li>
+<li>phpMyAdmin <code>8080</code></li>
+<li>n8n <code>5678</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>15. Runbook</h2>
+<p class="spacer"></p>
+<h3>15.1 Start Backend Local</h3>
+<p class="spacer"></p>
+<ol>
+<li>เข้า <code>financial-api</code></li>
+<li>ติดตั้ง package ถ้ายังไม่ครบ</li>
+<li>รัน <code>npm run dev</code></li>
+</ol>
+<p class="spacer"></p>
+<h3>15.2 Start Frontend Local</h3>
+<p class="spacer"></p>
+<ol>
+<li>เข้า <code>Frontend</code></li>
+<li>รัน <code>npm start</code></li>
+</ol>
+<p class="spacer"></p>
+<h3>15.3 Start Compose Stack</h3>
+<p class="spacer"></p>
+<ol>
+<li>เตรียม <code>.env</code> ให้ครบ</li>
+<li>รัน <code>docker compose up -d</code></li>
+</ol>
+<p class="spacer"></p>
+<h3>15.4 Reporting Smoke Test Checklist</h3>
+<p class="spacer"></p>
+<ol>
+<li>เปิดหน้า step 1 และบันทึกข้อมูลกิจการ</li>
+<li>อัปโหลด current TB</li>
+<li>กดวิเคราะห์บัญชีใหม่</li>
+<li>ตรวจว่ามี review queue</li>
+<li>approve/edit รายการ</li>
+<li>เปิดหน้า financial summary</li>
+<li>save snapshot</li>
+<li>ตรวจหน้า notes</li>
+<li>ทดสอบ prior-year pipeline import ถ้าจำเป็น</li>
+</ol>
+<p class="spacer"></p>
+<h2>16. Troubleshooting</h2>
+<p class="spacer"></p>
+<h3>16.1 Frontend เห็นข้อมูลคนละชุด</h3>
+<p class="spacer"></p>
+<p>สาเหตุที่เคยเจอจริง:</p>
+<p class="spacer"></p>
+<ul>
+<li>มี backend มากกว่า 1 ตัวรันพร้อมกันบน <code>3000</code></li>
+</ul>
+<p class="spacer"></p>
+<p>วิธีตรวจ:</p>
+<p class="spacer"></p>
+<ul>
+<li>เช็ก process ที่จับ port 3000</li>
+<li>เช็กว่า frontend ชี้ backend ตัวไหน</li>
+</ul>
+<p class="spacer"></p>
+<h3>16.2 N8N ส่งผลกลับ backend ไม่ได้</h3>
+<p class="spacer"></p>
+<p>สาเหตุที่เคยเจอจริง:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>POST Sheet</code> ใน n8n ยิง <code>localhost:3000</code> ผิด target</li>
+</ul>
+<p class="spacer"></p>
+<p>วิธีแก้ที่ใช้อยู่:</p>
+<p class="spacer"></p>
+<ul>
+<li>ใช้ <code>n8n-backend-local-proxy</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>16.3 LLM Assist 401</h3>
+<p class="spacer"></p>
+<p>สาเหตุ:</p>
+<p class="spacer"></p>
+<ul>
+<li><code>OPENAI_API_KEY</code> ไม่ถูกต้อง</li>
+</ul>
+<p class="spacer"></p>
+<p>สถานะโค้ดปัจจุบัน:</p>
+<p class="spacer"></p>
+<ul>
+<li>ถ้า LLM ใช้ไม่ได้ ระบบจะ fallback เป็น heuristic จากงบปีก่อนในบาง flow</li>
+</ul>
+<p class="spacer"></p>
+<h3>16.4 UI ไม่เปลี่ยนหลังแก้โค้ด</h3>
+<p class="spacer"></p>
+<p>สาเหตุ:</p>
+<p class="spacer"></p>
+<ul>
+<li>browser cache หรือ dev server ถือ bundle เก่า</li>
+</ul>
+<p class="spacer"></p>
+<p>วิธีแก้:</p>
+<p class="spacer"></p>
+<ul>
+<li>restart frontend dev server</li>
+<li>กด <code>Ctrl+F5</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>17. Current State Of This Branch</h2>
+<p class="spacer"></p>
+<p>สิ่งที่ branch <code>yam_TestAiagent</code> เน้นเป็นพิเศษ:</p>
+<p class="spacer"></p>
+<ul>
+<li>ปรับ phase 1 ของ reporting architecture ให้ใช้ resolver/context กลางมากขึ้น</li>
+<li>เชื่อม workspace/source/snapshot flow ให้ชัดขึ้น</li>
+<li>ปรับ prior-year handling และ pipeline import</li>
+<li>ปรับหน้า workflow UI ของระบบงบให้ใกล้ mockup ใหม่</li>
+<li>เริ่มเปลี่ยนหน้า review จากคำเดิมแนว <code>AI grouping</code> ไปสู่ flow <code>ตรวจสอบบัญชี</code></li>
+</ul>
+<p class="spacer"></p>
+<p>จุดที่ยังเป็นงานต่อ:</p>
+<p class="spacer"></p>
+<ul>
+<li>แยก <code>AiAnalyzeExcel.js</code></li>
+<li>เก็บ legacy UI code ที่ไม่ใช้แล้ว</li>
+<li>ลด frontend warnings</li>
+<li>ทำ notes/detail route ให้ใช้ resolver กลางเต็มขึ้น</li>
+<li>เพิ่มเอกสารเชิง API แบบละเอียดกว่านี้ถ้าจะเปิดให้ทีมภายนอกใช้</li>
+</ul>
+<p class="spacer"></p>
+<h2>18. Handoff Checklist For Next Developer</h2>
+<p class="spacer"></p>
+<h3>18.1 Read First</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>docs/handoff/IT_SYSTEM_HANDOFF_2026-03-31.md</code></li>
+<li><code>docs/reporting-refactor-cutover.md</code></li>
+<li><code>docs/parser-registry-and-workflow-map.md</code></li>
+<li><code>docs/n8n-workflow-map.md</code></li>
+<li><code>financial-api/index.js</code></li>
+<li><code>Frontend/src/Ai/AiAnalyzeExcel.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>18.2 Backend Files To Read First</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>financial-api/routes/reporting/reportingWorkspaces.js</code></li>
+<li><code>financial-api/routes/reporting/generateFinancialStatement.js</code></li>
+<li><code>financial-api/routes/reporting/document-cover.js</code></li>
+<li><code>financial-api/routes/reporting/fsPipeline.js</code></li>
+<li><code>financial-api/routes/reporting/excelNote.js</code></li>
+<li><code>financial-api/routes/reporting/leadGroupReviewQueue.js</code></li>
+<li><code>financial-api/services/reporting/currentContextResolver.js</code></li>
+<li><code>financial-api/services/reporting/snapshotResolver.js</code></li>
+<li><code>financial-api/services/reporting/reportingWorkspaceService.js</code></li>
+<li><code>financial-api/services/reporting/sourceNormalizationService.js</code></li>
+<li><code>financial-api/services/reporting/statementGenerationService.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>18.3 Frontend Files To Read First</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>Frontend/src/Ai/AiAnalyzeExcel.js</code></li>
+<li><code>Frontend/src/Ai/FinancialStatementPreview.js</code></li>
+<li><code>Frontend/src/Ai/AIAgent.js</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>18.4 Database Files To Read First</h3>
+<p class="spacer"></p>
+<ul>
+<li><code>officedatabase.sql</code></li>
+<li><code>mysql/migrations/20260327_reporting_workspace_phase1.sql</code></li>
+</ul>
+<p class="spacer"></p>
+<h3>18.5 Safe Next Tasks</h3>
+<p class="spacer"></p>
+<ul>
+<li>แยก frontend pages จาก monolith</li>
+<li>ทำ API documentation แบบละเอียดต่อ route</li>
+<li>ทำ data dictionary ของ table reporting ทั้ง legacy/new</li>
+<li>เพิ่ม automated smoke test ของ financial flow</li>
+<li>ทำ deployment note แยก production/staging/local ให้ชัดกว่า README เดิม</li>
+</ul>
+<p class="spacer"></p>
+<h2>19. Suggested Delivery Package To Team</h2>
+<p class="spacer"></p>
+<p>ไฟล์ที่ควรส่งให้เพื่อนในทีม:</p>
+<p class="spacer"></p>
+<ul>
+<li>เอกสารนี้</li>
+<li>ไฟล์ Word ที่ generate จากเอกสารนี้</li>
+<li>branch name: <code>yam_TestAiagent</code></li>
+<li>commit hash ล่าสุดของ branch ตอนจะส่งจริง</li>
+<li>screenshot หรือ screen recording ของ 4-step flow</li>
+<li>รายชื่อ env vars ที่ทีมต้องมีเพื่อรันระบบ</li>
+</ul>
+<p class="spacer"></p>
+<h2>20. Appendix: Useful Commands</h2>
+<p class="spacer"></p>
+<h3>20.1 Backend</h3>
+<p class="spacer"></p>
+<pre>
+cd financial-api
+npm run dev
+npm run worker:fs-pipeline:once
+npm run backfill:reporting-workspaces
+npm run backfill:source-classification
+npm run backfill:source-normalization
+</pre>
+<p class="spacer"></p>
+<h3>20.2 Frontend</h3>
+<p class="spacer"></p>
+<pre>
+cd Frontend
+npm start
+npm run build
+</pre>
+<p class="spacer"></p>
+<h3>20.3 Docker</h3>
+<p class="spacer"></p>
+<pre>
+docker compose up -d
+docker compose ps
+docker compose logs -f backend
+docker compose logs -f n8n
+</pre>
+<p class="spacer"></p>
+<h3>20.4 Useful URLs</h3>
+<p class="spacer"></p>
+<ul>
+<li>Admin frontend: <code>http://localhost:3001</code></li>
+<li>Backend API: <code>http://localhost:3000</code></li>
+<li>phpMyAdmin: <code>http://localhost:8080</code></li>
+<li>n8n: <code>http://localhost:5678</code></li>
+</ul>
+<p class="spacer"></p>
+<h2>21. Final Note</h2>
+<p class="spacer"></p>
+<p>ถ้าทีมจะรับช่วงต่อ ให้ยึดหลักนี้ก่อน:</p>
+<p class="spacer"></p>
+<ul>
+<li>workspace เป็น context root</li>
+<li>source documents/canonical snapshots/statement snapshots เป็น source of truth ใหม่</li>
+<li>legacy tables ยังไม่ควรถูกลบทันที</li>
+<li>frontend ควร refactor แยกไฟล์ก่อนเพิ่ม feature ใหญ่รอบต่อไป</li>
+</ul>
+<p class="spacer"></p>
+<p>เอกสารนี้เป็นเอกสารอ้างอิงหลักสำหรับ handoff ณ วันที่ <code>2026-03-31</code></p>
+<p class="spacer"></p>
+</body>
+</html>
