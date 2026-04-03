@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960">
+  <defs>
+    <style>
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #14213d; }
+      .label { font: 700 22px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .small { font: 400 17px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .step { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 22; ry: 22; }
+      .step1 { fill: #eff6ff; stroke: #60a5fa; }
+      .step2 { fill: #ecfdf5; stroke: #34d399; }
+      .step3 { fill: #fffbeb; stroke: #f59e0b; }
+      .step4 { fill: #f5f3ff; stroke: #8b5cf6; }
+      .arrow { stroke: #475569; stroke-width: 4; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0 0, 10 5, 0 10" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="960" fill="#f8fafc"/>
+  <text x="70" y="75" class="title">Accounting Classification and Statement Generation Workflow</text>
+
+  <rect x="85" y="150" width="290" height="130" class="step step1"/>
+  <text x="115" y="195" class="label">Step 1 - Setup and Upload</text>
+  <text x="115" y="228" class="small">Enter company information</text>
+  <text x="115" y="255" class="small">Upload current TB and optional prior-year files</text>
+
+  <rect x="455" y="150" width="290" height="130" class="step step2"/>
+  <text x="485" y="195" class="label">Step 2 - Prepare Data</text>
+  <text x="485" y="228" class="small">Read Excel sheets and normalize rows</text>
+  <text x="485" y="255" class="small">Build input / lead context for workflow</text>
+
+  <rect x="825" y="150" width="290" height="130" class="step step3"/>
+  <text x="855" y="195" class="label">Step 3 - AI Analysis</text>
+  <text x="855" y="228" class="small">Send rows to n8n / AI classifier</text>
+  <text x="855" y="255" class="small">Receive group and subgroup suggestions</text>
+
+  <rect x="1195" y="150" width="290" height="130" class="step step4"/>
+  <text x="1225" y="195" class="label">Step 4 - Review Queue</text>
+  <text x="1225" y="228" class="small">Approve, edit, reject, or regroup items</text>
+  <text x="1225" y="255" class="small">Finalize account classification</text>
+
+  <path d="M375 215 L455 215" class="arrow"/>
+  <path d="M745 215 L825 215" class="arrow"/>
+  <path d="M1115 215 L1195 215" class="arrow"/>
+
+  <rect x="240" y="420" width="300" height="150" class="step step1"/>
+  <text x="275" y="470" class="label">Current Context Resolver</text>
+  <text x="275" y="505" class="small">Resolve company, fiscal year, workspace,</text>
+  <text x="275" y="532" class="small">current file and prior-year source</text>
+
+  <rect x="650" y="420" width="300" height="150" class="step step2"/>
+  <text x="685" y="470" class="label">Snapshot Resolver</text>
+  <text x="685" y="505" class="small">Load canonical TB and statement snapshots</text>
+  <text x="685" y="532" class="small">for current and prior-year comparison</text>
+
+  <rect x="1060" y="420" width="300" height="150" class="step step3"/>
+  <text x="1095" y="470" class="label">Financial Statement Engine</text>
+  <text x="1095" y="505" class="small">Generate balance sheet, P/L, equity,</text>
+  <text x="1095" y="532" class="small">detail drilldown and notes context</text>
+
+  <path d="M1345 280 L1345 340 L390 340 L390 420" class="arrow"/>
+  <path d="M540 495 L650 495" class="arrow"/>
+  <path d="M950 495 L1060 495" class="arrow"/>
+
+  <rect x="420" y="690" width="760" height="150" class="step step4"/>
+  <text x="455" y="740" class="label">Outputs for End Users</text>
+  <text x="455" y="775" class="small">Financial statements, account detail modal, notes to financial statements, OA Assistant support, and export preparation</text>
+
+  <path d="M1210 570 L1210 690" class="arrow"/>
+</svg>

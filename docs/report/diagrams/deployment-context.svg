@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <style>
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #14213d; }
+      .label { font: 700 22px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .small { font: 400 17px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .group { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 22; ry: 22; }
+      .node { fill: #eff6ff; stroke: #60a5fa; stroke-width: 2; rx: 18; ry: 18; }
+      .node2 { fill: #ecfdf5; stroke: #34d399; stroke-width: 2; rx: 18; ry: 18; }
+      .node3 { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 2; rx: 18; ry: 18; }
+      .node4 { fill: #fffbeb; stroke: #f59e0b; stroke-width: 2; rx: 18; ry: 18; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0 0, 10 5, 0 10" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1600" height="900" fill="#f8fafc"/>
+  <text x="70" y="70" class="title">Deployment and Integration Context</text>
+
+  <rect x="70" y="140" width="1460" height="690" class="group"/>
+  <text x="100" y="185" class="label">Cooperative Project Runtime Environment</text>
+
+  <rect x="120" y="250" width="240" height="110" class="node"/>
+  <text x="150" y="295" class="label">User Browser</text>
+  <text x="150" y="325" class="small">Accountant / reviewer</text>
+
+  <rect x="460" y="230" width="280" height="140" class="node2"/>
+  <text x="490" y="280" class="label">Frontend App</text>
+  <text x="490" y="310" class="small">React UI on localhost:3001</text>
+  <text x="490" y="338" class="small">AiAnalyzeExcel workflow</text>
+
+  <rect x="850" y="230" width="300" height="140" class="node3"/>
+  <text x="880" y="280" class="label">Backend API</text>
+  <text x="880" y="310" class="small">Node.js / Express on localhost:3000</text>
+  <text x="880" y="338" class="small">reporting routes + services</text>
+
+  <rect x="1260" y="230" width="210" height="140" class="node4"/>
+  <text x="1290" y="280" class="label">MySQL</text>
+  <text x="1290" y="310" class="small">legacy + workspace schema</text>
+
+  <rect x="420" y="510" width="300" height="120" class="node4"/>
+  <text x="450" y="560" class="label">n8n Workflow</text>
+  <text x="450" y="590" class="small">process-sheet and automation</text>
+
+  <rect x="840" y="500" width="320" height="140" class="node"/>
+  <text x="870" y="550" class="label">AI Providers / Helpers</text>
+  <text x="870" y="580" class="small">LLM client, classification logic,</text>
+  <text x="870" y="608" class="small">OA Assistant support</text>
+
+  <rect x="1240" y="500" width="240" height="140" class="node2"/>
+  <text x="1270" y="550" class="label">File Storage</text>
+  <text x="1270" y="580" class="small">uploads, source docs, excel files</text>
+
+  <path d="M360 305 L460 305" class="arrow"/>
+  <path d="M740 305 L850 305" class="arrow"/>
+  <path d="M1150 305 L1260 305" class="arrow"/>
+  <path d="M1000 370 L1000 500" class="arrow"/>
+  <path d="M900 370 L570 510" class="arrow"/>
+  <path d="M1150 370 L1360 500" class="arrow"/>
+  <path d="M720 570 L840 570" class="arrow"/>
+  <path d="M1140 570 L1240 570" class="arrow"/>
+  <path d="M570 510 L570 370 L850 370" class="arrow"/>
+
+  <text x="120" y="740" class="small">Integration note: n8n communicates back to the backend through the configured proxy / localhost bridge used in the project environment.</text>
+  <text x="120" y="772" class="small">This context reflects the implementation used during the cooperative project and matches the active documentation set.</text>
+</svg>

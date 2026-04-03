@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980">
+  <defs>
+    <style>
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #14213d; }
+      .subtitle { font: 600 22px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .label { font: 600 20px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .small { font: 400 16px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 18; ry: 18; }
+      .box-blue { fill: #eff6ff; stroke: #60a5fa; stroke-width: 2; rx: 18; ry: 18; }
+      .box-green { fill: #ecfdf5; stroke: #34d399; stroke-width: 2; rx: 18; ry: 18; }
+      .box-yellow { fill: #fffbeb; stroke: #f59e0b; stroke-width: 2; rx: 18; ry: 18; }
+      .box-purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 2; rx: 18; ry: 18; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+      .line { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 8 8; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0 0, 10 5, 0 10" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="980" fill="#f8fafc"/>
+  <text x="70" y="70" class="title">AI Financial Statement Automation - System Architecture</text>
+  <text x="70" y="108" class="subtitle">Active flow used in the cooperative project</text>
+
+  <rect x="70" y="160" width="320" height="660" class="box-blue"/>
+  <text x="110" y="205" class="label">Frontend / User Interface</text>
+  <text x="110" y="240" class="small">React single-page workflow in AiAnalyzeExcel.js</text>
+  <rect x="100" y="280" width="260" height="88" class="box"/>
+  <text x="125" y="318" class="label">1. Company Setup</text>
+  <text x="125" y="345" class="small">company, fiscal year, auditor info</text>
+  <rect x="100" y="390" width="260" height="88" class="box"/>
+  <text x="125" y="428" class="label">2. Upload Files</text>
+  <text x="125" y="455" class="small">current TB, prior TB / prior FS</text>
+  <rect x="100" y="500" width="260" height="88" class="box"/>
+  <text x="125" y="538" class="label">3. Review Accounts</text>
+  <text x="125" y="565" class="small">review queue, approve, regroup</text>
+  <rect x="100" y="610" width="260" height="88" class="box"/>
+  <text x="125" y="648" class="label">4. Financial Statements</text>
+  <text x="125" y="675" class="small">balance sheet, P/L, equity</text>
+  <rect x="100" y="720" width="260" height="70" class="box"/>
+  <text x="125" y="760" class="label">5. Notes + OA Assistant</text>
+
+  <rect x="470" y="160" width="360" height="660" class="box-green"/>
+  <text x="510" y="205" class="label">Backend / API Layer</text>
+  <text x="510" y="240" class="small">Node.js + Express in financial-api</text>
+  <rect x="500" y="280" width="300" height="88" class="box"/>
+  <text x="525" y="318" class="label">filesExcel / sheetsExcel</text>
+  <text x="525" y="345" class="small">upload files, read sheets, rows</text>
+  <rect x="500" y="390" width="300" height="88" class="box"/>
+  <text x="525" y="428" class="label">leadGroupReviewQueue</text>
+  <text x="525" y="455" class="small">queue, approve, review status</text>
+  <rect x="500" y="500" width="300" height="88" class="box"/>
+  <text x="525" y="538" class="label">generateFinancialStatement</text>
+  <text x="525" y="565" class="small">summary, snapshot, comparative data</text>
+  <rect x="500" y="610" width="300" height="88" class="box"/>
+  <text x="525" y="648" class="label">excelNote / document-cover</text>
+  <text x="525" y="675" class="small">notes workflow and company context</text>
+  <rect x="500" y="720" width="300" height="70" class="box"/>
+  <text x="525" y="760" class="label">reportingWorkspaces / fsPipeline</text>
+
+  <rect x="910" y="160" width="300" height="660" class="box-yellow"/>
+  <text x="950" y="205" class="label">Automation / AI Layer</text>
+  <text x="950" y="240" class="small">workflow and model orchestration</text>
+  <rect x="940" y="300" width="240" height="88" class="box"/>
+  <text x="965" y="338" class="label">n8n Workflow</text>
+  <text x="965" y="365" class="small">process sheet, return grouping result</text>
+  <rect x="940" y="430" width="240" height="88" class="box"/>
+  <text x="965" y="468" class="label">AI Account Classification</text>
+  <text x="965" y="495" class="small">group / subgroup suggestion</text>
+  <rect x="940" y="560" width="240" height="88" class="box"/>
+  <text x="965" y="598" class="label">OA Assistant</text>
+  <text x="965" y="625" class="small">financial Q&amp;A and guidance</text>
+
+  <rect x="1290" y="160" width="240" height="660" class="box-purple"/>
+  <text x="1325" y="205" class="label">Data Layer</text>
+  <text x="1325" y="240" class="small">MySQL schemas and snapshots</text>
+  <rect x="1320" y="280" width="180" height="88" class="box"/>
+  <text x="1340" y="318" class="label">Legacy Tables</text>
+  <text x="1340" y="345" class="small">excel_files, rows, queue</text>
+  <rect x="1320" y="400" width="180" height="88" class="box"/>
+  <text x="1340" y="438" class="label">Workspace Tables</text>
+  <text x="1340" y="465" class="small">reporting_workspaces, source_documents</text>
+  <rect x="1320" y="520" width="180" height="88" class="box"/>
+  <text x="1340" y="558" class="label">Canonical Snapshots</text>
+  <text x="1340" y="585" class="small">canonical_tb / statement_snapshots</text>
+  <rect x="1320" y="640" width="180" height="88" class="box"/>
+  <text x="1340" y="678" class="label">Notes / Covers</text>
+  <text x="1340" y="705" class="small">document_cover, note metadata</text>
+
+  <path d="M390 324 L500 324" class="arrow"/>
+  <path d="M390 434 L500 434" class="arrow"/>
+  <path d="M390 544 L500 544" class="arrow"/>
+  <path d="M390 654 L500 654" class="arrow"/>
+  <path d="M800 344 L940 344" class="arrow"/>
+  <path d="M800 544 L940 474" class="arrow"/>
+  <path d="M800 754 L940 604" class="arrow"/>
+  <path d="M1180 344 L1320 324" class="arrow"/>
+  <path d="M1180 474 L1320 444" class="arrow"/>
+  <path d="M1180 604 L1320 564" class="arrow"/>
+  <path d="M1410 728 L1410 790 L650 790" class="line"/>
+  <path d="M650 790 L650 768" class="arrow"/>
+
+  <text x="520" y="875" class="small">Primary source of truth: reporting_workspaces + source_documents + statement_snapshots</text>
+  <text x="520" y="905" class="small">Legacy tables remain for compatibility, but active generation uses workspace context and approved snapshots.</text>
+</svg>

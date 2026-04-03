@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
+  <defs>
+    <style>
+      .title { font: 700 34px 'Segoe UI', Arial, sans-serif; fill: #14213d; }
+      .entity { fill: #ffffff; stroke: #94a3b8; stroke-width: 2; rx: 16; ry: 16; }
+      .entity-title { font: 700 22px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+      .field { font: 400 17px 'Segoe UI', Arial, sans-serif; fill: #334155; }
+      .key { font-weight: 700; fill: #1d4ed8; }
+      .line { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0 0, 10 5, 0 10" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="1100" fill="#f8fafc"/>
+  <text x="70" y="70" class="title">Logical Data Model for the Financial Automation System</text>
+
+  <g transform="translate(70,140)">
+    <rect width="300" height="160" class="entity"/>
+    <text x="24" y="38" class="entity-title">sme_company</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">company_name</text>
+    <text x="24" y="128" class="field">tax_id / business info</text>
+  </g>
+
+  <g transform="translate(470,140)">
+    <rect width="320" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">reporting_workspaces</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK company_id</text>
+    <text x="24" y="128" class="field">financial_year</text>
+    <text x="24" y="156" class="field">workspace_code / status</text>
+  </g>
+
+  <g transform="translate(900,140)">
+    <rect width="320" height="220" class="entity"/>
+    <text x="24" y="38" class="entity-title">source_documents</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK workspace_id</text>
+    <text x="24" y="128" class="field">FK company_id</text>
+    <text x="24" y="156" class="field">file_role / storage_path</text>
+    <text x="24" y="184" class="field">classification_status</text>
+  </g>
+
+  <g transform="translate(1270,140)">
+    <rect width="250" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">excel_files</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">legacy current file</text>
+    <text x="24" y="128" class="field">company_id</text>
+    <text x="24" y="156" class="field">original_name</text>
+  </g>
+
+  <g transform="translate(220,430)">
+    <rect width="320" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">canonical_tb_snapshots</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK workspace_id</text>
+    <text x="24" y="128" class="field">snapshot_type / version</text>
+    <text x="24" y="156" class="field">approved_at</text>
+  </g>
+
+  <g transform="translate(650,430)">
+    <rect width="320" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">canonical_tb_lines</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK snapshot_id</text>
+    <text x="24" y="128" class="field">account_code / account_name</text>
+    <text x="24" y="156" class="field">debit / credit / balance</text>
+  </g>
+
+  <g transform="translate(1080,430)">
+    <rect width="330" height="220" class="entity"/>
+    <text x="24" y="38" class="entity-title">lead_group_review_queue</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK excel_file_id</text>
+    <text x="24" y="128" class="field">account_code / account_name</text>
+    <text x="24" y="156" class="field">group_code / sub_group</text>
+    <text x="24" y="184" class="field">review_status / confidence</text>
+  </g>
+
+  <g transform="translate(220,760)">
+    <rect width="320" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">statement_snapshots</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK workspace_id</text>
+    <text x="24" y="128" class="field">statement_type</text>
+    <text x="24" y="156" class="field">approved / comparative year</text>
+  </g>
+
+  <g transform="translate(650,760)">
+    <rect width="320" height="190" class="entity"/>
+    <text x="24" y="38" class="entity-title">statement_snapshot_lines</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK snapshot_id</text>
+    <text x="24" y="128" class="field">line_code / label</text>
+    <text x="24" y="156" class="field">current_amount / prior_amount</text>
+  </g>
+
+  <g transform="translate(1080,760)">
+    <rect width="330" height="220" class="entity"/>
+    <text x="24" y="38" class="entity-title">document_cover / note data</text>
+    <text x="24" y="72" class="field key">PK id</text>
+    <text x="24" y="100" class="field">FK excel_file_id or workspace_id</text>
+    <text x="24" y="128" class="field">company display fields</text>
+    <text x="24" y="156" class="field">note metadata / templates</text>
+    <text x="24" y="184" class="field">auditor information</text>
+  </g>
+
+  <path d="M370 220 L470 220" class="line"/>
+  <path d="M790 240 L900 240" class="line"/>
+  <path d="M1220 240 L1270 240" class="line"/>
+  <path d="M630 330 L380 430" class="line"/>
+  <path d="M700 330 L810 430" class="line"/>
+  <path d="M1340 330 L1260 430" class="line"/>
+  <path d="M540 525 L650 525" class="line"/>
+  <path d="M380 620 L380 760" class="line"/>
+  <path d="M540 850 L650 850" class="line"/>
+  <path d="M1245 650 L1245 760" class="line"/>
+
+  <text x="80" y="1030" class="field">Canonical output path: reporting_workspaces -&gt; source_documents -&gt; canonical_tb_snapshots -&gt; statement_snapshots</text>
+  <text x="80" y="1060" class="field">Legacy support remains in excel_files / lead_group_review_queue / document_cover for compatibility with existing flows.</text>
+</svg>
